@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    dynamic:
+      druid:
+        filters: stat
+        max-active: 200
+        initial-size: 1
+        max-wait: 60000
+        min-idle: 1
+        time-between-eviction-runs-millis: 300000
+        min-evictable-idle-time-millis: 30000
+        validation-query: select 1
+        test-while-idle: true
+        test-on-borrow: false
+        test-on-return: false
+        pool-prepared-statements: true
+      primary: master
+      datasource:
+        master:
+          type: ${spring.datasource.type}
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://10.10.1.23:3306/newapi?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
+          username: root
+          password: root
+
+  data:
+    redis:
+      host: 10.10.1.23
+      port: 6379
+     # password:
+      database: 0
+      timeout: 10s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 16
+          min-idle: 0

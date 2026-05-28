@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newapi.mapper.AbilityMapper">
+
+    <select id="selectDistinctModels" resultType="java.lang.String">
+        SELECT DISTINCT model
+        FROM abilities
+        ORDER BY model
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countDistinctModels" resultType="long">
+        SELECT COUNT(DISTINCT model)
+        FROM abilities
+    </select>
+
+    <select id="selectDistinctGroups" resultType="java.lang.String">
+        SELECT DISTINCT `group`
+        FROM abilities
+        ORDER BY `group`
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countDistinctGroups" resultType="long">
+        SELECT COUNT(DISTINCT `group`)
+        FROM abilities
+    </select>
+
+</mapper>
+

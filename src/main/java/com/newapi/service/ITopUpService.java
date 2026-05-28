@@ -1,0 +1,31 @@
+package com.newapi.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.newapi.entity.TopUp;
+import com.newapi.entity.dto.TopUpDto;
+import com.newapi.entity.qo.TopUpQo;
+import com.newapi.entity.vo.TopUpVo;
+
+import java.util.List;
+import java.util.Map;
+
+public interface ITopUpService extends IService<TopUp> {
+
+    Map<String, Object> getTopUpInfo();
+
+    List<TopUpVo> getUserTopUps(Long userId, TopUpQo qo, int pageNum, int pageSize);
+
+    long countUserTopUps(Long userId, TopUpQo qo);
+
+    List<TopUpVo> getAllTopUps(TopUpQo qo, int pageNum, int pageSize);
+
+    long countAllTopUps(TopUpQo qo);
+
+    TopUpVo createTopUp(TopUpDto dto, Long userId);
+
+    TopUpVo getTopUpByTradeNo(String tradeNo);
+
+    boolean processPaymentSuccess(String tradeNo, String paymentProvider);
+
+    boolean adminCompleteTopUp(String tradeNo, String clientIp);
+}

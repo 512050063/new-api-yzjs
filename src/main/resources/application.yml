@@ -1,0 +1,75 @@
+server:
+  port: 8095
+  servlet:
+    context-path:
+    encoding:
+      charset: UTF-8
+      force: false
+      enabled: false
+spring:
+  application:
+    name: new-api
+  profiles:
+    active: prod
+  main:
+    allow-circular-references: true
+    allow-bean-definition-overriding: true
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.newapi.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+jwt:
+  secret: new-api-secret-key-for-jwt-token-generation-please-change-in-production-environment
+  expiration: 86400000
+
+newapi:
+  quota:
+    new:
+      user: 0
+    inviter: 0
+    invitee: 0
+
+logging:
+  level:
+    com.newapi: debug
+    org.springframework: info
+
+springdoc:
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  group-configs:
+    - group: 'new-api'
+      display-name: "new-api"
+      paths-to-match: '/**'
+      packages-to-scan: com.newapi.controller
+
+
+
+knife4j:
+  enable: true
+  production: false
+  setting:
+    enableVersion: true
+    language: zh-CN
+    swagger-model-name: 实体类列表
+    enable-document-manage: true

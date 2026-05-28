@@ -1,0 +1,78 @@
+package com.newapi.entity.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
+
+import java.io.Serial;
+import java.io.Serializable;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Accessors(chain = true)
+@EqualsAndHashCode(callSuper = false)
+@Schema(name = "PricingDto", description = "模型定价数据传输对象")
+public class PricingDto implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    @Schema(description = "定价ID")
+    private Long id;
+
+    @Schema(description = "模型名称")
+    private String modelName;
+
+    @Schema(description = "描述")
+    private String description;
+
+    @Schema(description = "图标")
+    private String icon;
+
+    @Schema(description = "标签")
+    private String tags;
+
+    @Schema(description = "厂商ID")
+    private Integer vendorId;
+
+    @Schema(description = "配额类型")
+    private Integer quotaType;
+
+    @Schema(description = "模型比例")
+    private Double modelRatio;
+
+    @Schema(description = "模型价格")
+    private Double modelPrice;
+
+    @Schema(description = "所有者")
+    private String ownerBy;
+
+    @Schema(description = "完成比例")
+    private Double completionRatio;
+
+    @Schema(description = "缓存比例")
+    private Double cacheRatio;
+
+    @Schema(description = "创建缓存比例")
+    private Double createCacheRatio;
+
+    @Schema(description = "图片比例")
+    private Double imageRatio;
+
+    @Schema(description = "音频比例")
+    private Double audioRatio;
+
+    @Schema(description = "音频完成比例")
+    private Double audioCompletionRatio;
+
+    @Schema(description = "计费模式")
+    private String billingMode;
+
+    @Schema(description = "计费表达式")
+    private String billingExpr;
+
+}

@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newapi.mapper.LogMapper">
+
+    <select id="selectAllLogs" resultType="com.newapi.entity.Log">
+        SELECT * FROM logs
+        <where>
+            <if test="type != null and type != 0">
+                AND type = #{type}
+            </if>
+            <if test="startTimestamp != null and startTimestamp != 0">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null and endTimestamp != 0">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name LIKE CONCAT('%', #{modelName}, '%')
+            </if>
+            <if test="username != null and username != ''">
+                AND username = #{username}
+            </if>
+            <if test="tokenName != null and tokenName != ''">
+                AND token_name = #{tokenName}
+            </if>
+            <if test="channel != null and channel != 0">
+                AND channel = #{channel}
+            </if>
+            <if test="group != null and group != ''">
+                AND `group` = #{group}
+            </if>
+            <if test="requestId != null and requestId != ''">
+                AND request_id = #{requestId}
+            </if>
+        </where>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countAllLogs" resultType="long">
+        SELECT COUNT(*) FROM logs
+        <where>
+            <if test="type != null and type != 0">
+                AND type = #{type}
+            </if>
+            <if test="startTimestamp != null and startTimestamp != 0">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null and endTimestamp != 0">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name LIKE CONCAT('%', #{modelName}, '%')
+            </if>
+            <if test="username != null and username != ''">
+                AND username = #{username}
+            </if>
+            <if test="tokenName != null and tokenName != ''">
+                AND token_name = #{tokenName}
+            </if>
+            <if test="channel != null and channel != 0">
+                AND channel = #{channel}
+            </if>
+            <if test="group != null and group != ''">
+                AND `group` = #{group}
+            </if>
+            <if test="requestId != null and requestId != ''">
+                AND request_id = #{requestId}
+            </if>
+        </where>
+    </select>
+
+    <select id="selectUserLogs" resultType="com.newapi.entity.Log">
+        SELECT * FROM logs
+        <where>
+            user_id = #{userId}
+            <if test="type != null and type != 0">
+                AND type = #{type}
+            </if>
+            <if test="startTimestamp != null and startTimestamp != 0">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null and endTimestamp != 0">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name LIKE CONCAT('%', #{modelName}, '%')
+            </if>
+            <if test="tokenName != null and tokenName != ''">
+                AND token_name = #{tokenName}
+            </if>
+            <if test="group != null and group != ''">
+                AND `group` = #{group}
+            </if>
+            <if test="requestId != null and requestId != ''">
+                AND request_id = #{requestId}
+            </if>
+        </where>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countUserLogs" resultType="long">
+        SELECT COUNT(*) FROM logs
+        <where>
+            user_id = #{userId}
+            <if test="type != null and type != 0">
+                AND type = #{type}
+            </if>
+            <if test="startTimestamp != null and startTimestamp != 0">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null and endTimestamp != 0">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name LIKE CONCAT('%', #{modelName}, '%')
+            </if>
+            <if test="tokenName != null and tokenName != ''">
+                AND token_name = #{tokenName}
+            </if>
+            <if test="group != null and group != ''">
+                AND `group` = #{group}
+            </if>
+            <if test="requestId != null and requestId != ''">
+                AND request_id = #{requestId}
+            </if>
+        </where>
+    </select>
+
+    <select id="sumUsedQuota" resultType="java.lang.Integer">
+        SELECT IFNULL(SUM(quota), 0) FROM logs
+        <where>
+            type = 2
+            <if test="startTimestamp != null and startTimestamp != 0">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null and endTimestamp != 0">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name LIKE CONCAT('%', #{modelName}, '%')
+            </if>
+            <if test="username != null and username != ''">
+                AND username = #{username}
+            </if>
+            <if test="tokenName != null and tokenName != ''">
+                AND token_name = #{tokenName}
+            </if>
+            <if test="channel != null and channel != 0">
+                AND channel = #{channel}
+            </if>
+            <if test="group != null and group != ''">
+                AND `group` = #{group}
+            </if>
+        </where>
+    </select>
+
+    <select id="countRpm" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM logs
+        <where>
+            type = 2
+            <if test="startTimestamp != null and startTimestamp != 0">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name LIKE CONCAT('%', #{modelName}, '%')
+            </if>
+            <if test="username != null and username != ''">
+                AND username = #{username}
+            </if>
+            <if test="tokenName != null and tokenName != ''">
+                AND token_name = #{tokenName}
+            </if>
+            <if test="channel != null and channel != 0">
+                AND channel = #{channel}
+            </if>
+            <if test="group != null and group != ''">
+                AND `group` = #{group}
+            </if>
+        </where>
+    </select>
+
+    <select id="sumTpm" resultType="java.lang.Integer">
+        SELECT IFNULL(SUM(prompt_tokens) + SUM(completion_tokens), 0) FROM logs
+        <where>
+            type = 2
+            <if test="startTimestamp != null and startTimestamp != 0">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name LIKE CONCAT('%', #{modelName}, '%')
+            </if>
+            <if test="username != null and username != ''">
+                AND username = #{username}
+            </if>
+            <if test="tokenName != null and tokenName != ''">
+                AND token_name = #{tokenName}
+            </if>
+            <if test="channel != null and channel != 0">
+                AND channel = #{channel}
+            </if>
+            <if test="group != null and group != ''">
+                AND `group` = #{group}
+            </if>
+        </where>
+    </select>
+
+    <select id="selectLogsByTokenId" resultType="com.newapi.entity.Log">
+        SELECT * FROM logs
+        WHERE token_id = #{tokenId}
+        ORDER BY id DESC
+            LIMIT 100
+    </select>
+
+    <delete id="deleteOldLogs">
+        DELETE FROM logs
+        WHERE created_at &lt; #{targetTimestamp}
+        LIMIT #{limit}
+    </delete>
+</mapper>

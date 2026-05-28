@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newapi.mapper.ChannelMapper">
+
+    <select id="selectChannelsWithPagination" resultType="com.newapi.entity.Channel">
+        SELECT * FROM channels
+        <where>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="type != null">
+                AND type = #{type}
+            </if>
+        </where>
+        ORDER BY priority DESC, id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countChannels" resultType="long">
+        SELECT COUNT(*) FROM channels
+        <where>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="type != null">
+                AND type = #{type}
+            </if>
+        </where>
+    </select>
+
+    <select id="searchChannels" resultType="com.newapi.entity.Channel">
+        SELECT * FROM channels
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                id = #{keyword}
+                OR name LIKE CONCAT('%', #{keyword}, '%')
+                OR `key` = #{keyword}
+                OR base_url LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+            <if test="group != null and group != ''">
+                AND `group` LIKE CONCAT('%', #{group}, '%')
+            </if>
+            <if test="model != null and model != ''">
+                AND models LIKE CONCAT('%', #{model}, '%')
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="type != null">
+                AND type = #{type}
+            </if>
+        </where>
+        ORDER BY priority DESC, id DESC
+    </select>
+
+    <select id="selectByTag" resultType="com.newapi.entity.Channel">
+        SELECT * FROM channels
+        WHERE tag = #{tag}
+        ORDER BY priority DESC, id DESC
+    </select>
+
+    <select id="selectDistinctTags" resultType="string">
+        SELECT DISTINCT tag FROM channels
+        WHERE tag IS NOT NULL AND tag != ''
+        ORDER BY tag
+            LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countDistinctTags" resultType="long">
+        SELECT COUNT(DISTINCT tag) FROM channels
+        WHERE tag IS NOT NULL AND tag != ''
+    </select>
+
+</mapper>
