@@ -6,14 +6,14 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newapi.common.PageEntity;
-import com.newapi.common.PageResult;
+
 import com.newapi.common.Result;
-import com.newapi.entity.Log;
+
 import com.newapi.entity.Model;
 import com.newapi.entity.User;
 import com.newapi.entity.dto.UserDto;
 import com.newapi.entity.qo.UserQo;
-import com.newapi.entity.vo.UserQuotaDataVo;
+
 import com.newapi.entity.vo.UserVo;
 import com.newapi.security.SecurityUtils;
 import com.newapi.service.ILogService;
@@ -23,7 +23,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
+
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -44,7 +44,7 @@ public class UserController {
 
     @Operation(summary = "用户登录")
     @PostMapping("/login")
-    public Result&lt;UserVo&gt; login(@RequestBody Map&lt;String, String&gt; params) {
+    public Result<UserVo> login(@RequestBody Map<String, String> params) {
         String username = params.get("username");
         String password = params.get("password");
         UserVo userVo = userService.login(username, password);
@@ -53,35 +53,35 @@ public class UserController {
 
     @Operation(summary = "用户注册")
     @PostMapping("/register")
-    public Result&lt;Boolean&gt; register(@RequestBody UserDto userDto) {
+    public Result<Boolean> register(@RequestBody UserDto userDto) {
         boolean success = userService.register(userDto);
         return Result.ok(success);
     }
 
     @Operation(summary = "获取当前用户信息")
     @GetMapping("/current")
-    public Result&lt;UserVo&gt; getCurrentUser() {
+    public Result<UserVo> getCurrentUser() {
         UserVo userVo = userService.getCurrentUser();
         return Result.ok(userVo);
     }
 
     @Operation(summary = "根据ID获取用户信息")
     @GetMapping("/{id}")
-    public Result&lt;UserVo&gt; getUserById(@PathVariable Long id) {
+    public Result<UserVo> getUserById(@PathVariable Long id) {
         UserVo userVo = userService.getUserById(id);
         return Result.ok(userVo);
     }
 
     @Operation(summary = "更新用户信息")
     @PutMapping("/update")
-    public Result&lt;Boolean&gt; updateUser(@RequestBody UserDto userDto) {
+    public Result<Boolean> updateUser(@RequestBody UserDto userDto) {
         boolean success = userService.updateUser(userDto);
         return Result.ok(success);
     }
 
     @Operation(summary = "修改密码")
     @PutMapping("/change-password")
-    public Result&lt;Boolean&gt; changePassword(@RequestBody Map&lt;String, String&gt; params) {
+    public Result<Boolean> changePassword(@RequestBody Map<String, String> params) {
         String oldPassword = params.get("oldPassword");
         String newPassword = params.get("newPassword");
         boolean success = userService.changePassword(oldPassword, newPassword);
@@ -90,10 +90,9 @@ public class UserController {
 
     @Operation(summary = "分页查询用户列表")
     @PostMapping("/list")
-    public Result&lt;PageResult&lt;UserVo&gt;&gt; getUserList(@RequestBody PageEntity&lt;UserQo&gt; page) {
+    public Result<Page<User>> getUserList(@RequestBody PageEntity<UserQo> page) {
         UserQo userQo = page.getEntity();
-
-        LambdaQueryWrapper&lt;User&gt; wrapper = new LambdaQueryWrapper&lt;&gt;();
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ObjectUtil.isNotNull(userQo.getId()), User::getId, userQo.getId());
         wrapper.like(StrUtil.isNotBlank(userQo.getUsername()), User::getUsername, userQo.getUsername());
         wrapper.like(StrUtil.isNotBlank(userQo.getDisplayName()), User::getDisplayName, userQo.getDisplayName());
@@ -104,22 +103,14 @@ public class UserController {
         wrapper.eq(StrUtil.isNotBlank(userQo.getAffCode()), User::getAffCode, userQo.getAffCode());
         wrapper.eq(ObjectUtil.isNotNull(userQo.getInviterId()), User::getInviterId, userQo.getInviterId());
         wrapper.orderByDesc(User::getId);
+        Page<User> resultPage = userService.page(Page.of(page.getPageNum(), page.getPageSize()), wrapper);
 
-        Page&lt;User&gt; resultPage = userService.page(Page.of(page.getPageNum(), page.getPageSize()), wrapper);
-
-        List&lt;UserVo&gt; voList = resultPage.getRecords().stream().map(user -&gt; {
-            UserVo vo = new UserVo();
-            BeanUtils.copyProperties(user, vo);
-            return vo;
-        }).collect(Collectors.toList());
-
-        PageResult&lt;UserVo&gt; pageResult = PageResult.of(voList, resultPage.getTotal(), resultPage.getCurrent(), resultPage.getSize());
-        return Result.ok(pageResult);
+        return Result.ok(resultPage);
     }
 
     @Operation(summary = "启用/禁用用户")
     @PutMapping("/{id}/status")
-    public Result&lt;Boolean&gt; updateUserStatus(@PathVariable Long id, @RequestBody Map&lt;String, Integer&gt; params) {
+    public Result<Boolean> updateUserStatus(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
         Integer status = params.get("status");
         boolean success = userService.updateUserStatus(id, status);
         return Result.ok(success);
@@ -127,7 +118,7 @@ public class UserController {
 
     @Operation(summary = "调整用户配额")
     @PutMapping("/{id}/quota/adjust")
-    public Result&lt;Boolean&gt; adjustQuota(@PathVariable Long id, @RequestBody Map&lt;String, Integer&gt; params) {
+    public Result<Boolean> adjustQuota(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
         Integer quota = params.get("quota");
         boolean success = userService.adjustQuota(id, quota);
         return Result.ok(success);
@@ -135,7 +126,7 @@ public class UserController {
 
     @Operation(summary = "覆盖用户配额")
     @PutMapping("/{id}/quota/override")
-    public Result&lt;Boolean&gt; overrideQuota(@PathVariable Long id, @RequestBody Map&lt;String, Integer&gt; params) {
+    public Result<Boolean> overrideQuota(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
         Integer quota = params.get("quota");
         boolean success = userService.overrideQuota(id, quota);
         return Result.ok(success);
@@ -143,8 +134,8 @@ public class UserController {
 
     @Operation(summary = "批量调整用户配额")
     @PutMapping("/batch/quota/adjust")
-    public Result&lt;Boolean&gt; batchAdjustQuota(@RequestBody Map&lt;String, Object&gt; params) {
-        List&lt;Long&gt; ids = (List&lt;Long&gt;) params.get("ids");
+    public Result<Boolean> batchAdjustQuota(@RequestBody Map<String, Object> params) {
+        List<Long> ids = (List<Long>) params.get("ids");
         Integer quota = (Integer) params.get("quota");
         boolean success = userService.batchAdjustQuota(ids, quota);
         return Result.ok(success);
@@ -152,8 +143,8 @@ public class UserController {
 
     @Operation(summary = "批量覆盖用户配额")
     @PutMapping("/batch/quota/override")
-    public Result&lt;Boolean&gt; batchOverrideQuota(@RequestBody Map&lt;String, Object&gt; params) {
-        List&lt;Long&gt; ids = (List&lt;Long&gt;) params.get("ids");
+    public Result<Boolean> batchOverrideQuota(@RequestBody Map<String, Object> params) {
+        List<Long> ids = (List<Long>) params.get("ids");
         Integer quota = (Integer) params.get("quota");
         boolean success = userService.batchOverrideQuota(ids, quota);
         return Result.ok(success);
@@ -161,21 +152,21 @@ public class UserController {
 
     @Operation(summary = "删除用户")
     @DeleteMapping("/{id}")
-    public Result&lt;Boolean&gt; deleteUser(@PathVariable Long id) {
+    public Result<Boolean> deleteUser(@PathVariable Long id) {
         boolean success = userService.deleteUser(id);
         return Result.ok(success);
     }
 
     @Operation(summary = "生成访问令牌")
     @PostMapping("/{id}/access-token")
-    public Result&lt;String&gt; generateAccessToken(@PathVariable Long id) {
+    public Result<String> generateAccessToken(@PathVariable Long id) {
         String token = userService.generateAccessToken(id);
         return Result.ok(token);
     }
 
     @Operation(summary = "转账邀请配额到主配额")
     @PostMapping("/{id}/transfer-aff-quota")
-    public Result&lt;Boolean&gt; transferAffQuotaToQuota(@PathVariable Long id, @RequestBody Map&lt;String, Integer&gt; params) {
+    public Result<Boolean> transferAffQuotaToQuota(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
         Integer quota = params.get("quota");
         boolean success = userService.transferAffQuotaToQuota(id, quota);
         return Result.ok(success);
@@ -183,38 +174,38 @@ public class UserController {
 
     @Operation(summary = "获取邀请码")
     @GetMapping("/{id}/aff-code")
-    public Result&lt;String&gt; getAffCode(@PathVariable Long id) {
+    public Result<String> getAffCode(@PathVariable Long id) {
         String affCode = userService.getAffCode(id);
         return Result.ok(affCode);
     }
 
     @Operation(summary = "获取当前用户可用的模型列表")
     @GetMapping("/models")
-    public Result&lt;List&lt;String&gt;&gt; getUserModels() {
+    public Result<List<String>> getUserModels() {
         Long userId = SecurityUtils.getCurrentUserId();
 
-        LambdaQueryWrapper&lt;Model&gt; wrapper = new LambdaQueryWrapper&lt;&gt;();
+        LambdaQueryWrapper<Model> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Model::getStatus, 1);
         wrapper.orderByDesc(Model::getId);
 
-        List&lt;Model&gt; models = modelService.list(wrapper);
+        List<Model> models = modelService.list(wrapper);
 
-        List&lt;String&gt; modelNames = models.stream().map(Model::getModelName).collect(Collectors.toList());
+        List<String> modelNames = models.stream().map(Model::getModelName).collect(Collectors.toList());
 
         return Result.ok(modelNames);
     }
 
     @Operation(summary = "获取当前用户可用的分组（别名）")
     @GetMapping("/group")
-    public Result&lt;List&lt;String&gt;&gt; getUserGroupsAlias() {
-        List&lt;String&gt; groups = new ArrayList&lt;&gt;();
+    public Result<List<String>> getUserGroupsAlias() {
+        List<String> groups = new ArrayList<>();
         return Result.ok(groups);
     }
 
     @Operation(summary = "获取当前用户可用的模型组")
     @GetMapping("/self/groups")
-    public Result&lt;List&lt;String&gt;&gt; getUserGroups() {
-        List&lt;String&gt; groups = new ArrayList&lt;&gt;();
+    public Result<List<String>> getUserGroups() {
+        List<String> groups = new ArrayList<>();
         return Result.ok(groups);
     }
 }

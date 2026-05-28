@@ -75,9 +75,9 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
     public String getRequestUrl(RelayInfo info) {
         String baseUrl = getBaseUrl();
         String path = info.getRequestPath();
-        if (path.startsWith("/v1/")) {
-            path = path.substring(4);
-        }
+//        if (path.startsWith("/v1/")) {
+//            path = path.substring(4);
+//        }
         return baseUrl + path;
     }
 

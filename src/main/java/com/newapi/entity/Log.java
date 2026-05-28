@@ -51,10 +51,10 @@ public class Log implements Serializable {
     private Boolean isStream;
 
     @TableField("channel")
-    private Integer channelId;
+    private Long channelId;
 
     @TableField("token_id")
-    private Integer tokenId;
+    private Long tokenId;
 
     @TableField("`group`")
     private String group;

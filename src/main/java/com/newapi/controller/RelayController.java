@@ -112,7 +112,7 @@ public class RelayController {
 
         try {
             Long userId = (Long) request.getAttribute("user_id");
-            Integer tokenId = (Integer) request.getAttribute("token_id");
+            Long tokenId = (Long) request.getAttribute("token_id");
             String tokenName = (String) request.getAttribute("token_name");
             String tokenGroup = (String) request.getAttribute("token_group");
             String clientIp = TokenUtils.getClientIP(request);
@@ -152,7 +152,7 @@ public class RelayController {
                 return;
             }
 
-            logRecord.setChannelId(channel.getId().intValue());
+            logRecord.setChannelId(channel.getId());
 
             String upstreamModelName = channelSelector.getUpstreamModelName(channel, modelName);
 
