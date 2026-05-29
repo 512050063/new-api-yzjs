@@ -8,7 +8,6 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 import lombok.experimental.SuperBuilder;
 
-import java.io.Serial;
 import java.io.Serializable;
 
 @Data
@@ -20,7 +19,6 @@ import java.io.Serializable;
 @Schema(name = "LogVo", description = "日志视图对象")
 public class LogVo implements Serializable {
 
-    @Serial
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "日志ID")
@@ -65,6 +63,9 @@ public class LogVo implements Serializable {
     @Schema(description = "渠道ID")
     private Integer channelId;
 
+    @Schema(description = "渠道名称")
+    private String channelName;
+
     @Schema(description = "令牌ID")
     private Integer tokenId;
 
@@ -76,6 +77,9 @@ public class LogVo implements Serializable {
 
     @Schema(description = "请求ID")
     private String requestId;
+
+    @Schema(description = "上游请求ID")
+    private String upstreamRequestId;
 
     @Schema(description = "其他信息")
     private String other;

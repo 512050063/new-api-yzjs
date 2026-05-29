@@ -7,7 +7,6 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
-import java.io.Serial;
 import java.io.Serializable;
 
 @Data
@@ -18,7 +17,6 @@ import java.io.Serializable;
 @Schema(name = "LogDto", description = "日志数据传输对象")
 public class LogDto implements Serializable {
 
-    @Serial
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "日志ID")
@@ -26,6 +24,9 @@ public class LogDto implements Serializable {
 
     @Schema(description = "用户ID")
     private Integer userId;
+
+    @Schema(description = "创建时间")
+    private Long createdAt;
 
     @Schema(description = "日志类型")
     private Integer type;
@@ -60,6 +61,9 @@ public class LogDto implements Serializable {
     @Schema(description = "渠道ID")
     private Integer channelId;
 
+    @Schema(description = "渠道名称")
+    private String channelName;
+
     @Schema(description = "令牌ID")
     private Integer tokenId;
 
@@ -71,5 +75,11 @@ public class LogDto implements Serializable {
 
     @Schema(description = "请求ID")
     private String requestId;
+
+    @Schema(description = "上游请求ID")
+    private String upstreamRequestId;
+
+    @Schema(description = "其他信息")
+    private String other;
 
 }

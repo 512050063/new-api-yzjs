@@ -96,6 +96,7 @@ public class Constants {
     public static final String REQUEST_ID_KEY = "X-Oneapi-Request-Id";
     public static final long START_TIME = System.currentTimeMillis() / 1000;
     public static final String SYSTEM_NAME = "New API";
+    public static final String VERSION = "v0.0.0";
 
     public static boolean isValidRole(int role) {
         return role == ROLE_GUEST || role == ROLE_COMMON_USER || role == ROLE_ADMIN_USER || role == ROLE_ROOT_USER;
@@ -208,4 +209,47 @@ public class Constants {
             "https://api.replicate.com",
             "https://chatgpt.com"
     };
+
+    // 分页相关常量
+    public static final int ITEMS_PER_PAGE = 10;
+    public static final int MAX_RECENT_ITEMS = 1000;
+
+    // 配额相关常量
+    public static final double QUOTA_PER_UNIT = 500000.0;
+    public static final int QUOTA_FOR_NEW_USER = 0;
+    public static final int QUOTA_FOR_INVITER = 0;
+    public static final int QUOTA_FOR_INVITEE = 0;
+    public static final int QUOTA_REMIND_THRESHOLD = 1000;
+    public static final int PRE_CONSUMED_QUOTA = 500;
+
+    // 通道相关常量
+    public static final double CHANNEL_DISABLE_THRESHOLD = 5.0;
+    public static final boolean AUTOMATIC_DISABLE_CHANNEL_ENABLED = false;
+    public static final boolean AUTOMATIC_ENABLE_CHANNEL_ENABLED = false;
+
+    // 重试次数
+    public static final int RETRY_TIMES = 0;
+
+    // 时间相关常量
+    public static final int DATA_EXPORT_INTERVAL = 5;
+    public static final String DATA_EXPORT_DEFAULT_TIME = "hour";
+
+    // 主题相关
+    public static final String THEME_CLASSIC = "classic";
+    public static final String THEME_DEFAULT = "default";
+
+    // 速率限制相关
+    public static final int SEARCH_RATE_LIMIT_NUM = 10;
+    public static final int SEARCH_RATE_LIMIT_DURATION = 60;
+    public static final int UPLOAD_RATE_LIMIT_NUM = 10;
+    public static final int UPLOAD_RATE_LIMIT_DURATION = 60;
+    public static final int DOWNLOAD_RATE_LIMIT_NUM = 10;
+    public static final int DOWNLOAD_RATE_LIMIT_DURATION = 60;
+
+    // 安全设置
+    public static final String GEMINI_SAFETY_SETTING = "";
+    public static final String COHERE_SAFETY_SETTING = "";
+
+    // 邮件相关
+    public static final int SMTP_PORT_DEFAULT = 587;
 }

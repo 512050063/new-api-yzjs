@@ -229,6 +229,16 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
             response.setContentType("application/json; charset=UTF-8");
             response.getWriter().write(body);
             log.debug("[{}] Response body: {}", info.getRequestId(), body);
+            
+            // 解析响应获取 usage 信息
+            try {
+                OpenAITextResponse openaiResp = JsonUtil.toObject(body, OpenAITextResponse.class);
+                if (openaiResp != null && openaiResp.getUsage() != null) {
+                    info.setUsage(openaiResp.getUsage());
+                }
+            } catch (Exception e) {
+                log.warn("[{}] Failed to parse usage from response: {}", info.getRequestId(), e.getMessage());
+            }
         }
 
         return body;

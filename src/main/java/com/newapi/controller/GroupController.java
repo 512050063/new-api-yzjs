@@ -31,11 +31,11 @@ public class GroupController {
 
     @Operation(summary = "获取所有分组")
     @GetMapping("/")
-    public Result&lt;List&lt;String&gt;&gt; getGroups() {
+    public Result<List<String>> getGroups() {
         String groupRatioStr = optionService.getOptionValue("GroupRatio", "{\"default\":1.0}");
         try {
-            Map&lt;String, Double&gt; groupRatio = JSON.parseObject(groupRatioStr, new TypeReference&lt;Map&lt;String, Double&gt;&gt;() {});
-            List&lt;String&gt; groups = new ArrayList&lt;&gt;(groupRatio.keySet());
+            Map<String, Double> groupRatio = JSON.parseObject(groupRatioStr, new TypeReference<Map<String, Double>>() {});
+            List<String> groups = new ArrayList<>(groupRatio.keySet());
             return Result.ok(groups);
         } catch (Exception e) {
             log.error("解析分组失败", e);
@@ -45,17 +45,17 @@ public class GroupController {
 
     @Operation(summary = "获取用户可用分组")
     @GetMapping("/user")
-    public Result&lt;Map&lt;String, Map&lt;String, Object&gt;&gt;&gt; getUserGroups() {
+    public Result<Map<String, Map<String, Object>>> getUserGroups() {
         String userGroup = getUserGroup();
-        Map&lt;String, Map&lt;String, Object&gt;&gt; usableGroups = new HashMap&lt;&gt;();
+        Map<String, Map<String, Object>> usableGroups = new HashMap<>();
 
-        Map&lt;String, String&gt; userUsableGroups = getUserUsableGroups(userGroup);
-        Map&lt;String, Double&gt; groupRatio = getGroupRatio(userGroup);
-        List&lt;String&gt; autoGroups = getAutoGroups(userGroup);
+        Map<String, String> userUsableGroups = getUserUsableGroups(userGroup);
+        Map<String, Double> groupRatio = getGroupRatio(userGroup);
+        List<String> autoGroups = getAutoGroups(userGroup);
 
         for (String groupName : groupRatio.keySet()) {
             if (userUsableGroups.containsKey(groupName)) {
-                Map&lt;String, Object&gt; groupInfo = new HashMap&lt;&gt;();
+                Map<String, Object> groupInfo = new HashMap<>();
                 groupInfo.put("ratio", groupRatio.get(groupName));
                 groupInfo.put("desc", userUsableGroups.get(groupName));
                 usableGroups.put(groupName, groupInfo);
@@ -63,8 +63,8 @@ public class GroupController {
         }
 
         for (String autoGroup : autoGroups) {
-            if (userUsableGroups.containsKey(autoGroup) &amp;&amp; !usableGroups.containsKey(autoGroup)) {
-                Map&lt;String, Object&gt; groupInfo = new HashMap&lt;&gt;();
+            if (userUsableGroups.containsKey(autoGroup) && !usableGroups.containsKey(autoGroup)) {
+                Map<String, Object> groupInfo = new HashMap<>();
                 groupInfo.put("ratio", "自动");
                 groupInfo.put("desc", userUsableGroups.get(autoGroup));
                 usableGroups.put(autoGroup, groupInfo);
@@ -79,7 +79,7 @@ public class GroupController {
             Long userId = SecurityUtils.getCurrentUserId();
             if (userId != null) {
                 User user = userService.getById(userId);
-                if (user != null &amp;&amp; user.getGroup() != null) {
+                if (user != null && user.getGroup() != null) {
                     return user.getGroup();
                 }
             }
@@ -89,17 +89,17 @@ public class GroupController {
         return null;
     }
 
-    private Map&lt;String, Double&gt; getGroupRatio(String userGroup) {
+    private Map<String, Double> getGroupRatio(String userGroup) {
         String groupRatioStr = optionService.getOptionValue("GroupRatio", "{\"default\":1.0}");
         try {
-            Map&lt;String, Double&gt; groupRatio = JSON.parseObject(groupRatioStr, new TypeReference&lt;Map&lt;String, Double&gt;&gt;() {});
+            Map<String, Double> groupRatio = JSON.parseObject(groupRatioStr, new TypeReference<Map<String, Double>>() {});
             
             String groupGroupRatioStr = optionService.getOptionValue("GroupGroupRatio", "{}");
-            Map&lt;String, Map&lt;String, Double&gt;&gt; groupGroupRatio = JSON.parseObject(groupGroupRatioStr, new TypeReference&lt;Map&lt;String, Map&lt;String, Double&gt;&gt;&gt;() {});
+            Map<String, Map<String, Double>> groupGroupRatio = JSON.parseObject(groupGroupRatioStr, new TypeReference<Map<String, Map<String, Double>>>() {});
             
-            if (StringUtils.hasText(userGroup) &amp;&amp; groupGroupRatio.containsKey(userGroup)) {
-                Map&lt;String, Double&gt; userGroupRatio = groupGroupRatio.get(userGroup);
-                for (Map.Entry&lt;String, Double&gt; entry : userGroupRatio.entrySet()) {
+            if (StringUtils.hasText(userGroup) && groupGroupRatio.containsKey(userGroup)) {
+                Map<String, Double> userGroupRatio = groupGroupRatio.get(userGroup);
+                for (Map.Entry<String, Double> entry : userGroupRatio.entrySet()) {
                     groupRatio.put(entry.getKey(), entry.getValue());
                 }
             }
@@ -107,16 +107,16 @@ public class GroupController {
             return groupRatio;
         } catch (Exception e) {
             log.error("解析分组比例失败", e);
-            Map&lt;String, Double&gt; defaultRatio = new HashMap&lt;&gt;();
+            Map<String, Double> defaultRatio = new HashMap<>();
             defaultRatio.put("default", 1.0);
             return defaultRatio;
         }
     }
 
-    private Map&lt;String, String&gt; getUserUsableGroups(String userGroup) {
+    private Map<String, String> getUserUsableGroups(String userGroup) {
         String usableGroupsStr = optionService.getOptionValue("UserUsableGroups", "{\"default\":\"默认分组\"}");
         try {
-            Map&lt;String, String&gt; usableGroups = JSON.parseObject(usableGroupsStr, new TypeReference&lt;Map&lt;String, String&gt;&gt;() {});
+            Map<String, String> usableGroups = JSON.parseObject(usableGroupsStr, new TypeReference<Map<String, String>>() {});
             
             if (StringUtils.hasText(userGroup)) {
                 usableGroups.put(userGroup, userGroup);
@@ -125,16 +125,16 @@ public class GroupController {
             return usableGroups;
         } catch (Exception e) {
             log.error("解析可用分组失败", e);
-            Map&lt;String, String&gt; defaultGroups = new HashMap&lt;&gt;();
+            Map<String, String> defaultGroups = new HashMap<>();
             defaultGroups.put("default", "默认分组");
             return defaultGroups;
         }
     }
 
-    private List&lt;String&gt; getAutoGroups(String userGroup) {
+    private List<String> getAutoGroups(String userGroup) {
         String autoGroupsStr = optionService.getOptionValue("AutoGroups", "[\"default\"]");
         try {
-            return JSON.parseObject(autoGroupsStr, new TypeReference&lt;List&lt;String&gt;&gt;() {});
+            return JSON.parseObject(autoGroupsStr, new TypeReference<List<String>>() {});
         } catch (Exception e) {
             log.error("解析自动分组失败", e);
             return List.of("default");

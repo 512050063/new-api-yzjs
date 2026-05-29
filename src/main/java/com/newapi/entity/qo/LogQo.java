@@ -7,7 +7,6 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
-import java.io.Serial;
 import java.io.Serializable;
 
 @Data
@@ -18,7 +17,6 @@ import java.io.Serializable;
 @Schema(name = "LogQo", description = "日志查询对象")
 public class LogQo implements Serializable {
 
-    @Serial
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "日志ID")
@@ -50,6 +48,9 @@ public class LogQo implements Serializable {
 
     @Schema(description = "请求ID")
     private String requestId;
+
+    @Schema(description = "上游请求ID")
+    private String upstreamRequestId;
 
     @Schema(description = "开始时间")
     private Long startTime;

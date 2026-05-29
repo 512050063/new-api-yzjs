@@ -1,5 +1,6 @@
 package com.newapi.relay.common;
 
+import com.newapi.dto.openai.Usage;
 import com.newapi.entity.Channel;
 import com.newapi.relay.constant.ApiType;
 import com.newapi.relay.constant.RelayMode;
@@ -27,6 +28,7 @@ public class RelayInfo {
     private Long firstResponseTime;
     private Integer receivedResponseCount;
     private Object streamStatus;
+    private Usage usage;
 
     public RelayInfo() {
         this.context = new HashMap<>();

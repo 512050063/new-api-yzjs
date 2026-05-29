@@ -2,9 +2,12 @@
 package com.newapi.controller;
 
 import com.newapi.constant.Constants;
+import com.newapi.dto.TextQuotaSummary;
 import com.newapi.dto.openai.GeneralOpenAIRequest;
+import com.newapi.dto.openai.Usage;
 import com.newapi.entity.Channel;
 import com.newapi.entity.Log;
+import com.newapi.entity.Pricing;
 import com.newapi.entity.User;
 import com.newapi.entity.dto.OpenAIModelsResponse;
 import com.newapi.relay.channel.AdaptorFactory;
@@ -16,6 +19,7 @@ import com.newapi.relay.constant.RelayMode;
 import com.newapi.service.IBillingService;
 import com.newapi.service.ILogService;
 import com.newapi.service.IUserService;
+import com.newapi.service.LogInfoGenerator;
 import com.newapi.util.JsonUtil;
 import com.newapi.util.TokenUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,6 +45,7 @@ public class RelayController {
     private final IUserService userService;
     private final IBillingService billingService;
     private final ILogService logService;
+    private final LogInfoGenerator logInfoGenerator;
 
     @GetMapping("/v1/models")
     public void listModels(HttpServletRequest request, HttpServletResponse response) {
@@ -110,6 +115,12 @@ public class RelayController {
         logRecord.setType(Constants.LOG_TYPE_CONSUME);
         logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
 
+        int preConsumedQuota = 0;
+        Usage estimatedUsage = new Usage();
+        estimatedUsage.setPromptTokens(100);
+        estimatedUsage.setCompletionTokens(50);
+        estimatedUsage.setTotalTokens(150);
+
         try {
             Long userId = (Long) request.getAttribute("user_id");
             Long tokenId = (Long) request.getAttribute("token_id");
@@ -127,7 +138,7 @@ public class RelayController {
             logRecord.setTokenName(tokenName);
             logRecord.setGroup(tokenGroup);
             logRecord.setIp(clientIp);
-
+            request.setCharacterEncoding("UTF-8");
             String requestBody = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
             GeneralOpenAIRequest openAIRequest = null;
             String modelName = null;
@@ -137,7 +148,7 @@ public class RelayController {
                 openAIRequest = JsonUtil.toObject(requestBody, GeneralOpenAIRequest.class);
                 if (openAIRequest != null) {
                     modelName = openAIRequest.getModel();
-                    isStream = openAIRequest.isStream() ;
+                    isStream = openAIRequest.isStream();
                 }
             } catch (Exception e) {
                 log.warn("[{}] Failed to parse request body: {}", requestId, e.getMessage());
@@ -153,6 +164,7 @@ public class RelayController {
             }
 
             logRecord.setChannelId(channel.getId());
+            logRecord.setChannelName(channel.getName());
 
             String upstreamModelName = channelSelector.getUpstreamModelName(channel, modelName);
 
@@ -176,16 +188,23 @@ public class RelayController {
             User user = userService.getById(userId);
             Boolean unlimitedQuota = (Boolean) request.getAttribute("token_unlimited_quota");
 
-            int estimatedQuota = 0;
+            // 获取定价信息
+            Pricing pricing = billingService.getPricing(modelName);
+            
+            // 计算预扣费配额
+            TextQuotaSummary estimatedSummary = billingService.calculateTextQuotaSummary(pricing, estimatedUsage, 1.0);
+            preConsumedQuota = estimatedSummary.getQuota();
+
+            // 预扣费
             if (!Boolean.TRUE.equals(unlimitedQuota)) {
-                estimatedQuota = billingService.calculateQuota(modelName, 100, 50, 0, 0, false, false);
-                if (!billingService.checkQuota(userId, estimatedQuota)) {
-                    sendError(response, HttpStatus.PAYMENT_REQUIRED, "配额不足");
+                if (!billingService.checkUserAndTokenQuota(userId, tokenId, preConsumedQuota)) {
+                    sendError(response, HttpStatus.PAYMENT_REQUIRED, "账户配额不足");
                     logRecord.setQuota(-1);
-                    logRecord.setContent("配额不足");
+                    logRecord.setContent("账户配额不足");
                     logService.save(logRecord);
                     return;
                 }
+                preConsumedQuota = billingService.preConsume(userId, tokenId, preConsumedQuota, null);
             }
 
             ChannelAdaptor adaptor = AdaptorFactory.getAdaptor(channel);
@@ -201,13 +220,57 @@ public class RelayController {
             long useTime = (System.currentTimeMillis() - startTime) / 1000;
             logRecord.setUseTime((int) useTime);
 
-            int actualQuota = estimatedQuota;
-            if (!Boolean.TRUE.equals(unlimitedQuota)) {
-                billingService.consumeQuota(userId, actualQuota, logRecord);
-            } else {
-                logRecord.setQuota(0);
-                logService.save(logRecord);
+            // 获取实际 usage 信息
+            Usage actualUsage = info.getUsage();
+            if (actualUsage == null) {
+                actualUsage = estimatedUsage;
             }
+            logRecord.setPromptTokens(actualUsage.getPromptTokens());
+            logRecord.setCompletionTokens(actualUsage.getCompletionTokens());
+
+            // 计算实际配额和结算
+            int actualQuota = 0;
+            TextQuotaSummary actualSummary = null;
+            if (!Boolean.TRUE.equals(unlimitedQuota)) {
+                actualSummary = billingService.calculateTextQuotaSummary(pricing, actualUsage, 1.0);
+                actualQuota = actualSummary.getQuota();
+                
+                // 后结算
+                billingService.settle(userId, tokenId, actualQuota, preConsumedQuota, null);
+            }
+
+            // 生成 other 信息
+            String otherInfo = null;
+            if (actualSummary != null) {
+                otherInfo = logInfoGenerator.generateTextOtherInfoAsJson(
+                    request, 
+                    info, 
+                    actualSummary.getModelRatio(), 
+                    actualSummary.getGroupRatio(), 
+                    actualSummary.getCompletionRatio(), 
+                    actualSummary.getCacheTokens(), 
+                    actualSummary.getCacheRatio(), 
+                    actualSummary.getModelPrice(), 
+                    1.0
+                );
+            } else {
+                otherInfo = logInfoGenerator.generateTextOtherInfoAsJson(
+                    request, 
+                    info, 
+                    1.0, 
+                    1.0, 
+                    1.0, 
+                    0, 
+                    1.0, 
+                    0.0, 
+                    1.0
+                );
+            }
+            logRecord.setOther(otherInfo);
+
+            // 保存消费日志
+            logRecord.setQuota(actualQuota);
+            logService.save(logRecord);
 
             log.info("[{}] Request completed in {}ms, Quota: {}", requestId, useTime, actualQuota);
 
@@ -218,10 +281,20 @@ public class RelayController {
             }
             logRecord.setContent("Error: " + e.getMessage());
             logRecord.setQuota(0);
+            
+            // 出错时退还预扣费
             try {
+                Long userId = (Long) request.getAttribute("user_id");
+                Long tokenId = (Long) request.getAttribute("token_id");
+                Boolean unlimitedQuota = (Boolean) request.getAttribute("token_unlimited_quota");
+                
+                if (!Boolean.TRUE.equals(unlimitedQuota) && preConsumedQuota > 0) {
+                    billingService.refund(userId, tokenId, preConsumedQuota, null);
+                }
+                
                 logService.save(logRecord);
             } catch (Exception ex) {
-                log.error("Failed to save log: {}", ex.getMessage());
+                log.error("Failed to save log or refund: {}", ex.getMessage());
             }
         }
     }

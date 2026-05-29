@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.newapi.entity.Token;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -24,4 +25,10 @@ public interface TokenMapper extends BaseMapper<Token> {
                                @Param("tokenKey") String tokenKey);
 
     Token selectByKey(@Param("key") String key);
+
+    @Update("UPDATE tokens SET remain_quota = remain_quota - #{quota}, used_quota = used_quota + #{quota} WHERE id = #{tokenId}")
+    int decreaseTokenQuota(@Param("tokenId") Long tokenId, @Param("quota") int quota);
+
+    @Update("UPDATE tokens SET remain_quota = remain_quota + #{quota}, used_quota = used_quota - #{quota} WHERE id = #{tokenId}")
+    int increaseTokenQuota(@Param("tokenId") Long tokenId, @Param("quota") int quota);
 }

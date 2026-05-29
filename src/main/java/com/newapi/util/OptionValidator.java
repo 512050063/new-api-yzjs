@@ -166,7 +166,7 @@ public class OptionValidator {
             }
         }
 
-        Map<String, CompletionRatioInfo> result = new HashMap<>();
+        Map<String, Object> result = new HashMap<>();
         for (String model : combined.keySet()) {
             result.put(model, getCompletionRatioInfo(model));
         }

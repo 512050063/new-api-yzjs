@@ -3,12 +3,18 @@ package com.newapi.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.newapi.constant.LogType;
 import com.newapi.entity.Log;
+import com.newapi.entity.User;
 import com.newapi.entity.dto.LogDto;
+import com.newapi.entity.dto.RecordConsumeLogParams;
 import com.newapi.entity.qo.LogQo;
 import com.newapi.entity.vo.LogVo;
 import com.newapi.mapper.LogMapper;
 import com.newapi.service.ILogService;
+import com.newapi.service.IUserService;
+import com.newapi.util.CommonUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -28,9 +34,11 @@ import static java.util.stream.Collectors.joining;
 public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogService {
 
     private final LogMapper logMapper;
+    private final IUserService userService;
 
-    public LogServiceImpl(LogMapper logMapper) {
+    public LogServiceImpl(LogMapper logMapper, IUserService userService) {
         this.logMapper = logMapper;
+        this.userService = userService;
     }
 
 
@@ -130,7 +138,171 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         log.setType(type);
         log.setContent(content);
         log.setCreatedAt(System.currentTimeMillis() / 1000);
+        
+        if (userId != null) {
+            User user = userService.getById(userId);
+            if (user != null) {
+                log.setUsername(user.getUsername());
+            }
+        }
+        
         return this.save(log);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean recordLog(Long userId, Integer type, String content, Map<String, Object> adminInfo) {
+        Log log = new Log();
+        log.setUserId(userId != null ? userId.intValue() : null);
+        log.setType(type);
+        log.setContent(content);
+        log.setCreatedAt(System.currentTimeMillis() / 1000);
+        
+        if (userId != null) {
+            User user = userService.getById(userId);
+            if (user != null) {
+                log.setUsername(user.getUsername());
+            }
+        }
+        
+        if (adminInfo != null && !adminInfo.isEmpty()) {
+            Map<String, Object> other = new HashMap<>();
+            other.put("admin_info", adminInfo);
+            log.setOther(CommonUtil.mapToJson(other));
+        }
+        
+        return this.save(log);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean recordConsumeLog(HttpServletRequest request, Long userId, RecordConsumeLogParams params) {
+        Log log = new Log();
+        log.setUserId(userId != null ? userId.intValue() : null);
+        log.setType(LogType.CONSUME);
+        log.setContent(params.getContent());
+        log.setCreatedAt(System.currentTimeMillis() / 1000);
+        log.setPromptTokens(params.getPromptTokens());
+        log.setCompletionTokens(params.getCompletionTokens());
+        log.setTokenName(params.getTokenName());
+        log.setModelName(params.getModelName());
+        log.setQuota(params.getQuota());
+        log.setChannelId(params.getChannelId());
+        log.setTokenId(params.getTokenId());
+        log.setUseTime(params.getUseTimeSeconds());
+        log.setIsStream(params.getIsStream());
+        log.setGroup(params.getGroup());
+        
+        if (userId != null) {
+            User user = userService.getById(userId);
+            if (user != null) {
+                log.setUsername(user.getUsername());
+            }
+        }
+        
+        if (request != null) {
+            String clientIp = getClientIp(request);
+            log.setIp(clientIp);
+        }
+        
+        if (params.getOther() != null) {
+            log.setOther(CommonUtil.mapToJson(params.getOther()));
+        }
+        
+        return this.save(log);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean recordErrorLog(HttpServletRequest request, Long userId, Long channelId, String modelName,
+                                  String tokenName, String content, Long tokenId, Integer useTimeSeconds,
+                                  Boolean isStream, String group, Map<String, Object> other) {
+        Log log = new Log();
+        log.setUserId(userId != null ? userId.intValue() : null);
+        log.setType(LogType.ERROR);
+        log.setContent(content);
+        log.setCreatedAt(System.currentTimeMillis() / 1000);
+        log.setPromptTokens(0);
+        log.setCompletionTokens(0);
+        log.setTokenName(tokenName);
+        log.setModelName(modelName);
+        log.setQuota(0);
+        log.setChannelId(channelId);
+        log.setTokenId(tokenId);
+        log.setUseTime(useTimeSeconds);
+        log.setIsStream(isStream);
+        log.setGroup(group);
+        
+        if (userId != null) {
+            User user = userService.getById(userId);
+            if (user != null) {
+                log.setUsername(user.getUsername());
+            }
+        }
+        
+        if (request != null) {
+            String clientIp = getClientIp(request);
+            log.setIp(clientIp);
+        }
+        
+        if (other != null) {
+            log.setOther(CommonUtil.mapToJson(other));
+        }
+        
+        return this.save(log);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean recordTopupLog(Long userId, String content, String callerIp, String paymentMethod,
+                                  String callbackPaymentMethod) {
+        Log log = new Log();
+        log.setUserId(userId != null ? userId.intValue() : null);
+        log.setType(LogType.TOPUP);
+        log.setContent(content);
+        log.setCreatedAt(System.currentTimeMillis() / 1000);
+        log.setIp(callerIp);
+        
+        if (userId != null) {
+            User user = userService.getById(userId);
+            if (user != null) {
+                log.setUsername(user.getUsername());
+            }
+        }
+        
+        Map<String, Object> adminInfo = new HashMap<>();
+        adminInfo.put("caller_ip", callerIp);
+        adminInfo.put("payment_method", paymentMethod);
+        adminInfo.put("callback_payment_method", callbackPaymentMethod);
+        
+        Map<String, Object> other = new HashMap<>();
+        other.put("admin_info", adminInfo);
+        log.setOther(CommonUtil.mapToJson(other));
+        
+        return this.save(log);
+    }
+
+    private String getClientIp(HttpServletRequest request) {
+        if (request == null) {
+            return "";
+        }
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("WL-Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("X-Real-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getRemoteAddr();
+        }
+        if (ip != null && ip.contains(",")) {
+            ip = ip.split(",")[0].trim();
+        }
+        return ip;
     }
 
     @Override

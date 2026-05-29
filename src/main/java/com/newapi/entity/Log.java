@@ -50,8 +50,11 @@ public class Log implements Serializable {
     @TableField("is_stream")
     private Boolean isStream;
 
-    @TableField("channel")
+    @TableField("channel_id")
     private Long channelId;
+
+    @TableField("channel_name")
+    private String channelName;
 
     @TableField("token_id")
     private Long tokenId;
@@ -64,6 +67,9 @@ public class Log implements Serializable {
 
     @TableField("request_id")
     private String requestId;
+
+    @TableField("upstream_request_id")
+    private String upstreamRequestId;
 
     @TableField("other")
     private String other;

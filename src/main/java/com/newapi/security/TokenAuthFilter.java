@@ -99,13 +99,13 @@ public class TokenAuthFilter extends OncePerRequestFilter {
             key = request.getParameter("key");
         }
 
-        if (StringUtils.hasText(key) && key.startsWith("sk-")) {
-            key = key.substring(3);
-        }
+//        if (StringUtils.hasText(key) && key.startsWith("sk-")) {
+//            key = key.substring(3);
+//        }
 
-        if (StringUtils.hasText(key) && key.contains("-")) {
-            key = key.split("-")[0];
-        }
+//        if (StringUtils.hasText(key) && key.contains("-")) {
+//            key = key.split("-")[0];
+//        }
 
         return key;
     }

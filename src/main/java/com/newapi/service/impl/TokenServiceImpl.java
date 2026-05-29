@@ -291,7 +291,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
         }
 
         Token token = getTokenByIdAndCheckPermission(id);
-        if (!token.getUnlimitedQuota() && token.getRemainQuota() < quota) {
+        if (token.getUnlimitedQuota() && token.getRemainQuota() < quota) {
             throw new BusinessException("配额不足");
         }
 

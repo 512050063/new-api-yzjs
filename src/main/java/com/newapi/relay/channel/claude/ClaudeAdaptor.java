@@ -203,6 +203,21 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
             response.setContentType("application/json; charset=UTF-8");
             response.getWriter().write(body);
             log.debug("[{}] Claude response body: {}", info.getRequestId(), body);
+            
+            // 解析响应获取 usage 信息
+            try {
+                ClaudeResponse claudeResp = JsonUtil.toObject(body, ClaudeResponse.class);
+                if (claudeResp != null && claudeResp.getUsage() != null) {
+                    Usage usage = new Usage();
+                    usage.setPromptTokens(claudeResp.getUsage().getInputTokens());
+                    usage.setCompletionTokens(claudeResp.getUsage().getOutputTokens());
+                    usage.setTotalTokens((claudeResp.getUsage().getInputTokens() != null ? claudeResp.getUsage().getInputTokens() : 0) + 
+                                         (claudeResp.getUsage().getOutputTokens() != null ? claudeResp.getUsage().getOutputTokens() : 0));
+                    info.setUsage(usage);
+                }
+            } catch (Exception e) {
+                log.warn("[{}] Failed to parse usage from Claude response: {}", info.getRequestId(), e.getMessage());
+            }
         }
 
         return body;

@@ -3,16 +3,15 @@ package com.newapi.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.newapi.entity.Log;
 import com.newapi.entity.dto.LogDto;
+import com.newapi.entity.dto.RecordConsumeLogParams;
 import com.newapi.entity.qo.LogQo;
 import com.newapi.entity.vo.LogVo;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
 import java.util.Map;
 
 public interface ILogService extends IService<Log> {
-
-
-
 
     List<LogVo> getLogsByTokenId(Integer tokenId);
 
@@ -22,7 +21,18 @@ public interface ILogService extends IService<Log> {
 
     boolean recordLog(Long userId, Integer type, String content);
 
+    boolean recordLog(Long userId, Integer type, String content, Map<String, Object> adminInfo);
+
     boolean recordLog(Log log);
+
+    boolean recordConsumeLog(HttpServletRequest request, Long userId, RecordConsumeLogParams params);
+
+    boolean recordErrorLog(HttpServletRequest request, Long userId, Long channelId, String modelName,
+                          String tokenName, String content, Long tokenId, Integer useTimeSeconds,
+                          Boolean isStream, String group, Map<String, Object> other);
+
+    boolean recordTopupLog(Long userId, String content, String callerIp, String paymentMethod,
+                          String callbackPaymentMethod);
 
     int deleteOldLogs(Long targetTimestamp, int limit);
 
