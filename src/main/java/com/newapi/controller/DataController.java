@@ -2,23 +2,19 @@
 package com.newapi.controller;
 
 import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newapi.common.Result;
-import com.newapi.entity.Log;
-import com.newapi.entity.vo.UserQuotaDataVo;
+import com.newapi.entity.QuotaData;
 import com.newapi.security.SecurityUtils;
-import com.newapi.service.ILogService;
-import com.newapi.service.IUserService;
+import com.newapi.service.IQuotaDataService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -27,83 +23,65 @@ import java.util.stream.Collectors;
 @Tag(name = "数据统计", description = "数据统计接口")
 public class DataController {
 
-    private final IUserService userService;
-    private final ILogService logService;
+    private final IQuotaDataService quotaDataService;
 
-    @Operation(summary = "获取当前用户配额数据")
-    @GetMapping("/self")
-    public Result<UserQuotaDataVo> getUserQuotaData(
-            @RequestParam(required = false) Long startTimestamp,
-            @RequestParam(required = false) Long endTimestamp
-    ) {
-        Long userId = SecurityUtils.getCurrentUserId();
-        var userVo = userService.getCurrentUser();
-
-        LambdaQueryWrapper<Log> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Log::getUserId, userId.intValue());
-        if (startTimestamp != null) wrapper.ge(Log::getCreatedAt, startTimestamp);
-        if (endTimestamp != null) wrapper.le(Log::getCreatedAt, endTimestamp);
-        wrapper.orderByDesc(Log::getCreatedAt);
-
-        List<Log> logs = logService.list(wrapper);
-
-        List<UserQuotaDataVo.QuotaDataItemVo> dataItems = logs.stream().map(log -> {
-            return UserQuotaDataVo.QuotaDataItemVo.builder()
-                    .timestamp(log.getCreatedAt())
-                    .quota(log.getQuota() != null ? log.getQuota() : 0)
-                    .modelName(log.getModelName())
-                    .build();
-        }).collect(Collectors.toList());
-
-        UserQuotaDataVo dataVo = UserQuotaDataVo.builder()
-                .userId(userId)
-                .username(userVo.getUsername())
-                .data(dataItems)
-                .build();
-
-        return Result.ok(dataVo);
-    }
-
-    @Operation(summary = "获取所有用户配额数据（管理员）")
+    @Operation(summary = "获取所有配额数据（管理员）")
     @GetMapping("")
-    public Result<List<UserQuotaDataVo>> getAllQuotaData(
+    public Result<Map<String, Object>> getAllQuotaData(
             @RequestParam(required = false) Long startTimestamp,
             @RequestParam(required = false) Long endTimestamp,
             @RequestParam(required = false) String username
     ) {
-        LambdaQueryWrapper<Log> wrapper = new LambdaQueryWrapper<>();
-        if (startTimestamp != null) wrapper.ge(Log::getCreatedAt, startTimestamp);
-        if (endTimestamp != null) wrapper.le(Log::getCreatedAt, endTimestamp);
-        if (StrUtil.isNotBlank(username)) wrapper.like(Log::getUsername, username);
-        wrapper.orderByDesc(Log::getCreatedAt);
+        List<QuotaData> quotaDataList = quotaDataService.getAllQuotaData(startTimestamp, endTimestamp, username);
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("message", "");
+        result.put("data", quotaDataList);
+        
+        return Result.ok(result);
+    }
 
-        List<Log> logs = logService.list(wrapper);
+    @Operation(summary = "获取按用户分组的配额数据（管理员）")
+    @GetMapping("/users")
+    public Result<Map<String, Object>> getQuotaDataByUser(
+            @RequestParam(required = false) Long startTimestamp,
+            @RequestParam(required = false) Long endTimestamp
+    ) {
+        List<QuotaData> quotaDataList = quotaDataService.getQuotaDataByUser(startTimestamp, endTimestamp);
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("message", "");
+        result.put("data", quotaDataList);
+        
+        return Result.ok(result);
+    }
 
-        List<UserQuotaDataVo> dataList = new ArrayList<>();
-        Map<String, List<Log>> userLogsMap = logs.stream().collect(Collectors.groupingBy(Log::getUsername));
-
-        for (Map.Entry<String, List<Log>> entry : userLogsMap.entrySet()) {
-            String un = entry.getKey();
-            List<Log> userLogs = entry.getValue();
-
-            List<UserQuotaDataVo.QuotaDataItemVo> dataItems = userLogs.stream().map(log -> {
-                return UserQuotaDataVo.QuotaDataItemVo.builder()
-                        .timestamp(log.getCreatedAt())
-                        .quota(log.getQuota() != null ? log.getQuota() : 0)
-                        .modelName(log.getModelName())
-                        .build();
-            }).collect(Collectors.toList());
-
-            UserQuotaDataVo dataVo = UserQuotaDataVo.builder()
-                    .userId(userLogs.get(0).getUserId().longValue())
-                    .username(un)
-                    .data(dataItems)
-                    .build();
-
-            dataList.add(dataVo);
+    @Operation(summary = "获取当前用户配额数据")
+    @GetMapping("/self")
+    public Result<Map<String, Object>> getUserQuotaData(
+            @RequestParam(required = false) Long startTimestamp,
+            @RequestParam(required = false) Long endTimestamp
+    ) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        
+        // 检查时间跨度是否超过 1 个月 (30 * 24 * 3600 = 2592000 秒)
+        if (startTimestamp != null && endTimestamp != null && (endTimestamp - startTimestamp) > 2592000) {
+            Map<String, Object> errorResult = new HashMap<>();
+            errorResult.put("success", false);
+            errorResult.put("message", "时间跨度不能超过 1 个月");
+            return Result.ok(errorResult);
         }
-
-        return Result.ok(dataList);
+        
+        List<QuotaData> quotaDataList = quotaDataService.getUserQuotaData(userId.intValue(), startTimestamp, endTimestamp);
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("message", "");
+        result.put("data", quotaDataList);
+        
+        return Result.ok(result);
     }
 }
 

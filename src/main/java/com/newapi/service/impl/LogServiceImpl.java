@@ -35,10 +35,12 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
 
     private final LogMapper logMapper;
     private final IUserService userService;
+    private final com.newapi.service.IQuotaDataService quotaDataService;
 
-    public LogServiceImpl(LogMapper logMapper, IUserService userService) {
+    public LogServiceImpl(LogMapper logMapper, IUserService userService, com.newapi.service.IQuotaDataService quotaDataService) {
         this.logMapper = logMapper;
         this.userService = userService;
+        this.quotaDataService = quotaDataService;
     }
 
 
@@ -177,39 +179,62 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean recordConsumeLog(HttpServletRequest request, Long userId, RecordConsumeLogParams params) {
-        Log log = new Log();
-        log.setUserId(userId != null ? userId.intValue() : null);
-        log.setType(LogType.CONSUME);
-        log.setContent(params.getContent());
-        log.setCreatedAt(System.currentTimeMillis() / 1000);
-        log.setPromptTokens(params.getPromptTokens());
-        log.setCompletionTokens(params.getCompletionTokens());
-        log.setTokenName(params.getTokenName());
-        log.setModelName(params.getModelName());
-        log.setQuota(params.getQuota());
-        log.setChannelId(params.getChannelId());
-        log.setTokenId(params.getTokenId());
-        log.setUseTime(params.getUseTimeSeconds());
-        log.setIsStream(params.getIsStream());
-        log.setGroup(params.getGroup());
+        Log logInfo = new Log();
+        logInfo.setUserId(userId != null ? userId.intValue() : null);
+        logInfo.setType(LogType.CONSUME);
+        logInfo.setContent(params.getContent());
+        logInfo.setCreatedAt(System.currentTimeMillis() / 1000);
+        logInfo.setPromptTokens(params.getPromptTokens());
+        logInfo.setCompletionTokens(params.getCompletionTokens());
+        logInfo.setTokenName(params.getTokenName());
+        logInfo.setModelName(params.getModelName());
+        logInfo.setQuota(params.getQuota());
+        logInfo.setChannelId(params.getChannelId());
+        logInfo.setTokenId(params.getTokenId());
+        logInfo.setUseTime(params.getUseTimeSeconds());
+        logInfo.setIsStream(params.getIsStream());
+        logInfo.setGroup(params.getGroup());
         
+        String username = null;
         if (userId != null) {
             User user = userService.getById(userId);
             if (user != null) {
-                log.setUsername(user.getUsername());
+                logInfo.setUsername(user.getUsername());
+                username = user.getUsername();
             }
         }
         
         if (request != null) {
             String clientIp = getClientIp(request);
-            log.setIp(clientIp);
+            logInfo.setIp(clientIp);
         }
         
         if (params.getOther() != null) {
-            log.setOther(CommonUtil.mapToJson(params.getOther()));
+            logInfo.setOther(CommonUtil.mapToJson(params.getOther()));
         }
         
-        return this.save(log);
+        boolean saved = this.save(logInfo);
+        
+        // 记录配额数据到 quota_data 表
+        if (saved && userId != null) {
+            Integer tokenUsed = (params.getPromptTokens() != null ? params.getPromptTokens() : 0) + 
+                               (params.getCompletionTokens() != null ? params.getCompletionTokens() : 0);
+            try {
+                quotaDataService.logQuotaData(
+                    userId.intValue(),
+                    username,
+                    params.getModelName(),
+                    params.getQuota(),
+                    logInfo.getCreatedAt(),
+                    tokenUsed
+                );
+            } catch (Exception e) {
+                // 记录日志但不影响主要功能
+                log.error("Failed to log quota data", e);
+            }
+        }
+        
+        return saved;
     }
 
     @Override

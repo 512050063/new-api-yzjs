@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newapi.mapper.QuotaDataMapper">
+
+    <select id="selectQuotaDataByUsername" resultType="com.newapi.entity.QuotaData">
+        SELECT * FROM quota_data
+        <where>
+            username = #{username}
+            <if test="startTimestamp != null">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
+        </where>
+        ORDER BY created_at DESC
+    </select>
+
+    <select id="selectQuotaDataByUserId" resultType="com.newapi.entity.QuotaData">
+        SELECT * FROM quota_data
+        <where>
+            user_id = #{userId}
+            <if test="startTimestamp != null">
+                AND created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
+        </where>
+        ORDER BY created_at DESC
+    </select>
+
+    <select id="selectQuotaDataGroupByUser" resultType="com.newapi.entity.QuotaData">
+        SELECT username,
+               created_at,
+               IFNULL(SUM(count), 0) as count,
+               IFNULL(SUM(quota), 0) as quota,
+               IFNULL(SUM(token_used), 0) as token_used
+        FROM quota_data
+        <where>
+            <if test="startTimestamp != null">
+                created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
+        </where>
+        GROUP BY username, created_at
+        ORDER BY created_at DESC
+    </select>
+
+    <select id="selectAllQuotaData" resultType="com.newapi.entity.QuotaData">
+        <choose>
+            <when test="username != null and username != ''">
+                SELECT * FROM quota_data
+                <where>
+                    username = #{username}
+                    <if test="startTimestamp != null">
+                        AND created_at >= #{startTimestamp}
+                    </if>
+                    <if test="endTimestamp != null">
+                        AND created_at &lt;= #{endTimestamp}
+                    </if>
+                </where>
+                ORDER BY created_at DESC
+            </when>
+            <otherwise>
+                SELECT model_name,
+                       created_at,
+                       IFNULL(SUM(count), 0) as count,
+                       IFNULL(SUM(quota), 0) as quota,
+                       IFNULL(SUM(token_used), 0) as token_used
+                FROM quota_data
+                <where>
+                    <if test="startTimestamp != null">
+                        created_at >= #{startTimestamp}
+                    </if>
+                    <if test="endTimestamp != null">
+                        AND created_at &lt;= #{endTimestamp}
+                    </if>
+                </where>
+                GROUP BY model_name, created_at
+                ORDER BY created_at DESC
+            </otherwise>
+        </choose>
+    </select>
+</mapper>
