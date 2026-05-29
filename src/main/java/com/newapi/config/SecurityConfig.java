@@ -41,9 +41,29 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(auth -> auth
+                        // 公开访问接口
                         .requestMatchers("/v1/**").permitAll()
-                        .requestMatchers("/api/user/login",
+                        .requestMatchers("/api/setup",
+                                "/api/status",
+                                "/api/uptime/status",
+                                "/api/notice",
+                                "/api/user-agreement",
+                                "/api/privacy-policy",
+                                "/api/about",
+                                "/api/home_page_content",
+                                "/api/pricing",
+                                "/api/ratio_config",
+                                "/api/stripe/webhook",
+                                "/api/creem/webhook",
+                                "/api/waffo/webhook",
                                 "/api/user/register",
+                                "/api/user/login",
+                                "/api/user/login/2fa",
+                                "/api/user/passkey/**",
+                                "/api/user/logout",
+                                "/api/user/epay/notify",
+                                "/api/subscription/epay/**",
+                                "/api/option/public",
                                 "/api/health",
                                 "/doc.html",
                                 "/swagger-ui/**",
@@ -53,13 +73,39 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/v3/api-docs",
                                 "/koTime/**"
-                        )
-                                .permitAll()
-                        .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "ROOT")
-                        .requestMatchers("/api/root/**").hasRole("ROOT")
+                        ).permitAll()
+                        // 管理员权限接口（需要先配置更具体的路径
+                        .requestMatchers("/api/subscription/admin/**").hasAnyRole("ADMIN", "ROOT")
+                        .requestMatchers("/api/group/**",
+                                "/api/channel/**",
+                                "/api/redemption/**",
+                                "/api/vendor/**",
+                                "/api/model/**",
+                                "/api/models/**",
+                                "/api/log/**",
+                                "/api/data/**",
+                                "/api/prefill_group/**",
+                                "/api/mj/**",
+                                "/api/task/**",
+                                "/api/deployments/**",
+                                "/api/admin/**"
+                        ).hasAnyRole("ADMIN", "ROOT")
+                        // Root 权限接口
+                        .requestMatchers("/api/option/**",
+                                "/api/custom-oauth-provider/**",
+                                "/api/performance/**",
+                                "/api/ratio_sync/**",
+                                "/api/root/**"
+                        ).hasRole("ROOT")
+                        // 用户认证接口
+                        .requestMatchers("/api/user/self/**",
+                                "/api/token/**",
+                                "/api/subscription/**",
+                                "/api/verify"
+                        ).authenticated()
+                        // 其他需要认证的请求
                         .anyRequest().authenticated()
                 )
-
                 .addFilterBefore(tokenAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

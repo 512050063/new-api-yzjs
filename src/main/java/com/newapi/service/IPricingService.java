@@ -5,9 +5,10 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.newapi.entity.Pricing;
 import com.newapi.entity.dto.PricingDto;
 import com.newapi.entity.qo.PricingQo;
-import com.newapi.entity.vo.PricingVo;
+import com.newapi.entity.vo.*;
 
 import java.util.List;
+import java.util.Map;
 
 public interface IPricingService extends IService<Pricing> {
 
@@ -39,5 +40,20 @@ public interface IPricingService extends IService<Pricing> {
 
     List<PricingVo> getAllEnabledPricings();
 
+    PricingResponse getPricingResponse(String userGroup);
+
+    List<PricingVo> filterPricingByUsableGroups(List<PricingVo> pricings, Map<String, String> usableGroup);
+
+    List<PricingVendorVo> getVendors();
+
+    Map<String, Double> getGroupRatio(String userGroup);
+
+    Map<String, String> getUserUsableGroups(String userGroup);
+
+    Map<String, EndpointInfo> getSupportedEndpoint();
+
+    List<String> getAutoGroups(String userGroup);
+
 }
+
 

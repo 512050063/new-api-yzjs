@@ -30,4 +30,8 @@ public interface IOptionService extends IService<Option> {
     boolean deleteOption(String key);
 
     List<OptionVo> searchOptions(OptionQo qo);
+
+    void validateOption(String key, String value);
+
+    Map<String, Object> buildCompletionRatioMeta(Map<String, String> options);
 }

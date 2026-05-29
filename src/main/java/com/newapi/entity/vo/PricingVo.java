@@ -10,6 +10,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.List;
 
 @Data
 @SuperBuilder
@@ -82,5 +83,14 @@ public class PricingVo implements Serializable {
 
     @Schema(description = "更新时间")
     private Long updatedAt;
+
+    @Schema(description = "启用的分组")
+    private List<String> enableGroups;
+
+    @Schema(description = "支持的端点类型")
+    private List<String> supportedEndpointTypes;
+
+    @Schema(description = "定价版本")
+    private String pricingVersion;
 
 }

@@ -9,6 +9,7 @@ import com.newapi.entity.vo.OptionVo;
 import com.newapi.exception.BusinessException;
 import com.newapi.mapper.OptionMapper;
 import com.newapi.service.IOptionService;
+import com.newapi.util.OptionValidator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,12 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class OptionServiceImpl extends ServiceImpl<OptionMapper, Option> implements IOptionService {
+
+    private final OptionValidator optionValidator;
+
+    public OptionServiceImpl(OptionValidator optionValidator) {
+        this.optionValidator = optionValidator;
+    }
 
     @Override
     public List<OptionVo> getAllOptions() {
@@ -64,6 +71,8 @@ public class OptionServiceImpl extends ServiceImpl<OptionMapper, Option> impleme
         if (!StringUtils.hasText(key)) {
             throw new BusinessException("配置键不能为空");
         }
+        
+        validateOption(key, value);
         
         LambdaQueryWrapper<Option> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Option::getKey, key);
@@ -123,6 +132,16 @@ public class OptionServiceImpl extends ServiceImpl<OptionMapper, Option> impleme
         
         List<Option> options = this.list(wrapper);
         return options.stream().map(this::convertToVo).collect(Collectors.toList());
+    }
+
+    @Override
+    public void validateOption(String key, String value) {
+        optionValidator.validateOption(key, value);
+    }
+
+    @Override
+    public Map<String, Object> buildCompletionRatioMeta(Map<String, String> options) {
+        return optionValidator.buildCompletionRatioMeta(options);
     }
 
     private OptionVo convertToVo(Option option) {
