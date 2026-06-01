@@ -2,7 +2,6 @@
 package com.newapi.service.impl;
 
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -14,7 +13,6 @@ import com.newapi.exception.BusinessException;
 import com.newapi.mapper.PricingMapper;
 import com.newapi.service.*;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +45,7 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         }
 
         Pricing pricing = new Pricing();
-        BeanUtils.copyProperties(pricingDto, pricing);
+        org.springframework.beans.BeanUtils.copyProperties(pricingDto, pricing);
 
         if (pricing.getModelRatio() == null) {
             pricing.setModelRatio(1.0);
@@ -87,7 +85,7 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
             throw new BusinessException("定价不存在");
         }
 
-        BeanUtils.copyProperties(pricingDto, pricing, "id", "createdAt", "updatedAt");
+        org.springframework.beans.BeanUtils.copyProperties(pricingDto, pricing, "id", "createdAt", "updatedAt");
         this.updateById(pricing);
 
         return convertToVo(pricing);
@@ -217,10 +215,10 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         response.setSuccess(true);
         response.setPricingVersion("a42d372ccf0b5dd13ecf71203521f9d2");
 
-        Map<String, String> usableGroup = getUserUsableGroups(userGroup);
+        Map<String, UsableGroupVo> usableGroup = getUserUsableGroups(userGroup);
         Map<String, Double> groupRatio = getGroupRatio(userGroup);
         List<PricingVendorVo> vendors = getVendors();
-        Map<String, EndpointInfo> supportedEndpoint = getSupportedEndpoint();
+        Map<String, String> supportedEndpoint = getSupportedEndpoint();
         List<String> autoGroups = getAutoGroups(userGroup);
 
         List<PricingVo> pricings = buildPricingList();
@@ -243,12 +241,16 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
     }
 
     @Override
-    public List<PricingVo> filterPricingByUsableGroups(List<PricingVo> pricings, Map<String, String> usableGroup) {
+    public List<PricingVo> filterPricingByUsableGroups(List<PricingVo> pricings, Map<String, UsableGroupVo> usableGroup) {
         if (pricings == null || pricings.isEmpty()) {
             return pricings;
         }
         if (usableGroup == null || usableGroup.isEmpty()) {
-            return List.of();
+            // 如果没有可用分组，只返回支持"all"分组的模型
+            return pricings.stream().filter(pricing -> {
+                List<String> enableGroups = pricing.getEnableGroups();
+                return enableGroups != null && enableGroups.contains("all");
+            }).collect(Collectors.toList());
         }
 
         return pricings.stream().filter(pricing -> {
@@ -285,10 +287,10 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
     public Map<String, Double> getGroupRatio(String userGroup) {
         String groupRatioStr = optionService.getOptionValue("GroupRatio", "{\"default\":1.0}");
         try {
-            Map<String, Double> groupRatio = JSON.parseObject(groupRatioStr, new TypeReference<Map<String, Double>>() {});
+            Map<String, Double> groupRatio = JSON.parseObject(groupRatioStr, new com.alibaba.fastjson2.TypeReference<Map<String, Double>>() {});
             
             String groupGroupRatioStr = optionService.getOptionValue("GroupGroupRatio", "{}");
-            Map<String, Map<String, Double>> groupGroupRatio = JSON.parseObject(groupGroupRatioStr, new TypeReference<Map<String, Map<String, Double>>>() {});
+            Map<String, Map<String, Double>> groupGroupRatio = JSON.parseObject(groupGroupRatioStr, new com.alibaba.fastjson2.TypeReference<Map<String, Map<String, Double>>>() {});
             
             if (StringUtils.hasText(userGroup) && groupGroupRatio.containsKey(userGroup)) {
                 Map<String, Double> userGroupRatio = groupGroupRatio.get(userGroup);
@@ -307,49 +309,59 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
     }
 
     @Override
-    public Map<String, String> getUserUsableGroups(String userGroup) {
+    public Map<String, UsableGroupVo> getUserUsableGroups(String userGroup) {
         String usableGroupsStr = optionService.getOptionValue("UserUsableGroups", "{\"default\":\"默认分组\"}");
+        Map<String, Double> groupRatio = getGroupRatio(userGroup);
+        
         try {
-            Map<String, String> usableGroups = JSON.parseObject(usableGroupsStr, new TypeReference<Map<String, String>>() {});
+            Map<String, String> usableGroupsDesc = JSON.parseObject(usableGroupsStr, new com.alibaba.fastjson2.TypeReference<Map<String, String>>() {});
+            Map<String, UsableGroupVo> usableGroups = new HashMap<>();
             
-            if (StringUtils.hasText(userGroup)) {
-                usableGroups.put(userGroup, userGroup);
+            for (Map.Entry<String, String> entry : usableGroupsDesc.entrySet()) {
+                String groupName = entry.getKey();
+                String desc = entry.getValue();
+                Double ratio = groupRatio.getOrDefault(groupName, 1.0);
+                usableGroups.put(groupName, new UsableGroupVo(desc, ratio));
+            }
+            
+            if (StringUtils.hasText(userGroup) && !usableGroups.containsKey(userGroup)) {
+                Double ratio = groupRatio.getOrDefault(userGroup, 1.0);
+                usableGroups.put(userGroup, new UsableGroupVo(userGroup, ratio));
             }
             
             return usableGroups;
         } catch (Exception e) {
             log.error("解析可用分组失败", e);
-            Map<String, String> defaultGroups = new HashMap<>();
-            defaultGroups.put("default", "默认分组");
+            Map<String, UsableGroupVo> defaultGroups = new HashMap<>();
+            defaultGroups.put("default", new UsableGroupVo("默认分组", 1.0));
             return defaultGroups;
         }
     }
 
     @Override
-    public Map<String, EndpointInfo> getSupportedEndpoint() {
-        Map<String, EndpointInfo> endpoints = new HashMap<>();
-        endpoints.put("chat/completions", new EndpointInfo("/v1/chat/completions", "POST"));
-        endpoints.put("completions", new EndpointInfo("/v1/completions", "POST"));
-        endpoints.put("embeddings", new EndpointInfo("/v1/embeddings", "POST"));
-        endpoints.put("images/generations", new EndpointInfo("/v1/images/generations", "POST"));
+    public Map<String, String> getSupportedEndpoint() {
+        Map<String, String> endpoints = new HashMap<>();
+        endpoints.put("chat/completions", "/v1/chat/completions");
+        endpoints.put("completions", "/v1/completions");
+        endpoints.put("embeddings", "/v1/embeddings");
+        endpoints.put("images/generations", "/v1/images/generations");
         
         try {
             List<Model> models = modelService.list();
             for (Model model : models) {
                 if (StringUtils.hasText(model.getEndpoints())) {
                     try {
-                        Map<String, Object> customEndpoints = JSON.parseObject(model.getEndpoints(), new TypeReference<Map<String, Object>>() {});
+                        Map<String, Object> customEndpoints = JSON.parseObject(model.getEndpoints(), new com.alibaba.fastjson2.TypeReference<Map<String, Object>>() {});
                         for (Map.Entry<String, Object> entry : customEndpoints.entrySet()) {
                             String key = entry.getKey();
                             Object value = entry.getValue();
                             if (value instanceof String) {
-                                endpoints.put(key, new EndpointInfo((String) value, "POST"));
+                                endpoints.put(key, (String) value);
                             } else if (value instanceof Map) {
                                 @SuppressWarnings("unchecked")
                                 Map<String, Object> endpointMap = (Map<String, Object>) value;
                                 String path = (String) endpointMap.getOrDefault("path", "");
-                                String method = (String) endpointMap.getOrDefault("method", "POST");
-                                endpoints.put(key, new EndpointInfo(path, method.toUpperCase()));
+                                endpoints.put(key, path);
                             }
                         }
                     } catch (Exception e) {
@@ -368,7 +380,7 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
     public List<String> getAutoGroups(String userGroup) {
         String autoGroupsStr = optionService.getOptionValue("AutoGroups", "[\"default\"]");
         try {
-            return JSON.parseObject(autoGroupsStr, new TypeReference<List<String>>() {});
+            return JSON.parseObject(autoGroupsStr, new com.alibaba.fastjson2.TypeReference<List<String>>() {});
         } catch (Exception e) {
             log.error("解析自动分组失败", e);
             return List.of("default");
@@ -376,6 +388,45 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
     }
 
     private List<PricingVo> buildPricingList() {
+        // 首先尝试从 pricing 表获取数据
+        List<Pricing> pricings = this.list();
+        if (pricings != null && !pricings.isEmpty()) {
+            List<PricingVo> pricingVoList = pricings.stream()
+                .map(this::convertToVo)
+                .collect(Collectors.toList());
+            
+            // 补充厂商信息
+            Map<Long, Vendor> vendorMap = vendorService.list().stream()
+                .collect(Collectors.toMap(Vendor::getId, v -> v));
+            
+            // 补充模型信息
+            Map<String, Model> modelMetaMap = modelService.list().stream()
+                .filter(m -> m.getStatus() != null && m.getStatus() == 1)
+                .collect(Collectors.toMap(Model::getModelName, m -> m));
+            
+            for (PricingVo vo : pricingVoList) {
+                if (vo.getModelName() != null && modelMetaMap.containsKey(vo.getModelName())) {
+                    Model modelMeta = modelMetaMap.get(vo.getModelName());
+                    if (vo.getDescription() == null) {
+                        vo.setDescription(modelMeta.getDescription());
+                    }
+                    if (vo.getIcon() == null) {
+                        vo.setIcon(modelMeta.getIcon());
+                    }
+                    if (vo.getTags() == null) {
+                        vo.setTags(modelMeta.getTags());
+                    }
+                }
+                // 确保模型至少有一个启用的分组
+                if (vo.getEnableGroups() == null || vo.getEnableGroups().isEmpty()) {
+                    vo.setEnableGroups(List.of("all"));
+                }
+            }
+            
+            return pricingVoList;
+        }
+
+        // 如果 pricing 表没有数据，回退到从 ability 和 model 构建
         List<Ability> enabledAbilities = abilityService.getEnabledAbilities();
         if (enabledAbilities == null || enabledAbilities.isEmpty()) {
             return List.of();
@@ -403,7 +454,12 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
 
             PricingVo pricingVo = new PricingVo();
             pricingVo.setModelName(modelName);
-            pricingVo.setEnableGroups(new ArrayList<>(groups));
+            List<String> enableGroups = new ArrayList<>(groups);
+            // 确保包含"all"分组，让未登录用户也能看到
+            if (!enableGroups.contains("all")) {
+                enableGroups.add("all");
+            }
+            pricingVo.setEnableGroups(enableGroups);
             pricingVo.setSupportedEndpointTypes(List.of("chat/completions"));
             pricingVo.setQuotaType(0);
             pricingVo.setModelRatio(1.0);
@@ -456,9 +512,8 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
 
     private PricingVo convertToVo(Pricing pricing) {
         PricingVo vo = new PricingVo();
-        BeanUtils.copyProperties(pricing, vo);
+        org.springframework.beans.BeanUtils.copyProperties(pricing, vo);
         return vo;
     }
 }
-
 

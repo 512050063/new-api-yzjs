@@ -42,18 +42,16 @@ public interface IPricingService extends IService<Pricing> {
 
     PricingResponse getPricingResponse(String userGroup);
 
-    List<PricingVo> filterPricingByUsableGroups(List<PricingVo> pricings, Map<String, String> usableGroup);
+    List<PricingVo> filterPricingByUsableGroups(List<PricingVo> pricings, Map<String, UsableGroupVo> usableGroup);
 
     List<PricingVendorVo> getVendors();
 
     Map<String, Double> getGroupRatio(String userGroup);
 
-    Map<String, String> getUserUsableGroups(String userGroup);
+    Map<String, UsableGroupVo> getUserUsableGroups(String userGroup);
 
-    Map<String, EndpointInfo> getSupportedEndpoint();
+    Map<String, String> getSupportedEndpoint();
 
     List<String> getAutoGroups(String userGroup);
 
 }
-
-

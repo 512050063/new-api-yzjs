@@ -1,7 +1,7 @@
 server:
   port: 8095
   servlet:
-    context-path:
+    context-path: /token-api
     encoding:
       charset: UTF-8
       force: false

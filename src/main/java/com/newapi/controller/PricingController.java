@@ -1,3 +1,4 @@
+
 package com.newapi.controller;
 
 import com.newapi.common.Result;
@@ -33,11 +34,13 @@ public class PricingController {
     private String getUserGroup() {
         try {
             Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-            if (principal instanceof String) {
-                Long userId = Long.parseLong((String) principal);
-                User user = userService.getById(userId);
-                if (user != null && user.getGroup() != null) {
-                    return user.getGroup();
+            if (principal != null && !(principal instanceof String && "anonymousUser".equals(principal))) {
+                if (principal instanceof String) {
+                    Long userId = Long.parseLong((String) principal);
+                    User user = userService.getById(userId);
+                    if (user != null && user.getGroup() != null) {
+                        return user.getGroup();
+                    }
                 }
             }
         } catch (Exception e) {
@@ -46,3 +49,4 @@ public class PricingController {
         return null;
     }
 }
+
