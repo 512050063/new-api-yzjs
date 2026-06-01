@@ -2,6 +2,7 @@ package com.newapi.entity;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -10,58 +11,76 @@ import java.io.Serializable;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("pricing")
+@Schema(description = "定价")
 public class Pricing extends BaseEntity implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     @TableField("model_name")
+    @Schema(description = "模型名称")
     private String modelName;
 
     @TableField("description")
+    @Schema(description = "描述")
     private String description;
 
     @TableField("icon")
+    @Schema(description = "图标")
     private String icon;
 
     @TableField("tags")
+    @Schema(description = "标签")
     private String tags;
 
     @TableField("vendor_id")
+    @Schema(description = "厂商ID")
     private Integer vendorId;
 
     @TableField("quota_type")
+    @Schema(description = "配额类型")
     private Integer quotaType;
 
     @TableField("model_ratio")
+    @Schema(description = "模型比例")
     private Double modelRatio;
 
     @TableField("model_price")
+    @Schema(description = "模型价格")
     private Double modelPrice;
 
     @TableField("owner_by")
+    @Schema(description = "所有者")
     private String ownerBy;
 
     @TableField("completion_ratio")
+    @Schema(description = "完成比例")
     private Double completionRatio;
 
     @TableField("cache_ratio")
+    @Schema(description = "缓存比例")
     private Double cacheRatio;
 
     @TableField("create_cache_ratio")
+    @Schema(description = "创建缓存比例")
     private Double createCacheRatio;
 
     @TableField("image_ratio")
+    @Schema(description = "图像比例")
     private Double imageRatio;
 
     @TableField("audio_ratio")
+    @Schema(description = "音频比例")
     private Double audioRatio;
 
     @TableField("audio_completion_ratio")
+    @Schema(description = "音频完成比例")
     private Double audioCompletionRatio;
 
     @TableField("billing_mode")
+    @Schema(description = "计费模式")
     private String billingMode;
 
     @TableField("billing_expr")
+    @Schema(description = "计费表达式")
     private String billingExpr;
 }
