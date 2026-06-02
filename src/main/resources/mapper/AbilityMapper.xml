@@ -26,5 +26,11 @@
         FROM abilities
     </select>
 
+    <select id="selectEnabledModelsByGroup" resultType="java.lang.String">
+        SELECT DISTINCT model
+        FROM abilities
+        WHERE `group` = #{group} AND enabled = true
+    </select>
+
 </mapper>
 

@@ -318,5 +318,13 @@ public class AbilityServiceImpl extends ServiceImpl<AbilityMapper, Ability> impl
         BeanUtils.copyProperties(ability, vo);
         return vo;
     }
+
+    @Override
+    public List<String> getEnabledModelsByGroup(String group) {
+        if (!StringUtils.hasText(group)) {
+            return List.of();
+        }
+        return baseMapper.selectEnabledModelsByGroup(group);
+    }
 }
 

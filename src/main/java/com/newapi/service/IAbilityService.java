@@ -211,5 +211,13 @@ public interface IAbilityService extends IService<Ability> {
      */
     boolean batchSetWeight(AbilityQo abilityQo, Integer weight);
 
+    /**
+     * 获取指定分组的启用模型列表
+     *
+     * @param group 分组名称
+     * @return 模型列表
+     */
+    List<String> getEnabledModelsByGroup(String group);
+
 }
 

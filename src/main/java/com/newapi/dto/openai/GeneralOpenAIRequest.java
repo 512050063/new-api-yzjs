@@ -1,5 +1,6 @@
 package com.newapi.dto.openai;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
@@ -7,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 @Data
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class GeneralOpenAIRequest {
     @JsonProperty("model")
     private String model;
@@ -34,9 +36,19 @@ public class GeneralOpenAIRequest {
 
     @JsonProperty("top_p")
     private Double topP;
+    
+    @JsonProperty("topP")
+    public void setTopPFromCamel(Double topP) {
+        this.topP = topP;
+    }
 
     @JsonProperty("top_k")
     private Integer topK;
+    
+    @JsonProperty("topK")
+    public void setTopKFromCamel(Integer topK) {
+        this.topK = topK;
+    }
 
     @JsonProperty("stop")
     private Object stop;
@@ -55,9 +67,19 @@ public class GeneralOpenAIRequest {
 
     @JsonProperty("frequency_penalty")
     private Double frequencyPenalty;
+    
+    @JsonProperty("frequencyPenalty")
+    public void setFrequencyPenaltyFromCamel(Double frequencyPenalty) {
+        this.frequencyPenalty = frequencyPenalty;
+    }
 
     @JsonProperty("presence_penalty")
     private Double presencePenalty;
+    
+    @JsonProperty("presencePenalty")
+    public void setPresencePenaltyFromCamel(Double presencePenalty) {
+        this.presencePenalty = presencePenalty;
+    }
 
     @JsonProperty("response_format")
     private ResponseFormat responseFormat;
@@ -85,6 +107,8 @@ public class GeneralOpenAIRequest {
 
     @JsonProperty("web_search_options")
     private WebSearchOptions webSearchOptions;
+
+    private String group;
 
     public boolean isStream() {
         return stream != null && stream;

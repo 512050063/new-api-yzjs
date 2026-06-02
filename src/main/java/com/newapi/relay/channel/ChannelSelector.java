@@ -50,7 +50,8 @@ public class ChannelSelector {
             return false;
         }
 
-        if (StringUtils.hasText(group) && StringUtils.hasText(channel.getGroup())) {
+        // If group is 'auto', don't filter by group at all
+        if (StringUtils.hasText(group) && !"auto".equals(group) && StringUtils.hasText(channel.getGroup())) {
             String[] channelGroups = channel.getGroup().split(",");
             boolean groupMatch = false;
             for (String g : channelGroups) {

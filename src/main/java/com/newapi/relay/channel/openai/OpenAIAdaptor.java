@@ -19,6 +19,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -75,9 +76,26 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
     public String getRequestUrl(RelayInfo info) {
         String baseUrl = getBaseUrl();
         String path = info.getRequestPath();
-//        if (path.startsWith("/v1/")) {
-//            path = path.substring(4);
-//        }
+        
+        // 处理路径，提取正确的 API 端点部分
+        // 如果是 chat completions 请求，不管原始路径是什么，都使用 /chat/completions
+        if (path.contains("/chat/completions")) {
+            return baseUrl + "chat/completions";
+        }
+        // 如果是 completions 请求
+        else if (path.contains("/completions")) {
+            return baseUrl + "completions";
+        }
+        // 如果是 embeddings 请求
+        else if (path.contains("/embeddings")) {
+            return baseUrl + "embeddings";
+        }
+        // 其他 OpenAI 标准路径处理
+        else if (path.startsWith("/v1/")) {
+            path = path.substring(4);
+            return baseUrl + path;
+        }
+        // 默认情况，直接使用 baseUrl + path（不建议）
         return baseUrl + path;
     }
 
@@ -144,6 +162,8 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
 
     protected void doStreamRequest(String url, HttpHeaders headers, Object body, 
                                  HttpServletResponse response, RelayInfo info) throws Exception {
+        log.info("[{}] Starting stream request to: {}", info.getRequestId(), url);
+        
         String jsonBody;
         if (body instanceof String) {
             jsonBody = (String) body;
@@ -166,35 +186,50 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         HttpResponse<java.io.InputStream> httpResponse = httpClient.send(request, 
                 HttpResponse.BodyHandlers.ofInputStream());
 
+        log.info("[{}] Received response from upstream with status: {}", info.getRequestId(), httpResponse.statusCode());
+        
         response.setStatus(httpResponse.statusCode());
         
-        for (Map.Entry<String, List<String>> header : httpResponse.headers().map().entrySet()) {
-            String headerName = header.getKey();
-            if (!"Content-Length".equalsIgnoreCase(headerName) && 
-                !"Transfer-Encoding".equalsIgnoreCase(headerName)) {
-                for (String value : header.getValue()) {
-                    response.addHeader(headerName, value);
-                }
-            }
-        }
-
+        // 先设置我们自己需要的头
         response.setContentType("text/event-stream");
         response.setCharacterEncoding("UTF-8");
         response.setHeader("Cache-Control", "no-cache");
         response.setHeader("Connection", "keep-alive");
+        
+        // 然后设置上游的头（除了我们已经设置的），过滤无效头
+        for (Map.Entry<String, List<String>> header : httpResponse.headers().map().entrySet()) {
+            String headerName = header.getKey();
+            // Skip invalid headers that might cause "Invalid header token" errors
+            if (headerName == null || headerName.trim().isEmpty()) continue;
+            // Only allow valid header characters (letters, numbers, -, _)
+            if (!headerName.matches("^[a-zA-Z0-9-_]+$")) continue;
+            
+            if (!"Content-Length".equalsIgnoreCase(headerName) && 
+                !"Transfer-Encoding".equalsIgnoreCase(headerName) &&
+                !"Content-Type".equalsIgnoreCase(headerName)) {
+                for (String value : header.getValue()) {
+                    if (value != null) {
+                        response.addHeader(headerName, value);
+                    }
+                }
+            }
+        }
 
         info.setFirstResponseTime();
 
+        int lineCount = 0;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(httpResponse.body(), java.nio.charset.StandardCharsets.UTF_8));
              PrintWriter writer = response.getWriter()) {
-            
             String line;
             while ((line = reader.readLine()) != null) {
                 writer.println(line);
+                log.info("[{}] Line: {}", info.getRequestId(), line);
                 writer.flush();
+                lineCount++;
                 info.incrementReceivedResponseCount();
             }
+            log.info("[{}] Stream completed, sent {} lines to client", info.getRequestId(), lineCount);
         }
     }
 

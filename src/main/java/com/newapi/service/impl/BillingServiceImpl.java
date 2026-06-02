@@ -392,7 +392,7 @@ public class BillingServiceImpl implements IBillingService {
         }
 
         Token token = null;
-        if (tokenId != null) {
+        if (tokenId != null ) {
             token = tokenMapper.selectById(tokenId);
             if (token == null) {
                 throw new BusinessException("Token不存在");
@@ -539,6 +539,10 @@ public class BillingServiceImpl implements IBillingService {
         if (!checkQuota(userId, quota)) {
             return false;
         }
+        if (checkQuota(userId, quota) && tokenId == null) {
+            return true;
+        }
+
         return checkTokenQuota(tokenId, quota);
     }
 }

@@ -3,32 +3,32 @@ package com.newapi.controller;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newapi.common.PageEntity;
-
 import com.newapi.common.Result;
-
+import com.newapi.entity.Channel;
 import com.newapi.entity.Model;
 import com.newapi.entity.User;
 import com.newapi.entity.dto.UserDto;
 import com.newapi.entity.qo.UserQo;
-
 import com.newapi.entity.vo.UserVo;
 import com.newapi.security.SecurityUtils;
+import com.newapi.service.IAbilityService;
 import com.newapi.service.ILogService;
 import com.newapi.service.IModelService;
+import com.newapi.service.IOptionService;
 import com.newapi.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -41,6 +41,9 @@ public class UserController {
     private final IUserService userService;
     private final IModelService modelService;
     private final ILogService logService;
+    private final IAbilityService abilityService;
+    private final IOptionService optionService;
+    private final com.newapi.service.IChannelService channelService;
 
     @Operation(summary = "用户登录")
     @PostMapping("/login")
@@ -183,16 +186,39 @@ public class UserController {
     @GetMapping("/models")
     public Result<List<String>> getUserModels() {
         Long userId = SecurityUtils.getCurrentUserId();
+        
+        String userGroup = null;
+        if (userId != null) {
+            User user = userService.getById(userId);
+            if (user != null) {
+                userGroup = user.getGroup();
+            }
+        }
 
-        LambdaQueryWrapper<Model> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Model::getStatus, 1);
-        wrapper.orderByDesc(Model::getId);
+        Map<String, String> userUsableGroups = getUserUsableGroups(userGroup);
+        Set<String> models = new LinkedHashSet<>();
 
-        List<Model> models = modelService.list(wrapper);
+        for (String group : userUsableGroups.keySet()) {
+            List<String> groupModels = abilityService.getEnabledModelsByGroup(group);
+            models.addAll(groupModels);
+        }
 
-        List<String> modelNames = models.stream().map(Model::getModelName).collect(Collectors.toList());
+        // If no models from abilities, get models from enabled channels
+        if (models.isEmpty()) {
+            List<Channel> enabledChannels = channelService.getEnabledChannels();
+            for (Channel channel : enabledChannels) {
+                if (StringUtils.hasText(channel.getModels())) {
+                    String[] channelModels = channel.getModels().split(",");
+                    for (String model : channelModels) {
+                        if (StringUtils.hasText(model.trim())) {
+                            models.add(model.trim());
+                        }
+                    }
+                }
+            }
+        }
 
-        return Result.ok(modelNames);
+        return Result.ok(new ArrayList<>(models));
     }
 
     @Operation(summary = "获取当前用户可用的分组（别名）")
@@ -204,9 +230,108 @@ public class UserController {
 
     @Operation(summary = "获取当前用户可用的模型组")
     @GetMapping("/self/groups")
-    public Result<List<String>> getUserGroups() {
-        List<String> groups = new ArrayList<>();
-        return Result.ok(groups);
+    public Result<Map<String, Map<String, Object>>> getUserGroups() {
+        String userGroup = getUserGroup();
+        Map<String, Map<String, Object>> usableGroups = new HashMap<>();
+
+        Map<String, String> userUsableGroups = getUserUsableGroups(userGroup);
+        Map<String, Double> groupRatio = getGroupRatio(userGroup);
+        List<String> autoGroups = getAutoGroups(userGroup);
+
+        for (String groupName : groupRatio.keySet()) {
+            if (userUsableGroups.containsKey(groupName)) {
+                Map<String, Object> groupInfo = new HashMap<>();
+                groupInfo.put("ratio", groupRatio.get(groupName));
+                groupInfo.put("desc", userUsableGroups.get(groupName));
+                usableGroups.put(groupName, groupInfo);
+            }
+        }
+
+        for (String autoGroup : autoGroups) {
+            if (userUsableGroups.containsKey(autoGroup) && !usableGroups.containsKey(autoGroup)) {
+                Map<String, Object> groupInfo = new HashMap<>();
+                groupInfo.put("ratio", "自动");
+                groupInfo.put("desc", userUsableGroups.get(autoGroup));
+                usableGroups.put(autoGroup, groupInfo);
+            }
+        }
+
+        // 确保至少返回默认分组
+        if (usableGroups.isEmpty()) {
+            Map<String, Object> autoGroupInfo = new HashMap<>();
+            autoGroupInfo.put("ratio", "自动");
+            autoGroupInfo.put("desc", "自动分组");
+            usableGroups.put("auto", autoGroupInfo);
+        }
+
+        return Result.ok(usableGroups);
+    }
+
+    private String getUserGroup() {
+        try {
+            Long userId = SecurityUtils.getCurrentUserId();
+            if (userId != null) {
+                User user = userService.getById(userId);
+                if (user != null && user.getGroup() != null) {
+                    return user.getGroup();
+                }
+            }
+        } catch (Exception e) {
+            log.error("获取用户分组失败", e);
+        }
+        return null;
+    }
+
+    private Map<String, Double> getGroupRatio(String userGroup) {
+        String groupRatioStr = optionService.getOptionValue("GroupRatio", "{\"default\":1.0}");
+        try {
+            Map<String, Double> groupRatio = JSON.parseObject(groupRatioStr, new TypeReference<Map<String, Double>>() {});
+            
+            String groupGroupRatioStr = optionService.getOptionValue("GroupGroupRatio", "{}");
+            Map<String, Map<String, Double>> groupGroupRatio = JSON.parseObject(groupGroupRatioStr, new TypeReference<Map<String, Map<String, Double>>>() {});
+            
+            if (StringUtils.hasText(userGroup) && groupGroupRatio.containsKey(userGroup)) {
+                Map<String, Double> userGroupRatio = groupGroupRatio.get(userGroup);
+                for (Map.Entry<String, Double> entry : userGroupRatio.entrySet()) {
+                    groupRatio.put(entry.getKey(), entry.getValue());
+                }
+            }
+            
+            return groupRatio;
+        } catch (Exception e) {
+            log.error("解析分组比例失败", e);
+            Map<String, Double> defaultRatio = new HashMap<>();
+            defaultRatio.put("default", 1.0);
+            return defaultRatio;
+        }
+    }
+
+    private Map<String, String> getUserUsableGroups(String userGroup) {
+        String usableGroupsStr = optionService.getOptionValue("UserUsableGroups", "{\"default\":\"默认分组\"}");
+        try {
+            Map<String, String> usableGroups = JSON.parseObject(usableGroupsStr, new TypeReference<Map<String, String>>() {});
+            
+            if (StringUtils.hasText(userGroup)) {
+                usableGroups.put(userGroup, userGroup);
+            }
+            
+            return usableGroups;
+        } catch (Exception e) {
+            log.error("解析可用分组失败", e);
+            Map<String, String> defaultGroups = new HashMap<>();
+            defaultGroups.put("default", "默认分组");
+            return defaultGroups;
+        }
+    }
+
+    private List<String> getAutoGroups(String userGroup) {
+        String autoGroupsStr = optionService.getOptionValue("AutoGroups", "[\"default\"]");
+        try {
+            return JSON.parseObject(autoGroupsStr, new TypeReference<List<String>>() {});
+        } catch (Exception e) {
+            log.error("解析自动分组失败", e);
+            return List.of("default");
+        }
     }
 }
 

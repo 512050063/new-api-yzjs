@@ -18,5 +18,7 @@ public interface AbilityMapper extends BaseMapper<Ability> {
     List<String> selectDistinctGroups(@Param("offset") int offset, @Param("limit") int limit);
 
     long countDistinctGroups();
+
+    List<String> selectEnabledModelsByGroup(@Param("group") String group);
 }
 

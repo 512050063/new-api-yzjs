@@ -107,7 +107,7 @@ public class RelayController {
         handleRelay(request, response, RelayMode.CLAUDE_MESSAGES);
     }
 
-    private void handleRelay(HttpServletRequest request, HttpServletResponse response, RelayMode relayMode) {
+    protected void handleRelay(HttpServletRequest request, HttpServletResponse response, RelayMode relayMode) {
         long startTime = System.currentTimeMillis();
         String requestId = TokenUtils.generateRequestId();
         Log logRecord = new Log();
