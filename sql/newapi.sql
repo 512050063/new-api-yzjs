@@ -874,4 +874,145 @@ CREATE TABLE `subscription_pre_consume_records` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
+-- ----------------------------
+-- Table structure for role
+-- ----------------------------
+DROP TABLE IF EXISTS `role`;
+CREATE TABLE `role` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) CHARACTER SET utf8 DEFAULT NULL COMMENT '角色名称',
+  `remark` varchar(255) CHARACTER SET utf8 DEFAULT NULL COMMENT '备注',
+  `data_scope` int(11) DEFAULT NULL COMMENT '数据范围',
+  `org_id` bigint(20) DEFAULT NULL COMMENT '机构ID',
+  `project_id` bigint(20) DEFAULT NULL COMMENT '租户ID',
+  `created_at` bigint(20) DEFAULT NULL COMMENT '创建时间',
+  `updated_at` bigint(20) DEFAULT NULL COMMENT '更新时间',
+  `deleted` int(11) DEFAULT 0 COMMENT '删除标记',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8 COMMENT='角色表';
+
+-- ----------------------------
+-- Records of role
+-- ----------------------------
+INSERT INTO `role` VALUES (1, '超级管理员', '拥有所有权限', 1, NULL, NULL, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role` VALUES (2, '普通用户', '普通用户权限', 2, NULL, NULL, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+
+-- ----------------------------
+-- Table structure for menu
+-- ----------------------------
+DROP TABLE IF EXISTS `menu`;
+CREATE TABLE `menu` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `pid` bigint(20) DEFAULT 0 COMMENT '上级ID，一级菜单为0',
+  `name` varchar(64) CHARACTER SET utf8 DEFAULT NULL COMMENT '菜单名称',
+  `url` varchar(255) CHARACTER SET utf8 DEFAULT NULL COMMENT '菜单URL',
+  `authority` varchar(255) CHARACTER SET utf8 DEFAULT NULL COMMENT '授权标识',
+  `type` int(11) DEFAULT 0 COMMENT '类型 0：菜单 1：按钮 2：接口',
+  `open_style` int(11) DEFAULT 0 COMMENT '打开方式 0：内部 1：外部',
+  `icon` varchar(64) CHARACTER SET utf8 DEFAULT NULL COMMENT '菜单图标',
+  `sort` int(11) DEFAULT 0 COMMENT '排序',
+  `created_at` bigint(20) DEFAULT NULL COMMENT '创建时间',
+  `updated_at` bigint(20) DEFAULT NULL COMMENT '更新时间',
+  `deleted` int(11) DEFAULT 0 COMMENT '删除标记',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8 COMMENT='菜单表';
+
+-- ----------------------------
+-- Records of menu
+-- ----------------------------
+INSERT INTO `menu` VALUES (1, 0, '聊天', '', '', 0, 0, 'ChatDotRound', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (2, 1, '操练场', '/app/playground', '', 0, 0, 'Box', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+
+INSERT INTO `menu` VALUES (3, 0, '控制台', '', '', 0, 0, 'Platform', 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (4, 3, '数据看板', '/app/dashboard', '', 0, 0, 'TrendCharts', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (5, 3, '令牌管理', '/app/tokens', '', 0, 0, 'Key', 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (6, 3, '使用日志', '', '', 0, 0, 'Document', 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (7, 6, '通用日志', '/app/usage-logs/common', '', 0, 0, 'Document', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (8, 6, '任务日志', '/app/usage-logs/task', '', 0, 0, 'List', 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+
+INSERT INTO `menu` VALUES (9, 0, '个人中心', '', '', 0, 0, 'User', 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (10, 9, '钱包管理', '/app/wallet', '', 0, 0, 'Wallet', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (11, 9, '个人设置', '/app/profile', '', 0, 0, 'User', 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+
+INSERT INTO `menu` VALUES (12, 0, '系统管理', '', '', 0, 0, 'Tools', 4, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (13, 12, '渠道管理', '/app/channels', '', 0, 0, 'Link', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (14, 12, '订阅管理', '/app/subscriptions', '', 0, 0, 'Wallet', 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (15, 12, '模型管理', '/app/models/metadata', '', 0, 0, 'Goods', 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (16, 12, '兑换码管理', '/app/redemption-codes', '', 0, 0, 'Ticket', 4, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (17, 12, '用户管理', '/app/users', '', 0, 0, 'UserFilled', 5, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (18, 12, '角色管理', '/app/roles', '', 0, 0, 'UserFilled', 6, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (19, 12, '菜单管理', '/app/menus', '', 0, 0, 'Menu', 7, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (20, 12, '系统设置', '', '', 0, 0, 'Tools', 8, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (21, 20, '站点与品牌', '/app/system-settings/site', '', 0, 0, 'Tools', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (22, 20, '认证设置', '/app/system-settings/auth', '', 0, 0, 'Lock', 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (23, 20, '账单与支付', '/app/system-settings/billing', '', 0, 0, 'Wallet', 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (24, 20, '模型与路由', '/app/system-settings/models', '', 0, 0, 'Box', 4, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (25, 20, '安全与限制', '/app/system-settings/security', '', 0, 0, 'Tools', 5, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (26, 20, '控制台内容', '/app/system-settings/content', '', 0, 0, 'Grid', 6, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (27, 20, '运营管理', '/app/system-settings/operations', '', 0, 0, 'Tools', 7, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+
+-- ----------------------------
+-- Table structure for user_role
+-- ----------------------------
+DROP TABLE IF EXISTS `user_role`;
+CREATE TABLE `user_role` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) DEFAULT NULL COMMENT '用户ID',
+  `role_id` bigint(20) DEFAULT NULL COMMENT '角色ID',
+  `created_at` bigint(20) DEFAULT NULL COMMENT '创建时间',
+  `updated_at` bigint(20) DEFAULT NULL COMMENT '更新时间',
+  `deleted` int(11) DEFAULT 0 COMMENT '删除标记',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8 COMMENT='用户角色关系表';
+
+-- ----------------------------
+-- Records of user_role
+-- ----------------------------
+INSERT INTO `user_role` VALUES (1, 1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+
+-- ----------------------------
+-- Table structure for role_menu
+-- ----------------------------
+DROP TABLE IF EXISTS `role_menu`;
+CREATE TABLE `role_menu` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `role_id` bigint(20) DEFAULT NULL COMMENT '角色ID',
+  `menu_id` bigint(20) DEFAULT NULL COMMENT '菜单ID',
+  `created_at` bigint(20) DEFAULT NULL COMMENT '创建时间',
+  `updated_at` bigint(20) DEFAULT NULL COMMENT '更新时间',
+  `deleted` int(11) DEFAULT 0 COMMENT '删除标记',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8 COMMENT='角色菜单关系表';
+
+-- ----------------------------
+-- Records of role_menu - 给超级管理员分配所有菜单
+-- ----------------------------
+INSERT INTO `role_menu` VALUES (1, 1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (2, 1, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (3, 1, 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (4, 1, 4, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (5, 1, 5, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (6, 1, 6, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (7, 1, 7, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (8, 1, 8, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (9, 1, 9, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (10, 1, 10, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (11, 1, 11, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (12, 1, 12, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (13, 1, 13, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (14, 1, 14, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (15, 1, 15, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (16, 1, 16, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (17, 1, 17, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (18, 1, 18, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (19, 1, 19, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (20, 1, 20, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (21, 1, 21, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (22, 1, 22, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (23, 1, 23, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (24, 1, 24, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (25, 1, 25, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (26, 1, 26, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (27, 1, 27, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+
 SET FOREIGN_KEY_CHECKS = 1;

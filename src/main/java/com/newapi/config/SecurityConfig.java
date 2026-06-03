@@ -76,20 +76,6 @@ public class SecurityConfig {
                         ).permitAll()
                         // 管理员权限接口（需要先配置更具体的路径
                         .requestMatchers("/api/subscription/admin/**").hasAnyRole("ADMIN", "ROOT")
-                        .requestMatchers("/api/group/**",
-                                "/api/channel/**",
-                                "/api/redemption/**",
-                                "/api/vendor/**",
-                                "/api/model/**",
-                                "/api/models/**",
-                                "/api/log/**",
-                                "/api/data/**",
-                                "/api/prefill_group/**",
-                                "/api/mj/**",
-                                "/api/task/**",
-                                "/api/deployments/**",
-                                "/api/admin/**"
-                        ).hasAnyRole("ADMIN", "ROOT")
                         // Root 权限接口
                         .requestMatchers("/api/option/**",
                                 "/api/custom-oauth-provider/**",
