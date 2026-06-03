@@ -1015,4 +1015,35 @@ INSERT INTO `role_menu` VALUES (25, 1, 25, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0
 INSERT INTO `role_menu` VALUES (26, 1, 26, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 INSERT INTO `role_menu` VALUES (27, 1, 27, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 
+-- ----------------------------
+-- Table structure for migration_history
+-- ----------------------------
+DROP TABLE IF EXISTS `migration_history`;
+CREATE TABLE `migration_history` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `migration_type` varchar(100) DEFAULT NULL COMMENT '迁移类型',
+  `model_name` varchar(255) DEFAULT NULL COMMENT '模型名称',
+  `source_table` varchar(100) DEFAULT NULL COMMENT '源表',
+  `target_table` varchar(100) DEFAULT NULL COMMENT '目标表',
+  `status` int(11) DEFAULT NULL COMMENT '状态：0-失败，1-成功，2-跳过',
+  `error_message` text COMMENT '错误信息',
+  `data_hash` varchar(100) DEFAULT NULL COMMENT '数据哈希',
+  `migrated_by` varchar(100) DEFAULT NULL COMMENT '迁移操作者',
+  `created_at` bigint(20) DEFAULT NULL COMMENT '创建时间',
+  `updated_at` bigint(20) DEFAULT NULL COMMENT '更新时间',
+  `deleted` int(11) DEFAULT 0 COMMENT '删除标记',
+  PRIMARY KEY (`id`),
+  KEY `idx_migration_type` (`migration_type`),
+  KEY `idx_model_name` (`model_name`),
+  KEY `idx_status` (`status`),
+  KEY `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='迁移历史表';
+
+-- ----------------------------
+-- Indexes for pricing table
+-- ----------------------------
+ALTER TABLE `pricing` ADD INDEX IF NOT EXISTS `idx_model_name` (`model_name`);
+ALTER TABLE `pricing` ADD INDEX IF NOT EXISTS `idx_vendor_id` (`vendor_id`);
+ALTER TABLE `pricing` ADD INDEX IF NOT EXISTS `idx_quota_type` (`quota_type`);
+
 SET FOREIGN_KEY_CHECKS = 1;
