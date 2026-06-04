@@ -915,7 +915,7 @@ CREATE TABLE `menu` (
   `updated_at` bigint(20) DEFAULT NULL COMMENT '更新时间',
   `deleted` int(11) DEFAULT 0 COMMENT '删除标记',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8 COMMENT='菜单表';
+) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8 COMMENT='菜单表';
 
 -- ----------------------------
 -- Records of menu
@@ -938,11 +938,12 @@ INSERT INTO `menu` VALUES (12, 0, '系统管理', '', '', 0, 0, 'Tools', 4, UNIX
 INSERT INTO `menu` VALUES (13, 12, '渠道管理', '/app/channels', '', 0, 0, 'Link', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 INSERT INTO `menu` VALUES (14, 12, '订阅管理', '/app/subscriptions', '', 0, 0, 'Wallet', 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 INSERT INTO `menu` VALUES (15, 12, '模型管理', '/app/models/metadata', '', 0, 0, 'Goods', 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
-INSERT INTO `menu` VALUES (16, 12, '兑换码管理', '/app/redemption-codes', '', 0, 0, 'Ticket', 4, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
-INSERT INTO `menu` VALUES (17, 12, '用户管理', '/app/users', '', 0, 0, 'UserFilled', 5, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
-INSERT INTO `menu` VALUES (18, 12, '角色管理', '/app/roles', '', 0, 0, 'UserFilled', 6, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
-INSERT INTO `menu` VALUES (19, 12, '菜单管理', '/app/menus', '', 0, 0, 'Menu', 7, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
-INSERT INTO `menu` VALUES (20, 12, '系统设置', '', '', 0, 0, 'Tools', 8, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (28, 12, '模型定价', '/app/model-pricing', '', 0, 0, 'PriceTag', 4, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (16, 12, '兑换码管理', '/app/redemption-codes', '', 0, 0, 'Ticket', 5, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (17, 12, '用户管理', '/app/users', '', 0, 0, 'UserFilled', 6, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (18, 12, '角色管理', '/app/roles', '', 0, 0, 'UserFilled', 7, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (19, 12, '菜单管理', '/app/menus', '', 0, 0, 'Menu', 8, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `menu` VALUES (20, 12, '系统设置', '', '', 0, 0, 'Tools', 9, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 INSERT INTO `menu` VALUES (21, 20, '站点与品牌', '/app/system-settings/site', '', 0, 0, 'Tools', 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 INSERT INTO `menu` VALUES (22, 20, '认证设置', '/app/system-settings/auth', '', 0, 0, 'Lock', 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 INSERT INTO `menu` VALUES (23, 20, '账单与支付', '/app/system-settings/billing', '', 0, 0, 'Wallet', 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
@@ -982,7 +983,7 @@ CREATE TABLE `role_menu` (
   `updated_at` bigint(20) DEFAULT NULL COMMENT '更新时间',
   `deleted` int(11) DEFAULT 0 COMMENT '删除标记',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8 COMMENT='角色菜单关系表';
+) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8 COMMENT='角色菜单关系表';
 
 -- ----------------------------
 -- Records of role_menu - 给超级管理员分配所有菜单
@@ -1014,6 +1015,7 @@ INSERT INTO `role_menu` VALUES (24, 1, 24, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0
 INSERT INTO `role_menu` VALUES (25, 1, 25, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 INSERT INTO `role_menu` VALUES (26, 1, 26, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 INSERT INTO `role_menu` VALUES (27, 1, 27, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+INSERT INTO `role_menu` VALUES (28, 1, 28, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
 
 -- ----------------------------
 -- Table structure for migration_history

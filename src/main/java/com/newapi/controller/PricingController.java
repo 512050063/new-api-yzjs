@@ -1,6 +1,7 @@
 
 package com.newapi.controller;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newapi.common.Result;
 import com.newapi.entity.User;
 import com.newapi.entity.dto.PricingDto;
@@ -52,8 +53,9 @@ public class PricingController {
     }
 
     @Operation(summary = "更新定价")
-    @PutMapping("/pricing")
-    public Result<PricingVo> updatePricing(@RequestBody PricingDto pricingDto) {
+    @PutMapping("/pricing/{id}")
+    public Result<PricingVo> updatePricing(@PathVariable Long id, @RequestBody PricingDto pricingDto) {
+        pricingDto.setId(id);
         PricingVo pricingVo = pricingService.updatePricing(pricingDto);
         return Result.ok(pricingVo);
     }
@@ -79,14 +81,16 @@ public class PricingController {
         return Result.ok(success);
     }
 
-    @Operation(summary = "获取定价列表")
+    @Operation(summary = "获取定价列表（分页）")
     @GetMapping("/pricing/list")
-    public Result<List<PricingVo>> getPricingList(
-            @RequestParam(defaultValue = "1") int pageNum,
-            @RequestParam(defaultValue = "20") int pageSize,
-            PricingQo pricingQo) {
-        List<PricingVo> pricingList = pricingService.getPricingList(pricingQo, pageNum, pageSize);
-        return Result.ok(pricingList);
+    public Result<Page<PricingVo>> getPricingList(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String modelName) {
+        PricingQo pricingQo = new PricingQo();
+        pricingQo.setModelName(modelName);
+        Page<PricingVo> pricingPage = pricingService.getPricingPage(pricingQo, page, size);
+        return Result.ok(pricingPage);
     }
 
     @Operation(summary = "统计定价数量")
@@ -123,10 +127,9 @@ public class PricingController {
 
     @Operation(summary = "数据迁移：从Option表迁移配置到Pricing表")
     @PostMapping("/pricing/migrate")
-    public Result<IMigrationService.MigrationResult> migratePricing(
-            @RequestParam(defaultValue = "true") boolean incremental) {
-        IMigrationService.MigrationResult result = migrationService.migrateFromOptions(incremental);
-        return Result.ok(result);
+    public Result<Integer> migratePricing() {
+        IMigrationService.MigrationResult result = migrationService.migrateFromOptions(true);
+        return Result.ok(result.getSuccessCount());
     }
 
     private String getUserGroup() {

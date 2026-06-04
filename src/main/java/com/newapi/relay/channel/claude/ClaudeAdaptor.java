@@ -166,7 +166,7 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
 
         if (isStream) {
             log.info("[{}] Handling Claude streaming request", info.getRequestId());
-            doStreamRequest(url, headers, requestBody, response);
+            doStreamRequest(url, headers, requestBody, response, info);
             return null;
         }
 
@@ -203,6 +203,9 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
             response.setContentType("application/json; charset=UTF-8");
             response.getWriter().write(body);
             log.debug("[{}] Claude response body: {}", info.getRequestId(), body);
+            
+            // 保存响应到 RelayInfo
+            info.setResponseBody(body);
             
             // 解析响应获取 usage 信息
             try {

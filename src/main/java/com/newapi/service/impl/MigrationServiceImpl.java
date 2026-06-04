@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -49,14 +50,14 @@ public class MigrationServiceImpl implements IMigrationService {
                     .filter(m -> m.getStatus() != null && m.getStatus() == 1)
                     .collect(Collectors.toMap(Model::getModelName, m -> m, (a, b) -> a));
 
-            Map<String, Double> globalModelRatio = parseOptionToMap("ModelRatio");
-            Map<String, Double> globalModelPrice = parseOptionToMap("ModelPrice");
-            Map<String, Double> completionRatioMap = parseOptionToMap("CompletionRatio");
-            Map<String, Double> cacheRatioMap = parseOptionToMap("CacheRatio");
-            Map<String, Double> createCacheRatioMap = parseOptionToMap("CreateCacheRatio");
-            Map<String, Double> imageRatioMap = parseOptionToMap("ImageRatio");
-            Map<String, Double> audioRatioMap = parseOptionToMap("AudioRatio");
-            Map<String, Double> audioCompletionRatioMap = parseOptionToMap("AudioCompletionRatio");
+            Map<String, BigDecimal> globalModelRatio = parseOptionToMap("ModelRatio");
+            Map<String, BigDecimal> globalModelPrice = parseOptionToMap("ModelPrice");
+            Map<String, BigDecimal> completionRatioMap = parseOptionToMap("CompletionRatio");
+            Map<String, BigDecimal> cacheRatioMap = parseOptionToMap("CacheRatio");
+            Map<String, BigDecimal> createCacheRatioMap = parseOptionToMap("CreateCacheRatio");
+            Map<String, BigDecimal> imageRatioMap = parseOptionToMap("ImageRatio");
+            Map<String, BigDecimal> audioRatioMap = parseOptionToMap("AudioRatio");
+            Map<String, BigDecimal> audioCompletionRatioMap = parseOptionToMap("AudioCompletionRatio");
 
             Set<String> modelNames = new HashSet<>(modelMetaMap.keySet());
             modelNames.addAll(globalModelRatio.keySet());
@@ -98,14 +99,14 @@ public class MigrationServiceImpl implements IMigrationService {
                     .filter(m -> m.getStatus() != null && m.getStatus() == 1)
                     .collect(Collectors.toMap(Model::getModelName, m -> m, (a, b) -> a));
 
-            Map<String, Double> globalModelRatio = parseOptionToMap("ModelRatio");
-            Map<String, Double> globalModelPrice = parseOptionToMap("ModelPrice");
-            Map<String, Double> completionRatioMap = parseOptionToMap("CompletionRatio");
-            Map<String, Double> cacheRatioMap = parseOptionToMap("CacheRatio");
-            Map<String, Double> createCacheRatioMap = parseOptionToMap("CreateCacheRatio");
-            Map<String, Double> imageRatioMap = parseOptionToMap("ImageRatio");
-            Map<String, Double> audioRatioMap = parseOptionToMap("AudioRatio");
-            Map<String, Double> audioCompletionRatioMap = parseOptionToMap("AudioCompletionRatio");
+            Map<String, BigDecimal> globalModelRatio = parseOptionToMap("ModelRatio");
+            Map<String, BigDecimal> globalModelPrice = parseOptionToMap("ModelPrice");
+            Map<String, BigDecimal> completionRatioMap = parseOptionToMap("CompletionRatio");
+            Map<String, BigDecimal> cacheRatioMap = parseOptionToMap("CacheRatio");
+            Map<String, BigDecimal> createCacheRatioMap = parseOptionToMap("CreateCacheRatio");
+            Map<String, BigDecimal> imageRatioMap = parseOptionToMap("ImageRatio");
+            Map<String, BigDecimal> audioRatioMap = parseOptionToMap("AudioRatio");
+            Map<String, BigDecimal> audioCompletionRatioMap = parseOptionToMap("AudioCompletionRatio");
 
             migrateSingleModelInternal(modelName, modelMetaMap, globalModelRatio, globalModelPrice,
                     completionRatioMap, cacheRatioMap, createCacheRatioMap,
@@ -133,7 +134,7 @@ public class MigrationServiceImpl implements IMigrationService {
                 allValid = false;
                 continue;
             }
-            if (pricing.getModelRatio() == null || pricing.getModelRatio() < 0) {
+            if (pricing.getModelRatio() == null || pricing.getModelRatio().intValue() < 0) {
                 log.warn("Pricing data invalid: modelRatio invalid, modelName={}", pricing.getModelName());
                 allValid = false;
             }
@@ -146,8 +147,8 @@ public class MigrationServiceImpl implements IMigrationService {
     public Map<String, DataDiff> compareOptionAndPricing() {
         Map<String, DataDiff> diffMap = new HashMap<>();
 
-        Map<String, Double> globalModelRatio = parseOptionToMap("ModelRatio");
-        Map<String, Double> globalModelPrice = parseOptionToMap("ModelPrice");
+        Map<String, BigDecimal> globalModelRatio = parseOptionToMap("ModelRatio");
+        Map<String, BigDecimal> globalModelPrice = parseOptionToMap("ModelPrice");
 
         Set<String> allModelNames = new HashSet<>(globalModelRatio.keySet());
         allModelNames.addAll(globalModelPrice.keySet());
@@ -217,14 +218,14 @@ public class MigrationServiceImpl implements IMigrationService {
 
     private void migrateSingleModelInternal(String modelName,
                                             Map<String, Model> modelMetaMap,
-                                            Map<String, Double> globalModelRatio,
-                                            Map<String, Double> globalModelPrice,
-                                            Map<String, Double> completionRatioMap,
-                                            Map<String, Double> cacheRatioMap,
-                                            Map<String, Double> createCacheRatioMap,
-                                            Map<String, Double> imageRatioMap,
-                                            Map<String, Double> audioRatioMap,
-                                            Map<String, Double> audioCompletionRatioMap,
+                                            Map<String, BigDecimal> globalModelRatio,
+                                            Map<String, BigDecimal> globalModelPrice,
+                                            Map<String, BigDecimal> completionRatioMap,
+                                            Map<String, BigDecimal> cacheRatioMap,
+                                            Map<String, BigDecimal> createCacheRatioMap,
+                                            Map<String, BigDecimal> imageRatioMap,
+                                            Map<String, BigDecimal> audioRatioMap,
+                                            Map<String, BigDecimal> audioCompletionRatioMap,
                                             boolean incremental,
                                             String migratedBy,
                                             MigrationResult result) {
@@ -270,14 +271,14 @@ public class MigrationServiceImpl implements IMigrationService {
 
     private Pricing buildPricingFromOptions(String modelName,
                                             Map<String, Model> modelMetaMap,
-                                            Map<String, Double> globalModelRatio,
-                                            Map<String, Double> globalModelPrice,
-                                            Map<String, Double> completionRatioMap,
-                                            Map<String, Double> cacheRatioMap,
-                                            Map<String, Double> createCacheRatioMap,
-                                            Map<String, Double> imageRatioMap,
-                                            Map<String, Double> audioRatioMap,
-                                            Map<String, Double> audioCompletionRatioMap) {
+                                            Map<String, BigDecimal> globalModelRatio,
+                                            Map<String, BigDecimal> globalModelPrice,
+                                            Map<String, BigDecimal> completionRatioMap,
+                                            Map<String, BigDecimal> cacheRatioMap,
+                                            Map<String, BigDecimal> createCacheRatioMap,
+                                            Map<String, BigDecimal> imageRatioMap,
+                                            Map<String, BigDecimal> audioRatioMap,
+                                            Map<String, BigDecimal> audioCompletionRatioMap) {
         Pricing pricing = new Pricing();
         pricing.setModelName(modelName);
 
@@ -289,14 +290,14 @@ public class MigrationServiceImpl implements IMigrationService {
             pricing.setVendorId(modelMeta.getVendorId());
         }
 
-        pricing.setModelRatio(globalModelRatio.getOrDefault(modelName, 1.0));
-        pricing.setModelPrice(globalModelPrice.getOrDefault(modelName, 0.0));
-        pricing.setCompletionRatio(completionRatioMap.getOrDefault(modelName, 1.0));
-        pricing.setCacheRatio(cacheRatioMap.getOrDefault(modelName, 1.0));
-        pricing.setCreateCacheRatio(createCacheRatioMap.getOrDefault(modelName, 1.0));
-        pricing.setImageRatio(imageRatioMap.getOrDefault(modelName, 1.0));
-        pricing.setAudioRatio(audioRatioMap.getOrDefault(modelName, 1.0));
-        pricing.setAudioCompletionRatio(audioCompletionRatioMap.getOrDefault(modelName, 1.0));
+        pricing.setModelRatio(globalModelRatio.getOrDefault(modelName, BigDecimal.ONE));
+        pricing.setModelPrice(globalModelPrice.getOrDefault(modelName, BigDecimal.ONE));
+        pricing.setCompletionRatio(completionRatioMap.getOrDefault(modelName, BigDecimal.ONE));
+        pricing.setCacheRatio(cacheRatioMap.getOrDefault(modelName, BigDecimal.ONE));
+        pricing.setCreateCacheRatio(createCacheRatioMap.getOrDefault(modelName, BigDecimal.ONE));
+        pricing.setImageRatio(imageRatioMap.getOrDefault(modelName, BigDecimal.ONE));
+        pricing.setAudioRatio(audioRatioMap.getOrDefault(modelName, BigDecimal.ONE));
+        pricing.setAudioCompletionRatio(audioCompletionRatioMap.getOrDefault(modelName, BigDecimal.ONE));
 
         pricing.setBillingMode(optionService.getOptionValue("BillingMode"));
         pricing.setBillingExpr(optionService.getOptionValue("BillingExpr"));
@@ -308,10 +309,10 @@ public class MigrationServiceImpl implements IMigrationService {
         if (!StringUtils.hasText(pricing.getModelName())) {
             return false;
         }
-        if (pricing.getModelRatio() == null || pricing.getModelRatio() < 0) {
+        if (pricing.getModelRatio() == null || pricing.getModelRatio().intValue() < 0) {
             return false;
         }
-        if (pricing.getModelPrice() == null || pricing.getModelPrice() < 0) {
+        if (pricing.getModelPrice() == null || pricing.getModelPrice().intValue()  < 0) {
             return false;
         }
         return true;
@@ -333,10 +334,10 @@ public class MigrationServiceImpl implements IMigrationService {
         return DigestUtils.md5DigestAsHex(sb.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    private Map<String, Double> parseOptionToMap(String optionKey) {
+    private Map<String, BigDecimal> parseOptionToMap(String optionKey) {
         try {
             String value = optionService.getOptionValue(optionKey, "{}");
-            return JSON.parseObject(value, new com.alibaba.fastjson2.TypeReference<Map<String, Double>>() {});
+            return JSON.parseObject(value, new com.alibaba.fastjson2.TypeReference<Map<String, BigDecimal>>() {});
         } catch (Exception e) {
             log.warn("Parse option failed: {}", optionKey, e);
             return new HashMap<>();
@@ -344,11 +345,11 @@ public class MigrationServiceImpl implements IMigrationService {
     }
 
     private String buildOptionDataString(String modelName,
-                                         Map<String, Double> globalModelRatio,
-                                         Map<String, Double> globalModelPrice) {
+                                         Map<String, BigDecimal> globalModelRatio,
+                                         Map<String, BigDecimal> globalModelPrice) {
         return String.format("ratio=%s|price=%s",
-                globalModelRatio.getOrDefault(modelName, 1.0),
-                globalModelPrice.getOrDefault(modelName, 0.0));
+                globalModelRatio.getOrDefault(modelName, BigDecimal.ONE),
+                globalModelPrice.getOrDefault(modelName, BigDecimal.ONE));
     }
 
     private String buildPricingDataString(Pricing pricing) {

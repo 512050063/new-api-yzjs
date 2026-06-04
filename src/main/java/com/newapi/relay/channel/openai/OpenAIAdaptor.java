@@ -217,6 +217,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
 
         info.setFirstResponseTime();
 
+        StringBuilder streamResponseBuilder = new StringBuilder();
         int lineCount = 0;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(httpResponse.body(), java.nio.charset.StandardCharsets.UTF_8));
@@ -228,9 +229,17 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
                 writer.flush();
                 lineCount++;
                 info.incrementReceivedResponseCount();
+                // 收集流式响应
+                if (streamResponseBuilder.length() > 0) {
+                    streamResponseBuilder.append("\n");
+                }
+                streamResponseBuilder.append(line);
             }
             log.info("[{}] Stream completed, sent {} lines to client", info.getRequestId(), lineCount);
         }
+        
+        // 保存流式响应到 RelayInfo
+        info.setResponseBody(streamResponseBuilder.toString());
     }
 
     @Override
@@ -264,6 +273,9 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
             response.setContentType("application/json; charset=UTF-8");
             response.getWriter().write(body);
             log.debug("[{}] Response body: {}", info.getRequestId(), body);
+            
+            // 保存响应到 RelayInfo
+            info.setResponseBody(body);
             
             // 解析响应获取 usage 信息
             try {

@@ -29,6 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -192,7 +193,7 @@ public class RelayController {
             Pricing pricing = billingService.getPricing(modelName);
             
             // 计算预扣费配额
-            TextQuotaSummary estimatedSummary = billingService.calculateTextQuotaSummary(pricing, estimatedUsage, 1.0);
+            TextQuotaSummary estimatedSummary = billingService.calculateTextQuotaSummary(pricing, estimatedUsage, BigDecimal.ONE);
             preConsumedQuota = estimatedSummary.getQuota();
 
             // 预扣费
@@ -232,7 +233,7 @@ public class RelayController {
             int actualQuota = 0;
             TextQuotaSummary actualSummary = null;
             if (!Boolean.TRUE.equals(unlimitedQuota)) {
-                actualSummary = billingService.calculateTextQuotaSummary(pricing, actualUsage, 1.0);
+                actualSummary = billingService.calculateTextQuotaSummary(pricing, actualUsage, BigDecimal.ONE);
                 actualQuota = actualSummary.getQuota();
                 
                 // 后结算
@@ -250,23 +251,27 @@ public class RelayController {
                     actualSummary.getCompletionRatio(), 
                     actualSummary.getCacheTokens(), 
                     actualSummary.getCacheRatio(), 
-                    actualSummary.getModelPrice(), 
-                    1.0
+                    actualSummary.getModelPrice(),
+                        BigDecimal.ONE
                 );
             } else {
                 otherInfo = logInfoGenerator.generateTextOtherInfoAsJson(
                     request, 
-                    info, 
-                    1.0, 
-                    1.0, 
-                    1.0, 
-                    0, 
-                    1.0, 
-                    0.0, 
-                    1.0
+                    info,
+                    BigDecimal.ONE,
+                        BigDecimal.ONE,
+                        BigDecimal.ONE,
+                    0,
+                        BigDecimal.ONE,
+                        BigDecimal.ONE,
+                        BigDecimal.ONE
                 );
             }
             logRecord.setOther(otherInfo);
+
+            // 记录输入和输出内容
+            logRecord.setInContent(requestBody);
+            logRecord.setContent(info.getResponseBody());
 
             // 保存消费日志
             logRecord.setQuota(actualQuota);

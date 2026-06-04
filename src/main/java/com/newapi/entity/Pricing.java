@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -41,43 +42,43 @@ public class Pricing extends BaseEntity implements Serializable {
     private Integer quotaType;
 
     @TableField("model_ratio")
-    @Schema(description = "模型比例")
-    private Double modelRatio;
+    @Schema(description = "模型倍率(输入价格/单次价格)")
+    private BigDecimal modelRatio;
 
     @TableField("model_price")
-    @Schema(description = "模型价格")
-    private Double modelPrice;
+    @Schema(description = "模型单价")
+    private BigDecimal modelPrice;
 
     @TableField("owner_by")
     @Schema(description = "所有者")
     private String ownerBy;
 
     @TableField("completion_ratio")
-    @Schema(description = "完成比例")
-    private Double completionRatio;
+    @Schema(description = "完成倍率（输出价格/M）")
+    private BigDecimal completionRatio;
 
     @TableField("cache_ratio")
-    @Schema(description = "缓存比例")
-    private Double cacheRatio;
+    @Schema(description = "缓存倍率（输出价格/M）")
+    private BigDecimal cacheRatio;
 
     @TableField("create_cache_ratio")
-    @Schema(description = "创建缓存比例")
-    private Double createCacheRatio;
+    @Schema(description = "创建缓存倍率(缓存构建价格/M)")
+    private BigDecimal createCacheRatio;
 
     @TableField("image_ratio")
-    @Schema(description = "图像比例")
-    private Double imageRatio;
+    @Schema(description = "图片倍率（输入价格/M）")
+    private BigDecimal imageRatio;
 
     @TableField("audio_ratio")
-    @Schema(description = "音频比例")
-    private Double audioRatio;
+    @Schema(description = "音频倍率（输入价格/M）")
+    private BigDecimal audioRatio;
 
     @TableField("audio_completion_ratio")
-    @Schema(description = "音频完成比例")
-    private Double audioCompletionRatio;
+    @Schema(description = "音频完成倍率（输出价格/M）")
+    private BigDecimal audioCompletionRatio;
 
     @TableField("billing_mode")
-    @Schema(description = "计费模式")
+    @Schema(description = "收费模式(按量计费/按次计费)")
     private String billingMode;
 
     @TableField("billing_expr")

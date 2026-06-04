@@ -8,6 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import java.math.BigDecimal;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -35,9 +37,9 @@ public class LogInfoGenerator {
         }
     }
 
-    public Map<String, Object> generateTextOtherInfo(HttpServletRequest request, RelayInfo relayInfo, 
-            Double modelRatio, Double groupRatio, Double completionRatio,
-            Integer cacheTokens, Double cacheRatio, Double modelPrice, Double userGroupRatio) {
+    public Map<String, Object> generateTextOtherInfo(HttpServletRequest request, RelayInfo relayInfo,
+                                                     BigDecimal modelRatio, BigDecimal groupRatio, BigDecimal completionRatio,
+            Integer cacheTokens, BigDecimal cacheRatio, BigDecimal modelPrice, BigDecimal userGroupRatio) {
         Map<String, Object> other = new HashMap<>();
         other.put("model_ratio", modelRatio);
         other.put("group_ratio", groupRatio);
@@ -60,20 +62,20 @@ public class LogInfoGenerator {
     }
 
     public String generateTextOtherInfoAsJson(HttpServletRequest request, RelayInfo relayInfo,
-            Double modelRatio, Double groupRatio, Double completionRatio,
-            Integer cacheTokens, Double cacheRatio, Double modelPrice, Double userGroupRatio) {
+                                              BigDecimal modelRatio, BigDecimal groupRatio, BigDecimal completionRatio,
+            Integer cacheTokens, BigDecimal cacheRatio, BigDecimal modelPrice, BigDecimal userGroupRatio) {
         Map<String, Object> info = generateTextOtherInfo(request, relayInfo, modelRatio, groupRatio,
                 completionRatio, cacheTokens, cacheRatio, modelPrice, userGroupRatio);
         return JsonUtil.toJson(info);
     }
 
     public Map<String, Object> generateClaudeOtherInfo(HttpServletRequest request, RelayInfo relayInfo,
-            Double modelRatio, Double groupRatio, Double completionRatio,
-            Integer cacheTokens, Double cacheRatio,
-            Integer cacheCreationTokens, Double cacheCreationRatio,
-            Integer cacheCreationTokens5m, Double cacheCreationRatio5m,
-            Integer cacheCreationTokens1h, Double cacheCreationRatio1h,
-            Double modelPrice, Double userGroupRatio) {
+                                                       BigDecimal modelRatio, BigDecimal groupRatio, BigDecimal completionRatio,
+            Integer cacheTokens, BigDecimal cacheRatio,
+            Integer cacheCreationTokens, BigDecimal cacheCreationRatio,
+            Integer cacheCreationTokens5m, BigDecimal cacheCreationRatio5m,
+            Integer cacheCreationTokens1h, BigDecimal cacheCreationRatio1h,
+                                                       BigDecimal modelPrice, BigDecimal userGroupRatio) {
         Map<String, Object> info = generateTextOtherInfo(request, relayInfo, modelRatio, groupRatio,
                 completionRatio, cacheTokens, cacheRatio, modelPrice, userGroupRatio);
         info.put("claude", true);
@@ -93,12 +95,12 @@ public class LogInfoGenerator {
     }
 
     public String generateClaudeOtherInfoAsJson(HttpServletRequest request, RelayInfo relayInfo,
-            Double modelRatio, Double groupRatio, Double completionRatio,
-            Integer cacheTokens, Double cacheRatio,
-            Integer cacheCreationTokens, Double cacheCreationRatio,
-            Integer cacheCreationTokens5m, Double cacheCreationRatio5m,
-            Integer cacheCreationTokens1h, Double cacheCreationRatio1h,
-            Double modelPrice, Double userGroupRatio) {
+                                                BigDecimal modelRatio, BigDecimal groupRatio, BigDecimal completionRatio,
+            Integer cacheTokens, BigDecimal cacheRatio,
+            Integer cacheCreationTokens, BigDecimal cacheCreationRatio,
+            Integer cacheCreationTokens5m, BigDecimal cacheCreationRatio5m,
+            Integer cacheCreationTokens1h, BigDecimal cacheCreationRatio1h,
+                                                BigDecimal modelPrice, BigDecimal userGroupRatio) {
         Map<String, Object> info = generateClaudeOtherInfo(request, relayInfo, modelRatio, groupRatio,
                 completionRatio, cacheTokens, cacheRatio, cacheCreationTokens, cacheCreationRatio,
                 cacheCreationTokens5m, cacheCreationRatio5m, cacheCreationTokens1h,
@@ -107,11 +109,11 @@ public class LogInfoGenerator {
     }
 
     public Map<String, Object> generateAudioOtherInfo(HttpServletRequest request, RelayInfo relayInfo, Usage usage,
-            Double modelRatio, Double groupRatio, Double completionRatio,
-            Double audioRatio, Double audioCompletionRatio,
-            Double modelPrice, Double userGroupRatio) {
+                                                      BigDecimal modelRatio, BigDecimal groupRatio, BigDecimal completionRatio,
+                                                      BigDecimal audioRatio, BigDecimal audioCompletionRatio,
+                                                      BigDecimal modelPrice, BigDecimal userGroupRatio) {
         Map<String, Object> info = generateTextOtherInfo(request, relayInfo, modelRatio, groupRatio,
-                completionRatio, 0, 0.0, modelPrice, userGroupRatio);
+                completionRatio, 0, BigDecimal.ZERO, modelPrice, userGroupRatio);
         info.put("audio", true);
         
         if (usage != null) {
@@ -132,20 +134,20 @@ public class LogInfoGenerator {
     }
 
     public String generateAudioOtherInfoAsJson(HttpServletRequest request, RelayInfo relayInfo, Usage usage,
-            Double modelRatio, Double groupRatio, Double completionRatio,
-            Double audioRatio, Double audioCompletionRatio,
-            Double modelPrice, Double userGroupRatio) {
+                                               BigDecimal modelRatio, BigDecimal groupRatio, BigDecimal completionRatio,
+                                               BigDecimal audioRatio, BigDecimal audioCompletionRatio,
+                                               BigDecimal modelPrice, BigDecimal userGroupRatio) {
         Map<String, Object> info = generateAudioOtherInfo(request, relayInfo, usage, modelRatio, groupRatio,
                 completionRatio, audioRatio, audioCompletionRatio, modelPrice, userGroupRatio);
         return JsonUtil.toJson(info);
     }
 
     public Map<String, Object> generateWssOtherInfo(HttpServletRequest request, RelayInfo relayInfo, Usage usage,
-            Double modelRatio, Double groupRatio, Double completionRatio,
-            Double audioRatio, Double audioCompletionRatio,
-            Double modelPrice, Double userGroupRatio) {
+                                                    BigDecimal modelRatio, BigDecimal groupRatio, BigDecimal completionRatio,
+                                                    BigDecimal audioRatio, BigDecimal audioCompletionRatio,
+                                                    BigDecimal modelPrice, BigDecimal userGroupRatio) {
         Map<String, Object> info = generateTextOtherInfo(request, relayInfo, modelRatio, groupRatio,
-                completionRatio, 0, 0.0, modelPrice, userGroupRatio);
+                completionRatio, 0, BigDecimal.ZERO, modelPrice, userGroupRatio);
         info.put("ws", true);
         
         if (usage != null) {
@@ -166,9 +168,9 @@ public class LogInfoGenerator {
     }
 
     public String generateWssOtherInfoAsJson(HttpServletRequest request, RelayInfo relayInfo, Usage usage,
-            Double modelRatio, Double groupRatio, Double completionRatio,
-            Double audioRatio, Double audioCompletionRatio,
-            Double modelPrice, Double userGroupRatio) {
+                                             BigDecimal modelRatio, BigDecimal groupRatio, BigDecimal completionRatio,
+                                             BigDecimal audioRatio, BigDecimal audioCompletionRatio,
+                                             BigDecimal modelPrice, BigDecimal userGroupRatio) {
         Map<String, Object> info = generateWssOtherInfo(request, relayInfo, usage, modelRatio, groupRatio,
                 completionRatio, audioRatio, audioCompletionRatio, modelPrice, userGroupRatio);
         return JsonUtil.toJson(info);

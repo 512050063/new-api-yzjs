@@ -115,6 +115,9 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
             response.setContentType("application/json; charset=UTF-8");
             response.getWriter().write(body);
             log.debug("[{}] Response body: {}", info.getRequestId(), body);
+            
+            // 保存响应到 RelayInfo
+            info.setResponseBody(body);
         }
 
         return body;
@@ -132,6 +135,12 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
 
     protected void doStreamRequest(String url, HttpHeaders headers, Object body, 
                                    HttpServletResponse response) throws Exception {
+        // 保持向后兼容，调用新方法时使用 relayInfo
+        doStreamRequest(url, headers, body, response, this.relayInfo);
+    }
+    
+    protected void doStreamRequest(String url, HttpHeaders headers, Object body, 
+                                   HttpServletResponse response, RelayInfo info) throws Exception {
         String jsonBody;
         if (body instanceof String) {
             jsonBody = (String) body;
@@ -174,6 +183,7 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
         response.setHeader("Cache-Control", "no-cache");
         response.setHeader("Connection", "keep-alive");
 
+        StringBuilder streamResponseBuilder = new StringBuilder();
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader((java.io.InputStream) httpResponse.body(), java.nio.charset.StandardCharsets.UTF_8));
              PrintWriter writer = response.getWriter()) {
@@ -182,7 +192,17 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
             while ((line = reader.readLine()) != null) {
                 writer.println(line);
                 writer.flush();
+                // 收集流式响应
+                if (streamResponseBuilder.length() > 0) {
+                    streamResponseBuilder.append("\n");
+                }
+                streamResponseBuilder.append(line);
             }
+        }
+        
+        // 保存流式响应到 RelayInfo
+        if (info != null) {
+            info.setResponseBody(streamResponseBuilder.toString());
         }
     }
 

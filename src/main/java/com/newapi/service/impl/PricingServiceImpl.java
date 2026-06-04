@@ -3,6 +3,7 @@ package com.newapi.service.impl;
 
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.newapi.entity.*;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -44,30 +46,47 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
             throw new BusinessException("模型名称不能为空");
         }
 
+        // 检查是否已存在相同模型名称的定价
+        LambdaQueryWrapper<Pricing> checkWrapper = new LambdaQueryWrapper<>();
+        checkWrapper.eq(Pricing::getModelName, pricingDto.getModelName());
+        Pricing existingPricing = this.getOne(checkWrapper);
+        if (existingPricing != null) {
+            throw new BusinessException("该模型名称已存在定价配置");
+        }
+
         Pricing pricing = new Pricing();
         org.springframework.beans.BeanUtils.copyProperties(pricingDto, pricing);
 
+        // 设置默认值
         if (pricing.getModelRatio() == null) {
-            pricing.setModelRatio(1.0);
+            pricing.setModelRatio(BigDecimal.ONE);
         }
         if (pricing.getCompletionRatio() == null) {
-            pricing.setCompletionRatio(1.0);
+            pricing.setCompletionRatio(BigDecimal.ONE);
         }
         if (pricing.getCacheRatio() == null) {
-            pricing.setCacheRatio(1.0);
+            pricing.setCacheRatio(BigDecimal.ONE);
         }
         if (pricing.getCreateCacheRatio() == null) {
-            pricing.setCreateCacheRatio(1.0);
+            pricing.setCreateCacheRatio(BigDecimal.ONE);
         }
         if (pricing.getImageRatio() == null) {
-            pricing.setImageRatio(1.0);
+            pricing.setImageRatio(BigDecimal.ONE);
         }
         if (pricing.getAudioRatio() == null) {
-            pricing.setAudioRatio(1.0);
+            pricing.setAudioRatio(BigDecimal.ONE);
         }
         if (pricing.getAudioCompletionRatio() == null) {
-            pricing.setAudioCompletionRatio(1.0);
+            pricing.setAudioCompletionRatio(BigDecimal.ONE);
         }
+        if (pricing.getQuotaType() == null) {
+            pricing.setQuotaType(0);
+        }
+
+        // 设置时间戳
+        long now = System.currentTimeMillis() / 1000;
+        pricing.setCreatedAt(now);
+        pricing.setUpdatedAt(now);
 
         this.save(pricing);
         return convertToVo(pricing);
@@ -85,7 +104,22 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
             throw new BusinessException("定价不存在");
         }
 
+        // 如果要更新模型名称，需要检查是否冲突
+        if (StringUtils.hasText(pricingDto.getModelName()) && !pricingDto.getModelName().equals(pricing.getModelName())) {
+            LambdaQueryWrapper<Pricing> checkWrapper = new LambdaQueryWrapper<>();
+            checkWrapper.eq(Pricing::getModelName, pricingDto.getModelName());
+            checkWrapper.ne(Pricing::getId, pricingDto.getId());
+            Pricing existingPricing = this.getOne(checkWrapper);
+            if (existingPricing != null) {
+                throw new BusinessException("该模型名称已被其他定价配置使用");
+            }
+        }
+
         org.springframework.beans.BeanUtils.copyProperties(pricingDto, pricing, "id", "createdAt", "updatedAt");
+        
+        // 更新时间戳
+        pricing.setUpdatedAt(System.currentTimeMillis() / 1000);
+        
         this.updateById(pricing);
 
         return convertToVo(pricing);
@@ -397,12 +431,12 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
             
             // 补充厂商信息
             Map<Long, Vendor> vendorMap = vendorService.list().stream()
-                .collect(Collectors.toMap(Vendor::getId, v -> v));
+                .collect(Collectors.toMap(Vendor::getId, v -> v, (v1, v2) -> v1));
             
             // 补充模型信息
             Map<String, Model> modelMetaMap = modelService.list().stream()
                 .filter(m -> m.getStatus() != null && m.getStatus() == 1)
-                .collect(Collectors.toMap(Model::getModelName, m -> m));
+                .collect(Collectors.toMap(Model::getModelName, m -> m, (m1, m2) -> m1));
             
             for (PricingVo vo : pricingVoList) {
                 if (vo.getModelName() != null && modelMetaMap.containsKey(vo.getModelName())) {
@@ -416,11 +450,16 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
                     if (vo.getTags() == null) {
                         vo.setTags(modelMeta.getTags());
                     }
+                    if (vo.getVendorId() == null && modelMeta.getVendorId() != null) {
+                        vo.setVendorId(modelMeta.getVendorId());
+                    }
                 }
                 // 确保模型至少有一个启用的分组
                 if (vo.getEnableGroups() == null || vo.getEnableGroups().isEmpty()) {
                     vo.setEnableGroups(List.of("all"));
                 }
+                // 设置定价版本
+                vo.setPricingVersion("a42d372ccf0b5dd13ecf71203521f9d2");
             }
             
             return pricingVoList;
@@ -462,8 +501,13 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
             pricingVo.setEnableGroups(enableGroups);
             pricingVo.setSupportedEndpointTypes(List.of("chat/completions"));
             pricingVo.setQuotaType(0);
-            pricingVo.setModelRatio(1.0);
-            pricingVo.setCompletionRatio(1.0);
+            pricingVo.setModelRatio(BigDecimal.ONE);
+            pricingVo.setCompletionRatio(BigDecimal.ONE);
+            pricingVo.setCacheRatio(BigDecimal.ONE);
+            pricingVo.setCreateCacheRatio(BigDecimal.ONE);
+            pricingVo.setImageRatio(BigDecimal.ONE);
+            pricingVo.setAudioRatio(BigDecimal.ONE);
+            pricingVo.setAudioCompletionRatio(BigDecimal.ONE);
 
             Model modelMeta = modelMetaMap.get(modelName);
             if (modelMeta != null) {
@@ -477,7 +521,9 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         }
 
         if (!pricingList.isEmpty()) {
-            pricingList.get(0).setPricingVersion("a42d372ccf0b5dd13ecf71203521f9d2");
+            for (PricingVo vo : pricingList) {
+                vo.setPricingVersion("a42d372ccf0b5dd13ecf71203521f9d2");
+            }
         }
 
         return pricingList;
@@ -491,7 +537,7 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
                 wrapper.eq(Pricing::getId, pricingQo.getId());
             }
             if (StringUtils.hasText(pricingQo.getModelName())) {
-                wrapper.eq(Pricing::getModelName, pricingQo.getModelName());
+                wrapper.like(Pricing::getModelName, pricingQo.getModelName());
             }
             if (pricingQo.getVendorId() != null) {
                 wrapper.eq(Pricing::getVendorId, pricingQo.getVendorId());
@@ -510,9 +556,29 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         return wrapper;
     }
 
+    @Override
+    public Page<PricingVo> getPricingPage(PricingQo pricingQo, int pageNum, int pageSize) {
+        LambdaQueryWrapper<Pricing> queryWrapper = buildQueryWrapper(pricingQo);
+        queryWrapper.orderByDesc(Pricing::getId);
+
+        Page<Pricing> page = new Page<>(pageNum, pageSize);
+        IPage<Pricing> pricingPage = page(page, queryWrapper);
+        
+        Page<PricingVo> resultPage = new Page<>(pricingPage.getCurrent(), pricingPage.getSize(), pricingPage.getTotal());
+        resultPage.setRecords(pricingPage.getRecords().stream().map(this::convertToVo).collect(Collectors.toList()));
+        return resultPage;
+    }
+
     private PricingVo convertToVo(Pricing pricing) {
         PricingVo vo = new PricingVo();
         org.springframework.beans.BeanUtils.copyProperties(pricing, vo);
+        // 额外处理一些字段
+        if (vo.getEnableGroups() == null || vo.getEnableGroups().isEmpty()) {
+            vo.setEnableGroups(java.util.Collections.singletonList("all"));
+        }
+        if (vo.getSupportedEndpointTypes() == null || vo.getSupportedEndpointTypes().isEmpty()) {
+            vo.setSupportedEndpointTypes(java.util.Collections.singletonList("chat/completions"));
+        }
         return vo;
     }
 }

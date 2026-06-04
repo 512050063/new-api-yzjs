@@ -29,6 +29,10 @@ public class Log implements Serializable {
     @Schema(description = "类型")
     private Integer type;
 
+    @TableField("in_content")
+    @Schema(description = "内容")
+    private String inContent;
+
     @TableField("content")
     @Schema(description = "内容")
     private String content;

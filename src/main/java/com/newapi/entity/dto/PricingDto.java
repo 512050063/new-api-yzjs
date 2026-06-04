@@ -11,6 +11,7 @@ import lombok.experimental.Accessors;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 @Data
 @NoArgsConstructor
@@ -27,7 +28,6 @@ public class PricingDto implements Serializable {
     private Long id;
 
     @Schema(description = "模型名称")
-    @JsonProperty("model_name")
     private String modelName;
 
     @Schema(description = "描述")
@@ -40,55 +40,42 @@ public class PricingDto implements Serializable {
     private String tags;
 
     @Schema(description = "厂商ID")
-    @JsonProperty("vendor_id")
     private Integer vendorId;
 
     @Schema(description = "配额类型")
-    @JsonProperty("quota_type")
     private Integer quotaType;
 
-    @Schema(description = "模型比例")
-    @JsonProperty("model_ratio")
-    private Double modelRatio;
+    @Schema(description = "模型倍率(输入价格/单次价格)")
+    private BigDecimal modelRatio;
 
-    @Schema(description = "模型价格")
-    @JsonProperty("model_price")
-    private Double modelPrice;
+    @Schema(description = "模型单价")
+    private BigDecimal modelPrice;
 
     @Schema(description = "所有者")
-    @JsonProperty("owner_by")
     private String ownerBy;
 
-    @Schema(description = "完成比例")
-    @JsonProperty("completion_ratio")
-    private Double completionRatio;
+    @Schema(description = "完成倍率（输出价格/M）")
+    private BigDecimal completionRatio;
 
-    @Schema(description = "缓存比例")
-    @JsonProperty("cache_ratio")
-    private Double cacheRatio;
+    @Schema(description = "缓存倍率（输出价格/M）")
+    private BigDecimal cacheRatio;
 
-    @Schema(description = "创建缓存比例")
-    @JsonProperty("create_cache_ratio")
-    private Double createCacheRatio;
+    @Schema(description = "创建缓存倍率(缓存构建价格/M)")
+    private BigDecimal createCacheRatio;
 
-    @Schema(description = "图片比例")
-    @JsonProperty("image_ratio")
-    private Double imageRatio;
+    @Schema(description = "图片倍率（输入价格/M）")
+    private BigDecimal imageRatio;
 
-    @Schema(description = "音频比例")
-    @JsonProperty("audio_ratio")
-    private Double audioRatio;
+    @Schema(description = "音频倍率（输入价格/M）")
+    private BigDecimal audioRatio;
 
-    @Schema(description = "音频完成比例")
-    @JsonProperty("audio_completion_ratio")
-    private Double audioCompletionRatio;
+    @Schema(description = "音频完成倍率（输出价格/M）")
+    private BigDecimal audioCompletionRatio;
 
-    @Schema(description = "计费模式")
-    @JsonProperty("billing_mode")
+    @Schema(description = "收费模式(按量计费/按次计费)")
     private String billingMode;
 
     @Schema(description = "计费表达式")
-    @JsonProperty("billing_expr")
     private String billingExpr;
 
 }

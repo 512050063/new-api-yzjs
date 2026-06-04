@@ -21,6 +21,7 @@ public class RelayInfo {
     private String requestPath;
     private Map<String, String> requestHeaders;
     private String requestBody;
+    private String responseBody;
     private Map<String, Object> context;
     private boolean isStream;
     private int retryIndex;

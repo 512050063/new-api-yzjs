@@ -1,6 +1,7 @@
 
 package com.newapi.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.newapi.entity.Pricing;
 import com.newapi.entity.dto.PricingDto;
@@ -23,6 +24,8 @@ public interface IPricingService extends IService<Pricing> {
     boolean batchDeletePricings(List<Long> ids);
 
     List<PricingVo> getPricingList(PricingQo pricingQo, int pageNum, int pageSize);
+
+    Page<PricingVo> getPricingPage(PricingQo pricingQo, int pageNum, int pageSize);
 
     long countPricings(PricingQo pricingQo);
 
