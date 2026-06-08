@@ -27,4 +27,4 @@ spring:
           min-idle: 0
 logging:
   level:
-    com.newapi.mapper: debug
+    com.newapi.yzjs.mapper: debug

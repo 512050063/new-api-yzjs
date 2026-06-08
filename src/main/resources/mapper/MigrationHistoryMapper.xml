@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.newapi.mapper.MigrationHistoryMapper">
+<mapper namespace="com.newapi.yzjs.mapper.MigrationHistoryMapper">
 
-    <select id="selectLatestMigrationByModelName" resultType="com.newapi.entity.MigrationHistory">
+    <select id="selectLatestMigrationByModelName" resultType="com.newapi.yzjs.entity.MigrationHistory">
         SELECT * FROM migration_history
         WHERE model_name = #{modelName}
           AND migration_type = #{migrationType}
@@ -10,7 +10,7 @@
             LIMIT 1
     </select>
 
-    <select id="selectFailedMigrations" resultType="com.newapi.entity.MigrationHistory">
+    <select id="selectFailedMigrations" resultType="com.newapi.yzjs.entity.MigrationHistory">
         SELECT * FROM migration_history
         WHERE migration_type = #{migrationType}
           AND status = 0

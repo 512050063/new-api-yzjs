@@ -14,7 +14,7 @@ import java.net.SocketException;
 
 @Slf4j
 @SpringBootApplication
-@MapperScan("com.newapi.mapper")
+@MapperScan(basePackages= {"com.newapi.yzjs.mapper","com.newapi.payment.mapper"})
 @EnableCaching
 public class NewApiApplication {
 

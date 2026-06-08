@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.newapi.mapper.LogMapper">
+<mapper namespace="com.newapi.yzjs.mapper.LogMapper">
 
-    <select id="selectAllLogs" resultType="com.newapi.entity.Log">
+    <select id="selectAllLogs" resultType="com.newapi.yzjs.entity.Log">
         SELECT * FROM logs
         <where>
             <if test="type != null and type != 0">
@@ -70,7 +70,7 @@
         </where>
     </select>
 
-    <select id="selectUserLogs" resultType="com.newapi.entity.Log">
+    <select id="selectUserLogs" resultType="com.newapi.yzjs.entity.Log">
         SELECT * FROM logs
         <where>
             user_id = #{userId}
@@ -206,7 +206,7 @@
         </where>
     </select>
 
-    <select id="selectLogsByTokenId" resultType="com.newapi.entity.Log">
+    <select id="selectLogsByTokenId" resultType="com.newapi.yzjs.entity.Log">
         SELECT * FROM logs
         WHERE token_id = #{tokenId}
         ORDER BY id DESC

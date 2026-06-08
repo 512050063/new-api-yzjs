@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.newapi.mapper.ChannelMapper">
+<mapper namespace="com.newapi.yzjs.mapper.ChannelMapper">
 
-    <select id="selectChannelsWithPagination" resultType="com.newapi.entity.Channel">
+    <select id="selectChannelsWithPagination" resultType="com.newapi.yzjs.entity.Channel">
         SELECT * FROM channels
         <where>
             <if test="status != null">
@@ -28,7 +28,7 @@
         </where>
     </select>
 
-    <select id="searchChannels" resultType="com.newapi.entity.Channel">
+    <select id="searchChannels" resultType="com.newapi.yzjs.entity.Channel">
         SELECT * FROM channels
         <where>
             <if test="keyword != null and keyword != ''">
@@ -55,7 +55,7 @@
         ORDER BY priority DESC, id DESC
     </select>
 
-    <select id="selectByTag" resultType="com.newapi.entity.Channel">
+    <select id="selectByTag" resultType="com.newapi.yzjs.entity.Channel">
         SELECT * FROM channels
         WHERE tag = #{tag}
         ORDER BY priority DESC, id DESC

@@ -1,0 +1,337 @@
+
+package com.newapi.yzjs.controller;
+
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.TypeReference;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newapi.yzjs.common.PageEntity;
+import com.newapi.yzjs.common.Result;
+import com.newapi.yzjs.entity.Channel;
+import com.newapi.yzjs.entity.Model;
+import com.newapi.yzjs.entity.User;
+import com.newapi.yzjs.entity.dto.UserDto;
+import com.newapi.yzjs.entity.qo.UserQo;
+import com.newapi.yzjs.entity.vo.UserVo;
+import com.newapi.security.SecurityUtils;
+import com.newapi.yzjs.service.IAbilityService;
+import com.newapi.yzjs.service.ILogService;
+import com.newapi.yzjs.service.IModelService;
+import com.newapi.yzjs.service.IOptionService;
+import com.newapi.yzjs.service.IUserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Slf4j
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/user")
+@Tag(name = "用户管理", description = "用户管理接口")
+public class UserController {
+
+    private final IUserService userService;
+    private final IModelService modelService;
+    private final ILogService logService;
+    private final IAbilityService abilityService;
+    private final IOptionService optionService;
+    private final com.newapi.yzjs.service.IChannelService channelService;
+
+    @Operation(summary = "用户登录")
+    @PostMapping("/login")
+    public Result<UserVo> login(@RequestBody Map<String, String> params) {
+        String username = params.get("username");
+        String password = params.get("password");
+        UserVo userVo = userService.login(username, password);
+        return Result.ok(userVo);
+    }
+
+    @Operation(summary = "用户注册")
+    @PostMapping("/register")
+    public Result<Boolean> register(@RequestBody UserDto userDto) {
+        boolean success = userService.register(userDto);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "获取当前用户信息")
+    @GetMapping("/current")
+    public Result<UserVo> getCurrentUser() {
+        UserVo userVo = userService.getCurrentUser();
+        return Result.ok(userVo);
+    }
+
+    @Operation(summary = "根据ID获取用户信息")
+    @GetMapping("/{id}")
+    public Result<UserVo> getUserById(@PathVariable Long id) {
+        UserVo userVo = userService.getUserById(id);
+        return Result.ok(userVo);
+    }
+
+    @Operation(summary = "更新用户信息")
+    @PutMapping("/update")
+    public Result<Boolean> updateUser(@RequestBody UserDto userDto) {
+        boolean success = userService.updateUser(userDto);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "修改密码")
+    @PutMapping("/change-password")
+    public Result<Boolean> changePassword(@RequestBody Map<String, String> params) {
+        String oldPassword = params.get("oldPassword");
+        String newPassword = params.get("newPassword");
+        boolean success = userService.changePassword(oldPassword, newPassword);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "分页查询用户列表")
+    @PostMapping("/list")
+    public Result<Page<User>> getUserList(@RequestBody PageEntity<UserQo> page) {
+        UserQo userQo = page.getEntity();
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ObjectUtil.isNotNull(userQo.getId()), User::getId, userQo.getId());
+        wrapper.like(StrUtil.isNotBlank(userQo.getUsername()), User::getUsername, userQo.getUsername());
+        wrapper.like(StrUtil.isNotBlank(userQo.getDisplayName()), User::getDisplayName, userQo.getDisplayName());
+        wrapper.eq(ObjectUtil.isNotNull(userQo.getRole()), User::getRole, userQo.getRole());
+        wrapper.eq(ObjectUtil.isNotNull(userQo.getStatus()), User::getStatus, userQo.getStatus());
+        wrapper.like(StrUtil.isNotBlank(userQo.getEmail()), User::getEmail, userQo.getEmail());
+        wrapper.eq(StrUtil.isNotBlank(userQo.getGroup()), User::getGroup, userQo.getGroup());
+        wrapper.eq(StrUtil.isNotBlank(userQo.getAffCode()), User::getAffCode, userQo.getAffCode());
+        wrapper.eq(ObjectUtil.isNotNull(userQo.getInviterId()), User::getInviterId, userQo.getInviterId());
+        wrapper.orderByDesc(User::getId);
+        Page<User> resultPage = userService.page(Page.of(page.getPageNum(), page.getPageSize()), wrapper);
+
+        return Result.ok(resultPage);
+    }
+
+    @Operation(summary = "启用/禁用用户")
+    @PutMapping("/{id}/status")
+    public Result<Boolean> updateUserStatus(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
+        Integer status = params.get("status");
+        boolean success = userService.updateUserStatus(id, status);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "调整用户配额")
+    @PutMapping("/{id}/quota/adjust")
+    public Result<Boolean> adjustQuota(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
+        Integer quota = params.get("quota");
+        boolean success = userService.adjustQuota(id, quota);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "覆盖用户配额")
+    @PutMapping("/{id}/quota/override")
+    public Result<Boolean> overrideQuota(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
+        Integer quota = params.get("quota");
+        boolean success = userService.overrideQuota(id, quota);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "批量调整用户配额")
+    @PutMapping("/batch/quota/adjust")
+    public Result<Boolean> batchAdjustQuota(@RequestBody Map<String, Object> params) {
+        List<Long> ids = (List<Long>) params.get("ids");
+        Integer quota = (Integer) params.get("quota");
+        boolean success = userService.batchAdjustQuota(ids, quota);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "批量覆盖用户配额")
+    @PutMapping("/batch/quota/override")
+    public Result<Boolean> batchOverrideQuota(@RequestBody Map<String, Object> params) {
+        List<Long> ids = (List<Long>) params.get("ids");
+        Integer quota = (Integer) params.get("quota");
+        boolean success = userService.batchOverrideQuota(ids, quota);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "删除用户")
+    @DeleteMapping("/{id}")
+    public Result<Boolean> deleteUser(@PathVariable Long id) {
+        boolean success = userService.deleteUser(id);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "生成访问令牌")
+    @PostMapping("/{id}/access-token")
+    public Result<String> generateAccessToken(@PathVariable Long id) {
+        String token = userService.generateAccessToken(id);
+        return Result.ok(token);
+    }
+
+    @Operation(summary = "转账邀请配额到主配额")
+    @PostMapping("/{id}/transfer-aff-quota")
+    public Result<Boolean> transferAffQuotaToQuota(@PathVariable Long id, @RequestBody Map<String, Integer> params) {
+        Integer quota = params.get("quota");
+        boolean success = userService.transferAffQuotaToQuota(id, quota);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "获取邀请码")
+    @GetMapping("/{id}/aff-code")
+    public Result<String> getAffCode(@PathVariable Long id) {
+        String affCode = userService.getAffCode(id);
+        return Result.ok(affCode);
+    }
+
+    @Operation(summary = "获取当前用户可用的模型列表")
+    @GetMapping("/models")
+    public Result<List<String>> getUserModels() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        
+        String userGroup = null;
+        if (userId != null) {
+            User user = userService.getById(userId);
+            if (user != null) {
+                userGroup = user.getGroup();
+            }
+        }
+
+        Map<String, String> userUsableGroups = getUserUsableGroups(userGroup);
+        Set<String> models = new LinkedHashSet<>();
+
+        for (String group : userUsableGroups.keySet()) {
+            List<String> groupModels = abilityService.getEnabledModelsByGroup(group);
+            models.addAll(groupModels);
+        }
+
+        // If no models from abilities, get models from enabled channels
+        if (models.isEmpty()) {
+            List<Channel> enabledChannels = channelService.getEnabledChannels();
+            for (Channel channel : enabledChannels) {
+                if (StringUtils.hasText(channel.getModels())) {
+                    String[] channelModels = channel.getModels().split(",");
+                    for (String model : channelModels) {
+                        if (StringUtils.hasText(model.trim())) {
+                            models.add(model.trim());
+                        }
+                    }
+                }
+            }
+        }
+
+        return Result.ok(new ArrayList<>(models));
+    }
+
+    @Operation(summary = "获取当前用户可用的分组（别名）")
+    @GetMapping("/group")
+    public Result<List<String>> getUserGroupsAlias() {
+        List<String> groups = new ArrayList<>();
+        return Result.ok(groups);
+    }
+
+    @Operation(summary = "获取当前用户可用的模型组")
+    @GetMapping("/self/groups")
+    public Result<Map<String, Map<String, Object>>> getUserGroups() {
+        String userGroup = getUserGroup();
+        Map<String, Map<String, Object>> usableGroups = new HashMap<>();
+
+        Map<String, String> userUsableGroups = getUserUsableGroups(userGroup);
+        Map<String, Double> groupRatio = getGroupRatio(userGroup);
+        List<String> autoGroups = getAutoGroups(userGroup);
+
+        for (String groupName : groupRatio.keySet()) {
+            if (userUsableGroups.containsKey(groupName)) {
+                Map<String, Object> groupInfo = new HashMap<>();
+                groupInfo.put("ratio", groupRatio.get(groupName));
+                groupInfo.put("desc", userUsableGroups.get(groupName));
+                usableGroups.put(groupName, groupInfo);
+            }
+        }
+
+        for (String autoGroup : autoGroups) {
+            if (userUsableGroups.containsKey(autoGroup) && !usableGroups.containsKey(autoGroup)) {
+                Map<String, Object> groupInfo = new HashMap<>();
+                groupInfo.put("ratio", "自动");
+                groupInfo.put("desc", userUsableGroups.get(autoGroup));
+                usableGroups.put(autoGroup, groupInfo);
+            }
+        }
+
+        // 确保至少返回默认分组
+        if (usableGroups.isEmpty()) {
+            Map<String, Object> autoGroupInfo = new HashMap<>();
+            autoGroupInfo.put("ratio", "自动");
+            autoGroupInfo.put("desc", "自动分组");
+            usableGroups.put("auto", autoGroupInfo);
+        }
+
+        return Result.ok(usableGroups);
+    }
+
+    private String getUserGroup() {
+        try {
+            Long userId = SecurityUtils.getCurrentUserId();
+            if (userId != null) {
+                User user = userService.getById(userId);
+                if (user != null && user.getGroup() != null) {
+                    return user.getGroup();
+                }
+            }
+        } catch (Exception e) {
+            log.error("获取用户分组失败", e);
+        }
+        return null;
+    }
+
+    private Map<String, Double> getGroupRatio(String userGroup) {
+        String groupRatioStr = optionService.getOptionValue("GroupRatio", "{\"default\":1.0}");
+        try {
+            Map<String, Double> groupRatio = JSON.parseObject(groupRatioStr, new TypeReference<Map<String, Double>>() {});
+            
+            String groupGroupRatioStr = optionService.getOptionValue("GroupGroupRatio", "{}");
+            Map<String, Map<String, Double>> groupGroupRatio = JSON.parseObject(groupGroupRatioStr, new TypeReference<Map<String, Map<String, Double>>>() {});
+            
+            if (StringUtils.hasText(userGroup) && groupGroupRatio.containsKey(userGroup)) {
+                Map<String, Double> userGroupRatio = groupGroupRatio.get(userGroup);
+                for (Map.Entry<String, Double> entry : userGroupRatio.entrySet()) {
+                    groupRatio.put(entry.getKey(), entry.getValue());
+                }
+            }
+            
+            return groupRatio;
+        } catch (Exception e) {
+            log.error("解析分组比例失败", e);
+            Map<String, Double> defaultRatio = new HashMap<>();
+            defaultRatio.put("default", 1.0);
+            return defaultRatio;
+        }
+    }
+
+    private Map<String, String> getUserUsableGroups(String userGroup) {
+        String usableGroupsStr = optionService.getOptionValue("UserUsableGroups", "{\"default\":\"默认分组\"}");
+        try {
+            Map<String, String> usableGroups = JSON.parseObject(usableGroupsStr, new TypeReference<Map<String, String>>() {});
+            
+            if (StringUtils.hasText(userGroup)) {
+                usableGroups.put(userGroup, userGroup);
+            }
+            
+            return usableGroups;
+        } catch (Exception e) {
+            log.error("解析可用分组失败", e);
+            Map<String, String> defaultGroups = new HashMap<>();
+            defaultGroups.put("default", "默认分组");
+            return defaultGroups;
+        }
+    }
+
+    private List<String> getAutoGroups(String userGroup) {
+        String autoGroupsStr = optionService.getOptionValue("AutoGroups", "[\"default\"]");
+        try {
+            return JSON.parseObject(autoGroupsStr, new TypeReference<List<String>>() {});
+        } catch (Exception e) {
+            log.error("解析自动分组失败", e);
+            return List.of("default");
+        }
+    }
+}
+

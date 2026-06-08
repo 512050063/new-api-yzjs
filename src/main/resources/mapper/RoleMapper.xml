@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.newapi.mapper.RoleMapper">
+<mapper namespace="com.newapi.yzjs.mapper.RoleMapper">
 
-    <select id="selectRolesByUserId" resultType="com.newapi.entity.Role">
+    <select id="selectRolesByUserId" resultType="com.newapi.yzjs.entity.Role">
         SELECT r.* FROM role r
         INNER JOIN user_role ur ON r.id = ur.role_id
         WHERE ur.user_id = #{userId} AND r.deleted = 0 AND ur.deleted = 0
     </select>
 
-    <select id="selectAllRoles" resultType="com.newapi.entity.Role">
+    <select id="selectAllRoles" resultType="com.newapi.yzjs.entity.Role">
         SELECT * FROM role
         WHERE deleted = 0
         ORDER BY id ASC
