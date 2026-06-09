@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.newapi.payment.entity.Recharge;
 import com.newapi.payment.entity.enums.PayStatusEnum;
+import com.newapi.payment.entity.enums.ResultCode;
 import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.mapper.RechargeMapper;
 import com.newapi.payment.service.RechargeService;

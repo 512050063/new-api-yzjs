@@ -1,6 +1,7 @@
 package com.newapi.payment.exception;
 
 
+import com.newapi.payment.entity.enums.ResultCode;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 

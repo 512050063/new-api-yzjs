@@ -5,6 +5,7 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.newapi.payment.entity.enums.ResultCode;
 import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.kit.core.PaymentHttpResponse;
 import com.newapi.payment.kit.core.enums.RequestMethodEnums;

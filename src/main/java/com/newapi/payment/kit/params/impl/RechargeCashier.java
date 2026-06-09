@@ -6,6 +6,7 @@ import com.newapi.payment.entity.BaseSetting;
 import com.newapi.payment.entity.Recharge;
 import com.newapi.payment.entity.enums.CashierEnum;
 import com.newapi.payment.entity.enums.PayStatusEnum;
+import com.newapi.payment.entity.enums.ResultCode;
 import com.newapi.payment.entity.enums.SettingEnum;
 import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.kit.dto.PayParam;

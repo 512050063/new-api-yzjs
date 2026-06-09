@@ -3,6 +3,7 @@ package com.newapi.payment.kit.plugin.wallet;
 import com.newapi.payment.entity.enums.CashierEnum;
 import com.newapi.payment.entity.RefundLog;
 import com.newapi.payment.entity.enums.PaymentMethodEnum;
+import com.newapi.payment.entity.enums.ResultCode;
 import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.kit.CashierSupport;
 import com.newapi.payment.kit.Payment;

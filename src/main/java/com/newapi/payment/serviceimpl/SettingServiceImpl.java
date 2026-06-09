@@ -1,6 +1,7 @@
 package com.newapi.payment.serviceimpl;
 
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.newapi.payment.entity.Setting;
 import com.newapi.payment.mapper.SettingMapper;
@@ -18,7 +19,10 @@ public class SettingServiceImpl extends ServiceImpl<SettingMapper, Setting> impl
 
     @Override
     public Setting get(String key) {
-        return this.getById(key);
+        LambdaQueryWrapper<Setting> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(Setting::getKey, key);
+        Setting setting = this.getOne(queryWrapper);
+        return setting;
     }
 
 

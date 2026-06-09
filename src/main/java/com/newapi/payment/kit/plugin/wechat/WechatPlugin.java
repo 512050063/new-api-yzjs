@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newapi.payment.entity.RefundLog;
 import com.newapi.payment.entity.Setting;
 import com.newapi.payment.entity.enums.PaymentMethodEnum;
+import com.newapi.payment.entity.enums.ResultCode;
 import com.newapi.payment.entity.enums.SettingEnum;
 import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.kit.CashierSupport;

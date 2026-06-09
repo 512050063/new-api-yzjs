@@ -6,10 +6,7 @@ import cn.hutool.json.JSONUtil;
 import com.newapi.payment.dto.PaymentSupportItem;
 import com.newapi.payment.dto.PaymentSupportSetting;
 import com.newapi.payment.entity.Setting;
-import com.newapi.payment.entity.enums.ClientTypeEnum;
-import com.newapi.payment.entity.enums.PaymentClientEnum;
-import com.newapi.payment.entity.enums.PaymentMethodEnum;
-import com.newapi.payment.entity.enums.SettingEnum;
+import com.newapi.payment.entity.enums.*;
 import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.kit.dto.PayParam;
 import com.newapi.payment.kit.params.CashierExecute;
@@ -158,9 +155,6 @@ public class CashierSupport {
             cashierParam.setSupport(support(payParam.getClientType()));
             // 金额
             cashierParam.setWalletValue(10.0);
-            OrderSetting orderSetting = JSONUtil.toBean(settingService.get(SettingEnum.ORDER_SETTING.name()).getSettingValue(), OrderSetting.class);
-            Integer minute = orderSetting.getAutoCancel();
-            cashierParam.setAutoCancel(cashierParam.getCreateTime().getTime() + minute * 1000 * 60);
             return cashierParam;
         }
         log.error("错误的支付请求:{}", payParam.toString());

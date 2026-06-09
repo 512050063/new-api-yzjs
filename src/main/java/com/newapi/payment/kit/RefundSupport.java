@@ -40,17 +40,17 @@ public class RefundSupport {
      * @param afterSale
      */
     public void refund(AfterSale afterSale) {
-        Order order = orderService.getBySn(afterSale.getOrderSn());
+        Order order = orderService.getBySn(afterSale.getPayOrderNo());
         RefundLog refundLog = RefundLog.builder()
                 .isRefund(false)
                 .totalAmount(afterSale.getActualRefundPrice())
                 .payPrice(afterSale.getActualRefundPrice())
-                .userId(afterSale.getuserId())
+                .userId(afterSale.getUserId())
                 .paymentName(order.getPaymentMethod())
                 .afterSaleNo(afterSale.getSn())
                 .paymentReceivableNo(order.getReceivableNo())
                 .outOrderNo("AF" + SnowFlake.getIdStr())
-                .orderSn(afterSale.getOrderSn())
+                .orderSn(afterSale.getSn())
                 .refundReason(afterSale.getReason())
                 .build();
         PaymentMethodEnum paymentMethodEnum = PaymentMethodEnum.paymentNameOf(order.getPaymentMethod());
