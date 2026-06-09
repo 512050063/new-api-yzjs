@@ -1,9 +1,10 @@
-package com.newapi.relay.common;
+package com.newapi.yzjs.relay.common;
 
 import com.newapi.yzjs.dto.openai.Usage;
 import com.newapi.yzjs.entity.Channel;
-import com.newapi.relay.constant.ApiType;
-import com.newapi.relay.constant.RelayMode;
+
+import com.newapi.yzjs.relay.constant.ApiType;
+import com.newapi.yzjs.relay.constant.RelayMode;
 import lombok.Data;
 
 import java.util.HashMap;

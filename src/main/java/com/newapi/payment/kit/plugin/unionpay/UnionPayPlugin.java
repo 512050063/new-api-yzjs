@@ -23,11 +23,12 @@ import com.newapi.payment.service.PaymentService;
 import com.newapi.payment.service.SettingService;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.util.SnowFlake;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.servlet.http.HttpServletRequest;
+
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 

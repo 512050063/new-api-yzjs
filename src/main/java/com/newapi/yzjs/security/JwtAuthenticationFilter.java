@@ -1,5 +1,5 @@
 
-package com.newapi.security;
+package com.newapi.yzjs.security;
 
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.MalformedJwtException;

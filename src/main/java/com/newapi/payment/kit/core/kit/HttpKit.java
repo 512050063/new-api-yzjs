@@ -1,9 +1,10 @@
 package com.newapi.payment.kit.core.kit;
 
 import com.newapi.payment.kit.core.http.AbstractHttpDelegate;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.servlet.http.HttpServletRequest;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.HashMap;

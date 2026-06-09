@@ -17,7 +17,7 @@ import com.newapi.yzjs.mapper.SubscriptionOrderMapper;
 import com.newapi.yzjs.mapper.UserSubscriptionMapper;
 import com.newapi.yzjs.mapper.SubscriptionPreConsumeRecordMapper;
 import com.newapi.yzjs.service.ISubscriptionService;
-import com.newapi.util.StringUtil;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;

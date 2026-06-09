@@ -15,7 +15,8 @@ import com.newapi.yzjs.entity.User;
 import com.newapi.yzjs.entity.dto.UserDto;
 import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
-import com.newapi.security.SecurityUtils;
+
+import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.IAbilityService;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IModelService;

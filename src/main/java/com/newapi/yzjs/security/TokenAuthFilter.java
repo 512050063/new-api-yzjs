@@ -1,5 +1,5 @@
 
-package com.newapi.security;
+package com.newapi.yzjs.security;
 
 import com.newapi.yzjs.constant.Constants;
 import com.newapi.yzjs.entity.Token;
@@ -69,6 +69,7 @@ public class TokenAuthFilter extends OncePerRequestFilter {
 
             filterChain.doFilter(request, response);
         } catch (Exception e) {
+//            e.printStackTrace();
             log.warn("Token authentication failed: {}, will try other filters", e.getMessage());
             // 不要直接返回错误，继续让其他过滤器尝试
             filterChain.doFilter(request, response);

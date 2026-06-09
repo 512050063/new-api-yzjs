@@ -1,8 +1,9 @@
-package com.newapi.aspect;
+package com.newapi.yzjs.aspect;
 
 import com.newapi.annotation.Log;
-import com.newapi.security.UserPrincipal;
+
 import com.newapi.util.JsonUtil;
+import com.newapi.yzjs.security.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

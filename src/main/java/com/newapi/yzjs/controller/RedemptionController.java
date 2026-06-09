@@ -12,7 +12,8 @@ import com.newapi.yzjs.entity.Redemption;
 import com.newapi.yzjs.entity.dto.RedemptionDto;
 import com.newapi.yzjs.entity.qo.RedemptionQo;
 import com.newapi.yzjs.entity.vo.RedemptionVo;
-import com.newapi.security.SecurityUtils;
+
+import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.IRedemptionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

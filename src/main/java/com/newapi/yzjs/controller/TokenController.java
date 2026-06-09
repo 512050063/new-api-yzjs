@@ -11,7 +11,8 @@ import com.newapi.yzjs.entity.Token;
 import com.newapi.yzjs.entity.dto.TokenDto;
 import com.newapi.yzjs.entity.qo.TokenQo;
 import com.newapi.yzjs.entity.vo.TokenVo;
-import com.newapi.security.SecurityUtils;
+
+import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.ITokenService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

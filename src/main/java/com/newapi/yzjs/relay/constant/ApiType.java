@@ -1,4 +1,4 @@
-package com.newapi.relay.constant;
+package com.newapi.yzjs.relay.constant;
 
 public enum ApiType {
     UNKNOWN(0, "Unknown"),

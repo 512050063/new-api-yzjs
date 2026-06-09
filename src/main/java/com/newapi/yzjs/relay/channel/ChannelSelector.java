@@ -1,4 +1,4 @@
-package com.newapi.relay.channel;
+package com.newapi.yzjs.relay.channel;
 
 import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.service.IChannelService;

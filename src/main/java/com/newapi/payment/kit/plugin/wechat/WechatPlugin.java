@@ -35,12 +35,13 @@ import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.util.CurrencyUtil;
 import com.newapi.yzjs.util.SnowFlake;
 import com.newapi.yzjs.util.StringUtils;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.cert.X509Certificate;
@@ -61,7 +62,7 @@ public class WechatPlugin implements Payment {
      * 收银台
      */
     @Autowired
-    private CashierSupport cashierSupport;
+    private CashierSupport  cashierSupport;
     /**
      * 支付日志
      */

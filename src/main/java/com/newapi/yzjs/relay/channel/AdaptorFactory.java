@@ -1,10 +1,11 @@
 
-package com.newapi.relay.channel;
+package com.newapi.yzjs.relay.channel;
 
 import com.newapi.yzjs.entity.Channel;
-import com.newapi.relay.channel.claude.ClaudeAdaptor;
-import com.newapi.relay.channel.openai.OpenAIAdaptor;
-import com.newapi.relay.constant.ApiType;
+
+import com.newapi.yzjs.relay.channel.claude.ClaudeAdaptor;
+import com.newapi.yzjs.relay.channel.openai.OpenAIAdaptor;
+import com.newapi.yzjs.relay.constant.ApiType;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashMap;

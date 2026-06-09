@@ -11,9 +11,10 @@ import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
 import com.newapi.exception.BusinessException;
 import com.newapi.yzjs.mapper.UserMapper;
-import com.newapi.security.JwtTokenProvider;
-import com.newapi.security.SecurityUtils;
-import com.newapi.security.UserPrincipal;
+
+import com.newapi.yzjs.security.JwtTokenProvider;
+import com.newapi.yzjs.security.SecurityUtils;
+import com.newapi.yzjs.security.UserPrincipal;
 import com.newapi.yzjs.service.IUserService;
 import com.newapi.util.CryptoUtil;
 import lombok.extern.slf4j.Slf4j;

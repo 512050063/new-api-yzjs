@@ -1,4 +1,4 @@
-package com.newapi.security;
+package com.newapi.yzjs.security;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;

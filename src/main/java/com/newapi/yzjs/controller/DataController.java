@@ -4,7 +4,8 @@ package com.newapi.yzjs.controller;
 import cn.hutool.core.util.StrUtil;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.QuotaData;
-import com.newapi.security.SecurityUtils;
+
+import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.IQuotaDataService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

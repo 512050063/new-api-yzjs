@@ -1,4 +1,4 @@
-package com.newapi.security;
+package com.newapi.yzjs.security;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newapi.yzjs.constant.Constants;

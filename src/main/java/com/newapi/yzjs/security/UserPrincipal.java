@@ -1,4 +1,4 @@
-package com.newapi.security;
+package com.newapi.yzjs.security;
 
 import com.newapi.yzjs.constant.Constants;
 import com.newapi.yzjs.entity.User;

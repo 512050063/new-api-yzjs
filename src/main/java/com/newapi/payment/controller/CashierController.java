@@ -14,8 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * 买家端,收银台接口
@@ -34,23 +34,23 @@ public class CashierController {
 
 
 
-    @GetMapping(value = "/tradeDetail")
+    @PostMapping(value = "/tradeDetail")
     @Operation(summary = "获取支付详情")
-    public Result paymentParams(@Validated PayParam payParam) {
+    public Result paymentParams(@RequestBody  @Validated PayParam payParam) {
         CashierParam cashierParam = cashierSupport.cashierParam(payParam);
         return Result.ok(cashierParam);
     }
 
 
-    
-    @GetMapping(value = "/pay/{paymentMethod}/{paymentClient}")
+
+    @PostMapping(value = "/pay/{paymentMethod}/{paymentClient}")
     @Operation(summary = "支付")
     public Result payment(
             HttpServletRequest request,
             HttpServletResponse response,
             @PathVariable String paymentMethod,
             @PathVariable String paymentClient,
-            @Validated PayParam payParam) {
+            @RequestBody @Validated PayParam payParam) {
         PaymentMethodEnum paymentMethodEnum = PaymentMethodEnum.valueOf(paymentMethod);
         PaymentClientEnum paymentClientEnum = PaymentClientEnum.valueOf(paymentClient);
 
@@ -63,8 +63,6 @@ public class CashierController {
             log.error("收银台支付错误", e);
         }
         return null;
-
-
     }
 
     @Operation(summary = "支付回调")

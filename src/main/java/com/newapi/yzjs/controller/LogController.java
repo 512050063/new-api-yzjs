@@ -10,7 +10,8 @@ import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.Log;
 import com.newapi.yzjs.entity.qo.LogQo;
 import com.newapi.yzjs.entity.vo.LogVo;
-import com.newapi.security.SecurityUtils;
+
+import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.ILogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;

@@ -62,6 +62,10 @@ springdoc:
       display-name: "new-api"
       paths-to-match: '/**'
       packages-to-scan: com.newapi.yzjs.controller
+    - group: 'payment-api'
+      display-name: "payment-api"
+      paths-to-match: '/**'
+      packages-to-scan: com.newapi.payment.controller
 
 
 

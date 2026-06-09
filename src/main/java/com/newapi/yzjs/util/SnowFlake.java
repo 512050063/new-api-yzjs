@@ -50,6 +50,9 @@ public class SnowFlake {
     }
 
     public static String getIdStr() {
+        if (snowflake == null) {
+            initialize(1,1);
+        }
         return snowflake.nextId() + "";
     }
 }

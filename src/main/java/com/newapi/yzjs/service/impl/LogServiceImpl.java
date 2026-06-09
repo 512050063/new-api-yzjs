@@ -13,7 +13,8 @@ import com.newapi.yzjs.entity.vo.LogVo;
 import com.newapi.yzjs.mapper.LogMapper;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IUserService;
-import com.newapi.util.CommonUtil;
+
+import com.newapi.yzjs.util.CommonUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;

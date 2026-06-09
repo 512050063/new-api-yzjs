@@ -1,8 +1,9 @@
 
-package com.newapi.config;
+package com.newapi.yzjs.config;
 
-import com.newapi.security.JwtAuthenticationFilter;
-import com.newapi.security.TokenAuthFilter;
+
+import com.newapi.yzjs.security.JwtAuthenticationFilter;
+import com.newapi.yzjs.security.TokenAuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

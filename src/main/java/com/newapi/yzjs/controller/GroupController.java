@@ -5,7 +5,8 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.TypeReference;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.User;
-import com.newapi.security.SecurityUtils;
+
+import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.IOptionService;
 import com.newapi.yzjs.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;

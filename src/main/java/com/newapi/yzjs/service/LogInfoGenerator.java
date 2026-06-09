@@ -2,8 +2,9 @@
 package com.newapi.yzjs.service;
 
 import com.newapi.yzjs.dto.openai.Usage;
-import com.newapi.relay.common.RelayInfo;
+
 import com.newapi.util.JsonUtil;
+import com.newapi.yzjs.relay.common.RelayInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

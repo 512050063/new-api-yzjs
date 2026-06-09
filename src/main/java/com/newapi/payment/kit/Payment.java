@@ -8,8 +8,8 @@ import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.kit.dto.PayParam;
 import com.newapi.yzjs.common.Result;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * 支付接口

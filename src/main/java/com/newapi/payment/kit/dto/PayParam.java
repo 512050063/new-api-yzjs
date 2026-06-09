@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.ToString;
 
+import java.io.Serializable;
 
 
 /**
@@ -16,7 +17,7 @@ import lombok.ToString;
  */
 @Data
 @ToString
-public class PayParam {
+public class PayParam implements Serializable {
 
 
     @NotNull

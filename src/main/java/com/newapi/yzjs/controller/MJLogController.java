@@ -8,7 +8,8 @@ import com.newapi.yzjs.common.PageEntity;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.qo.MJLogQo;
 import com.newapi.yzjs.entity.vo.MJLogVo;
-import com.newapi.security.SecurityUtils;
+
+import com.newapi.yzjs.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

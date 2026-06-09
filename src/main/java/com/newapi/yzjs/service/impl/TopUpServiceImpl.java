@@ -14,7 +14,8 @@ import com.newapi.yzjs.mapper.TopUpMapper;
 import com.newapi.yzjs.mapper.UserMapper;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.ITopUpService;
-import com.newapi.util.StringUtil;
+
+import com.newapi.yzjs.util.StringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;

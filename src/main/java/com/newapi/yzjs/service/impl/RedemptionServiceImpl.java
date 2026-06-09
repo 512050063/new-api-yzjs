@@ -15,7 +15,7 @@ import com.newapi.yzjs.mapper.UserMapper;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IRedemptionService;
 import com.newapi.yzjs.service.IUserService;
-import com.newapi.util.StringUtil;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;

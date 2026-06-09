@@ -11,7 +11,8 @@ import com.newapi.yzjs.entity.qo.TokenQo;
 import com.newapi.yzjs.entity.vo.TokenVo;
 import com.newapi.exception.BusinessException;
 import com.newapi.yzjs.mapper.TokenMapper;
-import com.newapi.security.SecurityUtils;
+
+import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.ITokenService;
 import com.newapi.util.CryptoUtil;
 import lombok.extern.slf4j.Slf4j;

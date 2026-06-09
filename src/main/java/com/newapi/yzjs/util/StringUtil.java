@@ -1,5 +1,5 @@
 
-package com.newapi.util;
+package com.newapi.yzjs.util;
 
 import cn.hutool.core.util.StrUtil;
 import jakarta.servlet.http.HttpServletRequest;
