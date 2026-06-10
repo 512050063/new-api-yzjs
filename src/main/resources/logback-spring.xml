@@ -33,7 +33,7 @@
         <!-- 配置日志文件切分,基于时间 -->
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
             <!-- 定义了日志的切分方式,把每一天的日志归档到一个文件中-->
-            <FileNamePattern>logs/${FILE_NAME}.%d{yyyy-MM-dd}.log</FileNamePattern>
+            <FileNamePattern>/home/logs/${FILE_NAME}.%d{yyyy-MM-dd}.log</FileNamePattern>
             <!-- 对于基于时间的 rolling policy.日志的数量也就对应着日期 -->
             <maxHistory>30</maxHistory>
             <totalSizeCap>1GB</totalSizeCap>
