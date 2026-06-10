@@ -14,6 +14,14 @@ import com.newapi.payment.entity.Recharge;
 public interface RechargeService extends IService<Recharge> {
 
     /**
+     * 创建充值订单
+     *
+     * @param price 价格
+     * @return 预存款充值记录
+     */
+    Recharge recharge(Double price);
+
+    /**
      * 支付成功
      *
      * @param sn            充值订单编号

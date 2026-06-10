@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "退款回调", description = "退款回调")
 @RestController
-@RequestMapping("/buyer/payment/cashierRefund")
+@RequestMapping("/api/payment/cashierRefund")
 public class CashierRefundController {
 
     @Autowired

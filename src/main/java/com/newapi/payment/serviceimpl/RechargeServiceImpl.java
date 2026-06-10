@@ -9,6 +9,9 @@ import com.newapi.payment.entity.enums.ResultCode;
 import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.mapper.RechargeMapper;
 import com.newapi.payment.service.RechargeService;
+import com.newapi.yzjs.security.SecurityUtils;
+import com.newapi.yzjs.security.UserPrincipal;
+import com.newapi.yzjs.util.SnowFlake;
 import org.springframework.stereotype.Service;
 
 /**
@@ -20,6 +23,23 @@ import org.springframework.stereotype.Service;
 @Service
 public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> implements RechargeService {
 
+
+    @Override
+    public Recharge recharge(Double price) {
+        if (price == null || price <= 0 || price > 1000000) {
+            throw new ServiceException(ResultCode.RECHARGE_PRICE_ERROR);
+        }
+        UserPrincipal authUser = SecurityUtils.getCurrentUser();
+        //获取当前登录的会员
+        //构建sn
+        String sn = "Y" + SnowFlake.getId();
+        //整合充值订单数据
+        Recharge recharge = new Recharge(sn, ""+authUser.getId(), authUser.getUsername(), price);
+        //添加预存款充值账单
+        this.save(recharge);
+        //返回预存款
+        return recharge;
+    }
 
 
     @Override

@@ -56,23 +56,5 @@ public class Trade extends BaseEntity {
     @Schema(description= "优惠的金额")
     private Double discountPrice;
 
-    /**
-     * @see DeliveryMethodEnum
-     */
-    @Schema(description= "配送方式")
-    private String deliveryMethod;
-
-    @Schema(description= "收货人姓名")
-    private String consigneeName;
-
-    @Schema(description= "收件人手机")
-    private String consigneeMobile;
-
-    @Schema(description= "地址名称， '，'分割")
-    private String consigneeAddressPath;
-
-    @Schema(description= "地址id，'，'分割 ")
-    private String consigneeAddressIdPath;
-
 
 }

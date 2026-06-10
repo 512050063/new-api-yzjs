@@ -26,7 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @Slf4j
 @RestController
 @Tag(name = "收银台接口", description = "收银台接口")
-@RequestMapping("/buyer/payment/cashier")
+@RequestMapping("/api/payment/cashier")
 public class CashierController {
 
     @Autowired

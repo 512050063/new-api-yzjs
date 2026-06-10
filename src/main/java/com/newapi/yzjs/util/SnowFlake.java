@@ -36,6 +36,9 @@ public class SnowFlake {
     }
 
     public static long getId() {
+        if (snowflake == null) {
+            initialize(1,1);
+        }
         return snowflake.nextId();
     }
 

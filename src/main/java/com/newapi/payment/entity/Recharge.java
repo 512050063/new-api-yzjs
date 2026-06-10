@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
+import com.newapi.payment.entity.enums.PayStatusEnum;
 import com.newapi.yzjs.entity.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -48,11 +49,10 @@ public class Recharge extends BaseEntity {
     @Schema(description= "充值订单编号")
     private String rechargeSn;
 
-    @Schema(description= "会员id")
+    @Schema(description= "用户id")
     private String userId;
 
-    @Schema(description= "会员名称")
-
+    @Schema(description= "用户名称")
     private String userName;
 
 
@@ -77,6 +77,21 @@ public class Recharge extends BaseEntity {
     private Date payTime;
 
 
+    /**
+     * 构建充值账单信息
+     *
+     * @param rechargeSn 充值订单号
+     * @param userId   会员id
+     * @param userName 会员名称
+     * @param money      充值金额
+     */
+    public Recharge(String rechargeSn, String userId, String userName, Double money) {
+        this.rechargeSn = rechargeSn;
+        this.userId = userId;
+        this.userName = userName;
+        this.rechargeMoney = money;
+        this.payStatus = PayStatusEnum.UNPAID.name();
 
+    }
 
 }
