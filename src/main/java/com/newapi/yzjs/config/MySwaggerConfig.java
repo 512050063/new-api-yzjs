@@ -1,4 +1,4 @@
-package com.newapi.config;
+package com.newapi.yzjs.config;
 
 
 import io.swagger.v3.oas.models.OpenAPI;

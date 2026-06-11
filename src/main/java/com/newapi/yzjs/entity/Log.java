@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 @Data
 @TableName("logs")
@@ -51,7 +52,7 @@ public class Log implements Serializable {
 
     @TableField("quota")
     @Schema(description = "配额")
-    private Integer quota;
+    private BigDecimal quota;
 
     @TableField("prompt_tokens")
     @Schema(description = "提示词Token数")

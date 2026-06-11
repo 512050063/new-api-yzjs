@@ -1,5 +1,5 @@
 
-package com.newapi.config;
+package com.newapi.yzjs.config;
 
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;

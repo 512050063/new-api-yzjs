@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
@@ -136,7 +137,7 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
         // 更新用户配额
         User user = userMapper.selectById(userId);
         if (user != null) {
-            user.setQuota((user.getQuota() != null ? user.getQuota() : 0) + quotaAwarded);
+            user.setQuota((user.getQuota() != null ? user.getQuota() : 0)+quotaAwarded);
             userMapper.updateById(user);
             
             // 记录日志

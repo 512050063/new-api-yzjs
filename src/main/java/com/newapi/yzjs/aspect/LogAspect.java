@@ -1,8 +1,9 @@
 package com.newapi.yzjs.aspect;
 
-import com.newapi.annotation.Log;
+
 
 import com.newapi.util.JsonUtil;
+import com.newapi.yzjs.annotation.Log;
 import com.newapi.yzjs.security.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class LogAspect {
 
-    @Pointcut("@annotation(com.newapi.annotation.Log)")
+    @Pointcut("@annotation(com.newapi.yzjs.annotation.Log)")
     public void logPointcut() {
     }
 

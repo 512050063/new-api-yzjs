@@ -6,6 +6,7 @@ import com.newapi.yzjs.dto.openai.*;
 import com.newapi.util.JsonUtil;
 import com.newapi.yzjs.relay.channel.BaseChannelAdaptor;
 import com.newapi.yzjs.relay.common.RelayInfo;
+import com.newapi.yzjs.relay.constant.ApiType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -33,71 +34,133 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         if (channel == null || channel.getType() == null) {
             return "https://api.openai.com/v1/";
         }
-        switch (channel.getType()) {
-            case 1: return "https://api.openai.com/v1/"; // OpenAI
-            case 4: return "http://localhost:11434/v1/"; // Ollama
-            case 5: return "https://api.openai-sb.com/v1/"; // MidjourneyPlus
-            case 6: return "https://api.openaimax.com/v1/"; // OpenAIMax
-            case 7: return "https://api.ohmygpt.com/v1/"; // OhMyGPT
-            case 9: return "https://api.caipacity.com/v1/"; // AILS
-            case 10: return "https://api.aiproxy.io/v1/"; // AIProxy
-            case 12: return "https://api.api2gpt.com/v1/"; // API2GPT
-            case 13: return "https://api.aigc2d.com/v1/"; // AIGC2D
-            case 15: return "https://aip.baidubce.com/v1/"; // Baidu
-            case 16: return "https://open.bigmodel.cn/api/paas/v4/"; // Zhipu
-            case 17: return "https://dashscope.aliyuncs.com/compatible-mode/v1/"; // Ali
-            case 19: return "https://api.360.cn/v1/"; // 360
-            case 20: return "https://openrouter.ai/api/v1/"; // OpenRouter
-            case 21: return "https://api.aiproxy.io/v1/"; // AIProxyLibrary
-            case 22: return "https://fastgpt.run/api/openapi/v1/"; // FastGPT
-            case 23: return "https://hunyuan.tencentcloudapi.com/v1/"; // Tencent
-            case 24: return "https://generativelanguage.googleapis.com/v1beta/"; // Gemini
-            case 25: return "https://api.moonshot.cn/v1/"; // Moonshot
-            case 26: return "https://open.bigmodel.cn/api/paas/v4/"; // ZhipuV4
-            case 27: return "https://api.perplexity.ai/v1/"; // Perplexity
-            case 31: return "https://api.lingyiwanwu.com/v1/"; // LingYiWanWu
-            case 34: return "https://api.cohere.ai/v1/"; // Cohere
-            case 35: return "https://api.minimax.chat/v1/"; // MiniMax
-            case 37: return "https://api.dify.ai/v1/"; // Dify
-            case 38: return "https://api.jina.ai/v1/"; // Jina
-            case 39: return "https://api.cloudflare.com/v1/"; // Cloudflare
-            case 40: return "https://api.siliconflow.cn/v1/"; // SiliconFlow
-            case 42: return "https://api.mistral.ai/v1/"; // Mistral
-            case 43: return "https://api.deepseek.com/v1/"; // DeepSeek
-            case 44: return "https://api.moka.ai/v1/"; // MokaAI
-            case 45: return "https://ark.cn-beijing.volces.com/api/v3/"; // VolcEngine
-            case 46: return "https://qianfan.baidubce.com/v1/"; // BaiduV2
-            case 48: return "https://api.x.ai/v1/"; // xAI
-            case 49: return "https://api.coze.cn/v1/"; // Coze
-            case 56: return "https://api.replicate.com/v1/"; // Replicate
-            default: return "https://api.openai.com/v1/";
-        }
+        ApiType type = ApiType.fromCode(channel.getType());
+        return switch (type) {
+            case UNKNOWN -> "https://api.openai.com/v1/";
+            case OPENAI -> "https://api.openai.com/v1/";
+            case MIDJOURNEY -> "https://api.openai.com/v1/";
+            case AZURE -> "https://api.openai.com/v1/";
+            case OLLAMA -> "http://localhost:11434/v1/";
+            case MIDJOURNEY_PLUS -> "https://api.openai-sb.com/v1/";
+            case OPENAIMAX -> "https://api.openaimax.com/v1/";
+            case OHMYGPT -> "https://api.ohmygpt.com/v1/";
+            case CUSTOM -> "https://api.openai.com/v1/";
+            case AILS -> "https://api.caipacity.com/v1/";
+            case AIPROXY -> "https://api.aiproxy.io/v1/";
+            case PALM -> "https://api.openai.com/v1/";
+            case API2GPT -> "https://api.api2gpt.com/v1/";
+            case AIGC2D -> "https://api.aigc2d.com/v1/";
+            case ANTHROPIC -> "https://api.anthropic.com/";
+            case BAIDU -> "https://aip.baidubce.com/v1/";
+            case ZHIPU -> "https://open.bigmodel.cn/api/paas/v4/";
+            case ALI -> "https://dashscope.aliyuncs.com/compatible-mode/v1/";
+            case XUNFEI -> "https://spark-api-open.xf-yun.com/v1/";
+            case THREESIXTY -> "https://api.360.cn/v1/";
+            case OPENROUTER -> "https://openrouter.ai/api/v1/";
+            case AIPROXY_LIBRARY -> "https://api.aiproxy.io/v1/";
+            case FASTGPT -> "https://fastgpt.run/api/openapi/v1/";
+            case TENCENT -> "https://hunyuan.tencentcloudapi.com/v1/";
+            case GEMINI -> "https://generativelanguage.googleapis.com/v1beta/";
+            case MOONSHOT -> "https://api.moonshot.cn/v1/";
+            case ZHIPU_V4 -> "https://open.bigmodel.cn/api/paas/v4/";
+            case PERPLEXITY -> "https://api.perplexity.ai/v1/";
+            case LINGYIWANWU -> "https://api.lingyiwanwu.com/v1/";
+            case AWS -> "https://api.openai.com/v1/";
+            case COHERE -> "https://api.cohere.ai/v1/";
+            case MINIMAX -> "https://api.minimax.chat/v1/";
+            case SUNOAPI -> "https://api.sunoapi.com/v1/";
+            case DIFY -> "https://api.dify.ai/v1/";
+            case JINA -> "https://api.jina.ai/v1/";
+            case CLOUDFLARE -> "https://api.cloudflare.com/v1/";
+            case SILICONFLOW -> "https://api.siliconflow.cn/v1/";
+            case VERTEXAI -> "https://generativelanguage.googleapis.com/v1beta/";
+            case MISTRAL -> "https://api.mistral.ai/v1/";
+            case DEEPSEEK -> "https://api.deepseek.com/v1/";
+            case MOKAAI -> "https://api.moka.ai/v1/";
+            case VOLCENGINE -> "https://ark.cn-beijing.volces.com/api/v3/";
+            case BAIDU_V2 -> "https://qianfan.baidubce.com/v1/";
+            case XINFERENCE -> "https://api.openai.com/v1/";
+            case XAI -> "https://api.x.ai/v1/";
+            case COZE -> "https://api.coze.cn/v1/";
+            case KLING -> "https://api.klingai.com/v1/";
+            case JIMENG -> "https://api.jimeng.com/v1/";
+            case VIDU -> "https://api.vidu.cn/v1/";
+            case SUBMODEL -> "https://api.openai.com/v1/";
+            case DOUBAO_VIDEO -> "https://api.openai.com/v1/";
+            case SORA -> "https://api.openai.com/v1/";
+            case REPLICATE -> "https://api.replicate.com/v1/";
+            case CODEX -> "https://api.openai.com/v1/";
+        };
     }
 
     @Override
     public String getRequestUrl(RelayInfo info) {
         String baseUrl = getBaseUrl();
         String path = info.getRequestPath();
+        ApiType apiType = info.getApiType();
         
-        // 处理路径，提取正确的 API 端点部分
-        // 如果是 chat completions 请求，不管原始路径是什么，都使用 /chat/completions
+        // Custom type: use raw path directly
+        if (apiType == ApiType.CUSTOM) {
+            if (path.startsWith("/v1/")) {
+                path = path.substring(4);
+            }
+            return baseUrl + path;
+        }
+        
+        // Anthropic: use /v1/messages endpoint
+        if (apiType == ApiType.ANTHROPIC) {
+            if (path.contains("/chat/completions") || path.contains("/messages")) {
+                return baseUrl + "v1/messages";
+            }
+            if (path.startsWith("/v1/")) {
+                path = path.substring(4);
+            }
+            return baseUrl + path;
+        }
+        
+        // Gemini: use specific endpoint
+        if (apiType == ApiType.GEMINI || apiType == ApiType.VERTEXAI) {
+            if (path.contains("/chat/completions")) {
+                return baseUrl + "openai/v1/chat/completions";
+            }
+            if (path.startsWith("/v1/")) {
+                path = path.substring(4);
+            }
+            return baseUrl + path;
+        }
+        
+        // Azure: use /chat/completions or /completions
+        if (apiType == ApiType.AZURE) {
+            if (path.contains("/chat/completions")) {
+                return baseUrl + "chat/completions";
+            }
+            if (path.contains("/completions")) {
+                return baseUrl + "completions";
+            }
+            if (path.startsWith("/v1/")) {
+                path = path.substring(4);
+            }
+            return baseUrl + path;
+        }
+
+        if (apiType == ApiType.OLLAMA) {
+            return baseUrl + "/v1/chat/completions";
+        }
+        
+        // OpenAI compatible types (most types)
         if (path.contains("/chat/completions")) {
             return baseUrl + "chat/completions";
         }
-        // 如果是 completions 请求
-        else if (path.contains("/completions")) {
+        if (path.contains("/completions")) {
             return baseUrl + "completions";
         }
-        // 如果是 embeddings 请求
-        else if (path.contains("/embeddings")) {
+        if (path.contains("/embeddings")) {
             return baseUrl + "embeddings";
         }
-        // 其他 OpenAI 标准路径处理
-        else if (path.startsWith("/v1/")) {
+        if (path.startsWith("/v1/")) {
             path = path.substring(4);
             return baseUrl + path;
         }
-        // 默认情况，直接使用 baseUrl + path（不建议）
         return baseUrl + path;
     }
 

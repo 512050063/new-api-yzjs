@@ -12,33 +12,31 @@ import java.util.Map;
 
 public interface IBillingService {
 
-    int calculateQuotaWithPricing(Pricing pricing, int promptTokens, int completionTokens, int imageCount, int audioSeconds, boolean isCached, boolean cacheCreated);
+    BigDecimal calculateQuotaWithPricing(Pricing pricing, int promptTokens, int completionTokens, int imageCount, int audioSeconds, boolean isCached, boolean cacheCreated);
 
     TextQuotaSummary calculateTextQuotaSummary(Pricing pricing, Usage usage, BigDecimal groupRatio);
 
-    boolean consumeQuota(Long userId, int quota, Log log);
+    boolean consumeQuota(Long userId, BigDecimal quota, Log log);
 
-    boolean checkQuota(Long userId, int quota);
+    boolean checkQuota(Long userId, BigDecimal quota);
 
 
-    boolean topUp(Long userId, int quota, String reason);
+    boolean topUp(Long userId, BigDecimal quota, String reason);
 
     Pricing getPricing(String modelName);
 
     Map<String, Object> getBillingInfo(Long userId);
 
-    double quotaToCurrency(int quota);
 
-    int currencyToQuota(double amount);
 
-    int preConsume(Long userId, Long tokenId, int quota, Log log);
+    BigDecimal preConsume(Long userId, Long tokenId, BigDecimal quota, Log log);
 
-    int settle(Long userId, Long tokenId, int actualQuota, int preConsumedQuota, Log log);
+    BigDecimal settle(Long userId, Long tokenId, BigDecimal actualQuota, BigDecimal preConsumedQuota, Log log);
 
-    void refund(Long userId, Long tokenId, int quota, Log log);
+    void refund(Long userId, Long tokenId, BigDecimal quota, Log log);
 
-    boolean checkTokenQuota(Long tokenId, int quota);
+    boolean checkTokenQuota(Long tokenId, BigDecimal quota);
 
-    boolean checkUserAndTokenQuota(Long userId, Long tokenId, int quota);
+    boolean checkUserAndTokenQuota(Long userId, Long tokenId, BigDecimal quota);
 }
 

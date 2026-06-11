@@ -1,5 +1,5 @@
 
-package com.newapi.config;
+package com.newapi.yzjs.config;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;

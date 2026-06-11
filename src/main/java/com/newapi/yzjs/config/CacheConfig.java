@@ -1,4 +1,4 @@
-package com.newapi.config;
+package com.newapi.yzjs.config;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.cache.CacheManager;

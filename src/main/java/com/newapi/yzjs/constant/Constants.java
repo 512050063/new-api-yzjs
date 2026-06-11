@@ -1,6 +1,8 @@
 
 package com.newapi.yzjs.constant;
 
+import java.math.BigDecimal;
+
 public class Constants {
 
     public static final int ROLE_GUEST = 0;
@@ -92,7 +94,7 @@ public class Constants {
 
     public static final String ROOT_USERNAME = "root";
     public static final String ROOT_DEFAULT_PASSWORD = "123456";
-    public static final int ROOT_DEFAULT_QUOTA = 100000000;
+    public static final Integer ROOT_DEFAULT_QUOTA = 100000000;
     public static final String REQUEST_ID_KEY = "X-Oneapi-Request-Id";
     public static final long START_TIME = System.currentTimeMillis() / 1000;
     public static final String SYSTEM_NAME = "New API";

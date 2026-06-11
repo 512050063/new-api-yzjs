@@ -1,5 +1,5 @@
 
-package com.newapi.config;
+package com.newapi.yzjs.config;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newapi.yzjs.constant.Constants;

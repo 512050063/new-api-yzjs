@@ -31,7 +31,7 @@ public class TextQuotaSummary {
     private BigDecimal cacheCreationRatio;
     private BigDecimal cacheCreationRatio5m;
     private BigDecimal cacheCreationRatio1h;
-    private Integer quota;
+    private BigDecimal quota;
     private Boolean isClaudeUsageSemantic;
     private String usageSemantic;
     private BigDecimal webSearchPrice;

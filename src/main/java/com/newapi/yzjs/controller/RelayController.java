@@ -117,7 +117,7 @@ public class RelayController {
         logRecord.setType(Constants.LOG_TYPE_CONSUME);
         logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
 
-        int preConsumedQuota = 0;
+        BigDecimal preConsumedQuota = BigDecimal.ZERO;
         Usage estimatedUsage = new Usage();
         estimatedUsage.setPromptTokens(100);
         estimatedUsage.setCompletionTokens(50);
@@ -201,7 +201,7 @@ public class RelayController {
             if (!Boolean.TRUE.equals(unlimitedQuota)) {
                 if (!billingService.checkUserAndTokenQuota(userId, tokenId, preConsumedQuota)) {
                     sendError(response, HttpStatus.PAYMENT_REQUIRED, "账户配额不足");
-                    logRecord.setQuota(-1);
+                    logRecord.setQuota(BigDecimal.valueOf(-1));
                     logRecord.setContent("账户配额不足");
                     logService.save(logRecord);
                     return;
@@ -231,7 +231,7 @@ public class RelayController {
             logRecord.setCompletionTokens(actualUsage.getCompletionTokens());
 
             // 计算实际配额和结算
-            int actualQuota = 0;
+            BigDecimal actualQuota = BigDecimal.ONE;
             TextQuotaSummary actualSummary = null;
             if (!Boolean.TRUE.equals(unlimitedQuota)) {
                 actualSummary = billingService.calculateTextQuotaSummary(pricing, actualUsage, BigDecimal.ONE);
@@ -286,7 +286,7 @@ public class RelayController {
                 sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
             }
             logRecord.setContent("Error: " + e.getMessage());
-            logRecord.setQuota(0);
+            logRecord.setQuota(BigDecimal.ZERO);
             
             // 出错时退还预扣费
             try {
@@ -294,7 +294,7 @@ public class RelayController {
                 Long tokenId = (Long) request.getAttribute("token_id");
                 Boolean unlimitedQuota = (Boolean) request.getAttribute("token_unlimited_quota");
                 
-                if (!Boolean.TRUE.equals(unlimitedQuota) && preConsumedQuota > 0) {
+                if (!Boolean.TRUE.equals(unlimitedQuota) && preConsumedQuota.compareTo(BigDecimal.ZERO) > 0) {
                     billingService.refund(userId, tokenId, preConsumedQuota, null);
                 }
                 

@@ -49,7 +49,7 @@ public class BillingServiceImpl implements IBillingService {
 
 
     @Override
-    public int calculateQuotaWithPricing(Pricing pricing, int promptTokens, int completionTokens, int imageCount, int audioSeconds, boolean isCached, boolean cacheCreated) {
+    public BigDecimal calculateQuotaWithPricing(Pricing pricing, int promptTokens, int completionTokens, int imageCount, int audioSeconds, boolean isCached, boolean cacheCreated) {
         if (pricing == null) {
             return calculateDefaultQuota(promptTokens, completionTokens, imageCount, audioSeconds);
         }
@@ -111,13 +111,13 @@ public class BillingServiceImpl implements IBillingService {
         summary.setIsClaudeUsageSemantic("anthropic".equals(summary.getUsageSemantic()));
 
         if (pricing != null) {
-            summary.setModelRatio(pricing.getModelRatio() != null ? pricing.getModelRatio() : BigDecimal.ONE);
-            summary.setCompletionRatio(pricing.getCompletionRatio() != null ? pricing.getCompletionRatio() : BigDecimal.ONE);
-            summary.setCacheRatio(pricing.getCacheRatio() != null ? pricing.getCacheRatio() : BigDecimal.ONE);
-            summary.setCacheCreationRatio(pricing.getCreateCacheRatio() != null ? pricing.getCreateCacheRatio() : BigDecimal.ONE);
-            summary.setImageRatio(pricing.getImageRatio() != null ? pricing.getImageRatio() : BigDecimal.ONE);
-            summary.setAudioRatio(pricing.getAudioRatio() != null ? pricing.getAudioRatio() : BigDecimal.ONE);
-            summary.setModelPrice(pricing.getModelPrice() != null ? pricing.getModelPrice() : BigDecimal.ONE);
+            summary.setModelRatio(pricing.getModelRatio() != null ? pricing.getModelRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
+            summary.setCompletionRatio(pricing.getCompletionRatio() != null ? pricing.getCompletionRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
+            summary.setCacheRatio(pricing.getCacheRatio() != null ? pricing.getCacheRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
+            summary.setCacheCreationRatio(pricing.getCreateCacheRatio() != null ? pricing.getCreateCacheRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
+            summary.setImageRatio(pricing.getImageRatio() != null ? pricing.getImageRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
+            summary.setAudioRatio(pricing.getAudioRatio() != null ? pricing.getAudioRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
+            summary.setModelPrice(pricing.getModelPrice() != null ? pricing.getModelPrice().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
         } else {
             summary.setModelRatio(BigDecimal.ONE);
             summary.setCompletionRatio(BigDecimal.ONE);
@@ -207,31 +207,31 @@ public class BillingServiceImpl implements IBillingService {
             quotaCalculateDecimal = BigDecimal.ONE;
         }
 
-        int quota = quotaCalculateDecimal.setScale(0, RoundingMode.HALF_UP).intValue();
+        BigDecimal quota = quotaCalculateDecimal.setScale(0, RoundingMode.HALF_UP);
 
         if (summary.getTotalTokens() == 0) {
-            quota = 0;
-        } else if (ratio.compareTo(BigDecimal.ZERO) > 0 && quota == 0) {
-            quota = 1;
+            quota = BigDecimal.ZERO;
+        } else if (ratio.compareTo(BigDecimal.ZERO) > 0 && quota.compareTo(BigDecimal.ZERO) == 0) {
+            quota = BigDecimal.ONE;
         }
 
         summary.setQuota(quota);
         return summary;
     }
 
-    private int calculateDefaultQuota(int promptTokens, int completionTokens, int imageCount, int audioSeconds) {
+    private BigDecimal calculateDefaultQuota(int promptTokens, int completionTokens, int imageCount, int audioSeconds) {
         BigDecimal promptCost = BigDecimal.valueOf(promptTokens);
         BigDecimal completionCost = BigDecimal.valueOf(completionTokens);
         BigDecimal imageCost = BigDecimal.valueOf(imageCount).multiply(BigDecimal.valueOf(1000));
         BigDecimal audioCost = BigDecimal.valueOf(audioSeconds).multiply(BigDecimal.valueOf(10));
         BigDecimal totalCost = promptCost.add(completionCost).add(imageCost).add(audioCost);
-        return totalCost.setScale(0, RoundingMode.CEILING).intValue();
+        return totalCost.setScale(0, RoundingMode.CEILING);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean consumeQuota(Long userId, int quota, Log logRecord) {
-        if (quota <= 0) {
+    public boolean consumeQuota(Long userId, BigDecimal quota, Log logRecord) {
+        if (quota.compareTo(BigDecimal.ZERO) <= 0) {
             return true;
         }
 
@@ -240,12 +240,14 @@ public class BillingServiceImpl implements IBillingService {
             throw new BusinessException("用户不存在");
         }
 
-        if (user.getQuota() == null || user.getQuota() < quota) {
+        int userQuotaInt = user.getQuota() != null ? user.getQuota() : 0;
+        int quotaInt = quota.intValue();
+        if (userQuotaInt < quotaInt) {
             throw new BusinessException("配额不足");
         }
 
-        user.setQuota(user.getQuota() - quota);
-        user.setUsedQuota(user.getUsedQuota() == null ? quota : user.getUsedQuota() + quota);
+        user.setQuota(userQuotaInt - quotaInt);
+        user.setUsedQuota(user.getUsedQuota() == null ? quotaInt : user.getUsedQuota() + quotaInt);
         userMapper.updateById(user);
 
         if (logRecord != null) {
@@ -259,8 +261,8 @@ public class BillingServiceImpl implements IBillingService {
     }
 
     @Override
-    public boolean checkQuota(Long userId, int quota) {
-        if (quota <= 0) {
+    public boolean checkQuota(Long userId, BigDecimal quota) {
+        if (quota.compareTo(BigDecimal.ZERO) <= 0) {
             return true;
         }
 
@@ -269,13 +271,14 @@ public class BillingServiceImpl implements IBillingService {
             return false;
         }
 
-        return user.getQuota() != null && user.getQuota() >= quota;
+        int userQuotaInt = user.getQuota() != null ? user.getQuota() : 0;
+        return userQuotaInt >= quota.intValue();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean topUp(Long userId, int quota, String reason) {
-        if (quota <= 0) {
+    public boolean topUp(Long userId, BigDecimal quota, String reason) {
+        if (quota.compareTo(BigDecimal.ZERO) <= 0) {
             return false;
         }
 
@@ -284,7 +287,8 @@ public class BillingServiceImpl implements IBillingService {
             throw new BusinessException("用户不存在");
         }
 
-        user.setQuota(user.getQuota() == null ? quota : user.getQuota() + quota);
+        int currentQuota = user.getQuota() == null ? 0 : user.getQuota();
+        user.setQuota(currentQuota + quota.intValue());
         userMapper.updateById(user);
 
         Log logRecord = new Log();
@@ -324,26 +328,19 @@ public class BillingServiceImpl implements IBillingService {
         info.put("username", user.getUsername());
         info.put("quota", user.getQuota() != null ? user.getQuota() : 0);
         info.put("usedQuota", user.getUsedQuota() != null ? user.getUsedQuota() : 0);
-        info.put("currency", quotaToCurrency(user.getQuota() != null ? user.getQuota() : 0));
+        info.put("currency", (user.getQuota() != null ? user.getQuota() : 0));
         
         return info;
     }
 
-    @Override
-    public double quotaToCurrency(int quota) {
-        return quota / 500000.0; 
-    }
 
-    @Override
-    public int currencyToQuota(double amount) {
-        return (int) Math.ceil(amount * 500000);
-    }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int preConsume(Long userId, Long tokenId, int quota, Log log) {
-        if (quota <= 0) {
-            return 0;
+    public BigDecimal preConsume(Long userId, Long tokenId, BigDecimal quota, Log log) {
+        if (quota.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
         }
 
         User user = userMapper.selectById(userId);
@@ -351,7 +348,9 @@ public class BillingServiceImpl implements IBillingService {
             throw new BusinessException("用户不存在");
         }
 
-        if (user.getQuota() == null || user.getQuota() < quota) {
+        int userQuotaInt = user.getQuota() != null ? user.getQuota() : 0;
+        int quotaInt = quota.intValue();
+        if (userQuotaInt < quotaInt) {
             throw new BusinessException("用户配额不足");
         }
 
@@ -361,16 +360,16 @@ public class BillingServiceImpl implements IBillingService {
             if (token == null) {
                 throw new BusinessException("Token不存在");
             }
-            if (token.getUnlimitedQuota() != null && token.getUnlimitedQuota() && (token.getRemainQuota() == null || token.getRemainQuota() < quota)) {
+            if (token.getUnlimitedQuota() != null && !token.getUnlimitedQuota() && (token.getRemainQuota() == null || token.getRemainQuota() < quota.longValue())) {
                 throw new BusinessException("Token配额不足");
             }
         }
 
-        user.setQuota(user.getQuota() - quota);
+        user.setQuota(userQuotaInt - quotaInt);
         userMapper.updateById(user);
 
         if (token != null && token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
-            tokenMapper.decreaseTokenQuota(tokenId, quota);
+            tokenMapper.decreaseTokenQuota(tokenId, quotaInt);
         }
 
         if (log != null) {
@@ -386,26 +385,28 @@ public class BillingServiceImpl implements IBillingService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int settle(Long userId, Long tokenId, int actualQuota, int preConsumedQuota, Log log) {
-        int delta = actualQuota - preConsumedQuota;
+    public BigDecimal settle(Long userId, Long tokenId, BigDecimal actualQuota, BigDecimal preConsumedQuota, Log log) {
+        BigDecimal delta = actualQuota.subtract(preConsumedQuota);
+        int deltaInt = delta.intValue();
 
-        if (delta > 0) {
+        if (deltaInt > 0) {
             User user = userMapper.selectById(userId);
             if (user == null) {
                 throw new BusinessException("用户不存在");
             }
-            if (user.getQuota() == null || user.getQuota() < delta) {
+            int userQuotaInt = user.getQuota() != null ? user.getQuota() : 0;
+            if (userQuotaInt < deltaInt) {
                 throw new BusinessException("用户配额不足，无法补扣");
             }
 
-            user.setQuota(user.getQuota() - delta);
-            user.setUsedQuota(user.getUsedQuota() == null ? delta : user.getUsedQuota() + delta);
+            user.setQuota(userQuotaInt - deltaInt);
+            user.setUsedQuota(user.getUsedQuota() == null ? deltaInt : user.getUsedQuota() + deltaInt);
             userMapper.updateById(user);
 
             if (tokenId != null) {
                 Token token = tokenMapper.selectById(tokenId);
                 if (token != null && token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
-                    tokenMapper.decreaseTokenQuota(tokenId, delta);
+                    tokenMapper.decreaseTokenQuota(tokenId, deltaInt);
                 }
             }
 
@@ -416,15 +417,17 @@ public class BillingServiceImpl implements IBillingService {
                 log.setContent("结算补扣");
                 logMapper.insert(log);
             }
-        } else if (delta < 0) {
-            int refundAmount = -delta;
+        } else if (deltaInt < 0) {
+            int refundAmount = -deltaInt;
             User user = userMapper.selectById(userId);
             if (user == null) {
                 throw new BusinessException("用户不存在");
             }
-            user.setQuota(user.getQuota() == null ? refundAmount : user.getQuota() + refundAmount);
-            if (user.getUsedQuota() != null && user.getUsedQuota() >= refundAmount) {
-                user.setUsedQuota(user.getUsedQuota() - refundAmount);
+            int userQuotaInt = user.getQuota() == null ? 0 : user.getQuota();
+            user.setQuota(userQuotaInt + refundAmount);
+            int usedQuotaInt = user.getUsedQuota() != null ? user.getUsedQuota() : 0;
+            if (usedQuotaInt >= refundAmount) {
+                user.setUsedQuota(usedQuotaInt - refundAmount);
             }
             userMapper.updateById(user);
 
@@ -436,7 +439,7 @@ public class BillingServiceImpl implements IBillingService {
             }
 
             if (log != null) {
-                log.setQuota(-refundAmount);
+                log.setQuota(delta);
                 log.setCreatedAt(System.currentTimeMillis() / 1000);
                 log.setType(Constants.LOG_TYPE_REFUND);
                 log.setContent("结算返还");
@@ -449,8 +452,8 @@ public class BillingServiceImpl implements IBillingService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void refund(Long userId, Long tokenId, int quota, Log log) {
-        if (quota <= 0) {
+    public void refund(Long userId, Long tokenId, BigDecimal quota, Log log) {
+        if (quota.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
 
@@ -459,21 +462,24 @@ public class BillingServiceImpl implements IBillingService {
             throw new BusinessException("用户不存在");
         }
 
-        user.setQuota(user.getQuota() == null ? quota : user.getQuota() + quota);
-        if (user.getUsedQuota() != null && user.getUsedQuota() >= quota) {
-            user.setUsedQuota(user.getUsedQuota() - quota);
+        int quotaInt = quota.intValue();
+        int currentQuota = user.getQuota() == null ? 0 : user.getQuota();
+        user.setQuota(currentQuota + quotaInt);
+        int usedQuotaInt = user.getUsedQuota() != null ? user.getUsedQuota() : 0;
+        if (usedQuotaInt >= quotaInt) {
+            user.setUsedQuota(usedQuotaInt - quotaInt);
         }
         userMapper.updateById(user);
 
         if (tokenId != null) {
             Token token = tokenMapper.selectById(tokenId);
             if (token != null && token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
-                tokenMapper.increaseTokenQuota(tokenId, quota);
+                tokenMapper.increaseTokenQuota(tokenId, quotaInt);
             }
         }
 
         if (log != null) {
-            log.setQuota(-quota);
+            log.setQuota(quota.negate());
             log.setCreatedAt(System.currentTimeMillis() / 1000);
             log.setType(Constants.LOG_TYPE_REFUND);
             logMapper.insert(log);
@@ -481,8 +487,8 @@ public class BillingServiceImpl implements IBillingService {
     }
 
     @Override
-    public boolean checkTokenQuota(Long tokenId, int quota) {
-        if (quota <= 0 || tokenId == null) {
+    public boolean checkTokenQuota(Long tokenId, BigDecimal quota) {
+        if (quota.compareTo(BigDecimal.ZERO) <= 0 || tokenId == null) {
             return true;
         }
 
@@ -495,11 +501,12 @@ public class BillingServiceImpl implements IBillingService {
             return true;
         }
 
-        return token.getRemainQuota() != null && token.getRemainQuota() >= quota;
+        long remainQuota = token.getRemainQuota() != null ? token.getRemainQuota() : 0;
+        return remainQuota >= quota.longValue();
     }
 
     @Override
-    public boolean checkUserAndTokenQuota(Long userId, Long tokenId, int quota) {
+    public boolean checkUserAndTokenQuota(Long userId, Long tokenId, BigDecimal quota) {
         if (!checkQuota(userId, quota)) {
             return false;
         }
@@ -510,4 +517,3 @@ public class BillingServiceImpl implements IBillingService {
         return checkTokenQuota(tokenId, quota);
     }
 }
-

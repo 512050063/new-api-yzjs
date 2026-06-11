@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -122,7 +123,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
             }
 
             List<Log> logs = this.list(wrapper);
-            int totalQuota = logs.stream().mapToInt(l -> l.getQuota() != null ? l.getQuota() : 0).sum();
+            BigDecimal totalQuota = logs.stream().map(l -> l.getQuota() != null ? l.getQuota() : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add);
             int totalPromptTokens = logs.stream().mapToInt(l -> l.getPromptTokens() != null ? l.getPromptTokens() : 0).sum();
             int totalCompletionTokens = logs.stream().mapToInt(l -> l.getCompletionTokens() != null ? l.getCompletionTokens() : 0).sum();
 
@@ -189,7 +190,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         logInfo.setCompletionTokens(params.getCompletionTokens());
         logInfo.setTokenName(params.getTokenName());
         logInfo.setModelName(params.getModelName());
-        logInfo.setQuota(params.getQuota());
+        logInfo.setQuota(params.getQuota() != null ? new BigDecimal(params.getQuota()) : null);
         logInfo.setChannelId(params.getChannelId());
         logInfo.setTokenId(params.getTokenId());
         logInfo.setUseTime(params.getUseTimeSeconds());
@@ -252,7 +253,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         log.setCompletionTokens(0);
         log.setTokenName(tokenName);
         log.setModelName(modelName);
-        log.setQuota(0);
+        log.setQuota(BigDecimal.ZERO);
         log.setChannelId(channelId);
         log.setTokenId(tokenId);
         log.setUseTime(useTimeSeconds);

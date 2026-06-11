@@ -1,5 +1,5 @@
 
-package com.newapi.cache;
+package com.newapi.yzjs.cache;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;

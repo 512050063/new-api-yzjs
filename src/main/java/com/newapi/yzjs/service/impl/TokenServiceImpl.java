@@ -345,7 +345,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
             throw new BusinessException("令牌已过期");
         }
 
-        if (token.getUnlimitedQuota() && token.getRemainQuota() <= 0) {
+        if (!token.getUnlimitedQuota() && token.getRemainQuota() <= 0) {
             throw new BusinessException("令牌配额已用尽");
         }
 

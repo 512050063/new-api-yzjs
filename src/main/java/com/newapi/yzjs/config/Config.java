@@ -1,5 +1,5 @@
 
-package com.newapi.config;
+package com.newapi.yzjs.config;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -13,7 +13,7 @@ import java.util.List;
 @ConfigurationProperties(prefix = "newapi")
 public class Config {
 
-    private String systemName = "New API";
+    private String systemName = "YZJS API";
 
     private String footer = "";
 

@@ -1,4 +1,4 @@
-package com.newapi.annotation;
+package com.newapi.yzjs.annotation;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

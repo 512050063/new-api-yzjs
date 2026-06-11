@@ -1,5 +1,5 @@
 
-package com.newapi.cache;
+package com.newapi.yzjs.cache;
 
 import java.util.Collection;
 import java.util.Map;

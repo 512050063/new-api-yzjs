@@ -1,7 +1,8 @@
 
-package com.newapi.cache;
+package com.newapi.yzjs.cache;
 
-import com.newapi.config.Config;
+
+import com.newapi.yzjs.config.Config;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
