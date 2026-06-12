@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -251,7 +252,7 @@ public class TopUpServiceImpl extends ServiceImpl<TopUpMapper, TopUp> implements
                 // 更新用户配额
                 User user = userMapper.selectById(topUp.getUserId());
                 if (user != null) {
-                    user.setQuota((user.getQuota() != null ? user.getQuota() : 0) + topUp.getAmount().intValue());
+                    user.setQuota((user.getQuota() != null ? user.getQuota() : BigDecimal.ZERO).add(BigDecimal.valueOf(topUp.getAmount())));
                     userMapper.updateById(user);
                     
                     // 记录日志

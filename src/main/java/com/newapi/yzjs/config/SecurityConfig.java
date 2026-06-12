@@ -66,6 +66,7 @@ public class SecurityConfig {
                                 "/api/subscription/epay/**",
                                 "/api/option/public",
                                 "/api/health",
+                                "/api/payment/**",
                                 "/doc.html",
                                 "/swagger-ui/**",
                                 "/webjars/**",

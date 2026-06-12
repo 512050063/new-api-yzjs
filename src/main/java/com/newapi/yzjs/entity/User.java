@@ -70,11 +70,11 @@ public class User extends BaseEntity implements Serializable {
 
     @TableField("quota")
     @Schema(description = "配额")
-    private Integer quota;
+    private BigDecimal quota;
 
     @TableField("used_quota")
     @Schema(description = "已用配额")
-    private Integer usedQuota;
+    private BigDecimal usedQuota;
 
     @TableField("request_count")
     @Schema(description = "请求次数")

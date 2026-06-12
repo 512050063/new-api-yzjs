@@ -9,6 +9,7 @@ import lombok.experimental.Accessors;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 @Data
 @NoArgsConstructor
@@ -43,7 +44,7 @@ public class UserDto implements Serializable {
     private String password;
 
     @Schema(description = "配额")
-    private Integer quota;
+    private BigDecimal quota;
 
     @Schema(description = "用户组")
     private String group;

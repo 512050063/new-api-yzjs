@@ -304,7 +304,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         }
         
         // 保存流式响应到 RelayInfo
-        info.setResponseBody(streamResponseBuilder.toString());
+//        info.setResponseBody(streamResponseBuilder.toString());
     }
 
     @Override

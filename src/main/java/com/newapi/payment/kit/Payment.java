@@ -121,7 +121,7 @@ public interface Payment {
      * @return 回调地址
      */
     default String callbackUrl(String api, PaymentMethodEnum paymentMethodEnum) {
-        return api + "/buyer/payment/cashier/callback/" + paymentMethodEnum.name();
+        return api + "/token-api/api/payment/cashier/callback/" + paymentMethodEnum.name();
     }
 
     /**
@@ -132,7 +132,7 @@ public interface Payment {
      * @return 异步通知地址
      */
     default String notifyUrl(String api, PaymentMethodEnum paymentMethodEnum) {
-        return api + "/buyer/payment/cashier/notify/" + paymentMethodEnum.name();
+        return api + "/token-api/api/payment/cashier/notify/" + paymentMethodEnum.name();
     }
 
     /**
@@ -143,7 +143,7 @@ public interface Payment {
      * @return 异步通知地址
      */
     default String refundNotifyUrl(String api, PaymentMethodEnum paymentMethodEnum) {
-        return api + "/buyer/payment/cashierRefund/notify/" + paymentMethodEnum.name();
+        return api + "/token-api/api/payment/cashierRefund/notify/" + paymentMethodEnum.name();
     }
 
 }

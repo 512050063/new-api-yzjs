@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -109,8 +110,8 @@ public class SetupServiceImpl extends ServiceImpl<SetupMapper, Setup> implements
             rootUser.setDisplayName("Root User");
             rootUser.setRole(Constants.ROLE_ROOT_USER);
             rootUser.setStatus(Constants.USER_STATUS_ENABLED);
-            rootUser.setQuota(100000000); // 给 root 用户大量配额
-            rootUser.setUsedQuota(0);
+            rootUser.setQuota(BigDecimal.valueOf(100000000)); // 给 root 用户大量配额
+            rootUser.setUsedQuota(BigDecimal.ZERO);
             rootUser.setRequestCount(0);
             rootUser.setGroup("default");
             rootUser.setAffCode(CryptoUtil.generateRandomString(4));

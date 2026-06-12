@@ -20,7 +20,6 @@ import com.newapi.yzjs.relay.constant.RelayMode;
 import com.newapi.yzjs.service.IBillingService;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IUserService;
-import com.newapi.yzjs.service.LogInfoGenerator;
 import com.newapi.util.JsonUtil;
 import com.newapi.util.TokenUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,10 +30,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -47,7 +44,6 @@ public class RelayController {
     private final IUserService userService;
     private final IBillingService billingService;
     private final ILogService logService;
-    private final LogInfoGenerator logInfoGenerator;
 
     @GetMapping("/v1/models")
     public void listModels(HttpServletRequest request, HttpServletResponse response) {
@@ -192,6 +188,13 @@ public class RelayController {
 
             // 获取定价信息
             Pricing pricing = billingService.getPricing(modelName);
+            if (pricing == null) {
+                sendError(response, HttpStatus.PAYMENT_REQUIRED, "模型需要配置定价");
+                logRecord.setQuota(BigDecimal.valueOf(-1));
+                logRecord.setContent("模型需要配置定价");
+                logService.save(logRecord);
+                return;
+            }
             
             // 计算预扣费配额
             TextQuotaSummary estimatedSummary = billingService.calculateTextQuotaSummary(pricing, estimatedUsage, BigDecimal.ONE);
@@ -233,7 +236,7 @@ public class RelayController {
             // 计算实际配额和结算
             BigDecimal actualQuota = BigDecimal.ONE;
             TextQuotaSummary actualSummary = null;
-            if (!Boolean.TRUE.equals(unlimitedQuota)) {
+            if (Boolean.TRUE.equals(unlimitedQuota)) {
                 actualSummary = billingService.calculateTextQuotaSummary(pricing, actualUsage, BigDecimal.ONE);
                 actualQuota = actualSummary.getQuota();
                 
@@ -242,37 +245,8 @@ public class RelayController {
             }
 
             // 生成 other 信息
-            String otherInfo = null;
-            if (actualSummary != null) {
-                otherInfo = logInfoGenerator.generateTextOtherInfoAsJson(
-                    request, 
-                    info, 
-                    actualSummary.getModelRatio(), 
-                    actualSummary.getGroupRatio(), 
-                    actualSummary.getCompletionRatio(), 
-                    actualSummary.getCacheTokens(), 
-                    actualSummary.getCacheRatio(), 
-                    actualSummary.getModelPrice(),
-                        BigDecimal.ONE
-                );
-            } else {
-                otherInfo = logInfoGenerator.generateTextOtherInfoAsJson(
-                    request, 
-                    info,
-                    BigDecimal.ONE,
-                        BigDecimal.ONE,
-                        BigDecimal.ONE,
-                    0,
-                        BigDecimal.ONE,
-                        BigDecimal.ONE,
-                        BigDecimal.ONE
-                );
-            }
+            String otherInfo = JsonUtil.toJson(pricing);;
             logRecord.setOther(otherInfo);
-
-            // 记录输入和输出内容
-            logRecord.setInContent(requestBody);
-            logRecord.setContent(info.getResponseBody());
 
             // 保存消费日志
             logRecord.setQuota(actualQuota);
@@ -326,6 +300,25 @@ public class RelayController {
             response.getWriter().write(JsonUtil.toJson(error));
         } catch (Exception e) {
             log.error("Failed to send error response: {}", e.getMessage());
+        }
+    }
+
+
+    private void appendRequestPath(HttpServletRequest request, RelayInfo relayInfo, Map<String, Object> other) {
+        if (other == null) {
+            return;
+        }
+        if (request != null && request.getRequestURI() != null && !request.getRequestURI().isEmpty()) {
+            other.put("request_path", request.getRequestURI());
+            return;
+        }
+        if (relayInfo != null && relayInfo.getRequestPath() != null && !relayInfo.getRequestPath().isEmpty()) {
+            String path = relayInfo.getRequestPath();
+            int idx = path.indexOf('?');
+            if (idx != -1) {
+                path = path.substring(0, idx);
+            }
+            other.put("request_path", path);
         }
     }
 }

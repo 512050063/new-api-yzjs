@@ -137,7 +137,7 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
         // 更新用户配额
         User user = userMapper.selectById(userId);
         if (user != null) {
-            user.setQuota((user.getQuota() != null ? user.getQuota() : 0)+quotaAwarded);
+            user.setQuota((user.getQuota() != null ? user.getQuota() : BigDecimal.ZERO).add(BigDecimal.valueOf(quotaAwarded)));
             userMapper.updateById(user);
             
             // 记录日志

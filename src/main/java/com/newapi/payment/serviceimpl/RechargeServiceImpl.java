@@ -9,10 +9,15 @@ import com.newapi.payment.entity.enums.ResultCode;
 import com.newapi.payment.exception.ServiceException;
 import com.newapi.payment.mapper.RechargeMapper;
 import com.newapi.payment.service.RechargeService;
+import com.newapi.yzjs.entity.User;
 import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.security.UserPrincipal;
+import com.newapi.yzjs.service.IUserService;
 import com.newapi.yzjs.util.SnowFlake;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
 
 /**
  * 预存款业务层实现
@@ -23,6 +28,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> implements RechargeService {
 
+    @Autowired
+    private IUserService userService;
 
     @Override
     public Recharge recharge(Double price) {
@@ -55,6 +62,13 @@ public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> i
             recharge.setRechargeWay(paymentMethod);
             //执行保存操作
             this.updateById(recharge);
+            // 增加预存款余额
+            User user = userService.getById(recharge.getUserId());
+            if (user != null) {
+                user.setQuota(user.getQuota().add(BigDecimal.valueOf(recharge.getRechargeMoney())));
+                userService.updateById(user);
+            }
+
         }
     }
 

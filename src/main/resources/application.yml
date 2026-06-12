@@ -4,8 +4,10 @@ server:
     context-path: /token-api
     encoding:
       charset: UTF-8
-      force: false
-      enabled: false
+      force: true
+      enabled: true
+  tomcat:
+    uri-encoding: UTF-8
 spring:
   application:
     name: new-api

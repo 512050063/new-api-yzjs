@@ -62,7 +62,7 @@ public class PlaygroundController {
             tempToken.setUserId(userId);
             tempToken.setName("playground-" + group);
             tempToken.setGroup(group);
-            tempToken.setUnlimitedQuota(user.getQuota() == null || user.getQuota() < 0);
+            tempToken.setUnlimitedQuota(user.getQuota() == null || user.getQuota().compareTo(BigDecimal.ZERO) < 0);
 
             request.setAttribute("token_id", null);
             request.setAttribute("token_name", tempToken.getName());

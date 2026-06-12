@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -220,7 +221,7 @@ public class RedemptionServiceImpl extends ServiceImpl<RedemptionMapper, Redempt
             throw new BusinessException("用户不存在");
         }
         
-        user.setQuota((user.getQuota() != null ? user.getQuota() : 0) + redemption.getQuota());
+        user.setQuota((user.getQuota() != null ? user.getQuota() : BigDecimal.ZERO).add(BigDecimal.valueOf(redemption.getQuota())) );
         userMapper.updateById(user);
         
         // 更新兑换码状态

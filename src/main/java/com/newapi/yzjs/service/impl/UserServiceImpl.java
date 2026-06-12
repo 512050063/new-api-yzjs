@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -62,8 +63,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         user.setStatus(Constants.USER_STATUS_ENABLED);
         user.setEmail(userDto.getEmail());
         user.setGroup(StringUtils.hasText(userDto.getGroup()) ? userDto.getGroup() : "default");
-        user.setQuota(0); // 新用户默认配额为0，可通过邀请码或管理员设置
-        user.setUsedQuota(0);
+        user.setQuota(BigDecimal.ZERO); // 新用户默认配额为0，可通过邀请码或管理员设置
+        user.setUsedQuota(BigDecimal.ZERO);
         user.setRequestCount(0);
         user.setAffCount(0);
         user.setAffQuota(0);
@@ -330,7 +331,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             throw new BusinessException("用户不存在");
         }
 
-        user.setQuota(user.getQuota() + quota);
+        user.setQuota((user.getQuota() != null ? user.getQuota() : BigDecimal.ZERO).add(BigDecimal.valueOf(quota)));
         return this.updateById(user);
     }
 
@@ -347,7 +348,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             throw new BusinessException("用户不存在");
         }
 
-        user.setQuota(quota);
+        user.setQuota(BigDecimal.valueOf(quota));
         return this.updateById(user);
     }
 
@@ -442,7 +443,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         }
 
         user.setAffQuota(user.getAffQuota() - quota);
-        user.setQuota((user.getQuota() == null ? 0 : user.getQuota()) + quota);
+        user.setQuota((user.getQuota() != null ? user.getQuota() : BigDecimal.ZERO).add(BigDecimal.valueOf(quota)));
         return this.updateById(user);
     }
 

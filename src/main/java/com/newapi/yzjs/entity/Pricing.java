@@ -42,7 +42,7 @@ public class Pricing extends BaseEntity implements Serializable {
     private Integer quotaType;
 
     @TableField("model_ratio")
-    @Schema(description = "模型倍率(输入价格/单次价格)")
+    @Schema(description = "模型倍率(输入价格/M)")
     private BigDecimal modelRatio;
 
     @TableField("model_price")
