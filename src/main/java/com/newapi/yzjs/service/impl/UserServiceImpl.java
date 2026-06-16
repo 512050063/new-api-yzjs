@@ -4,12 +4,13 @@ package com.newapi.yzjs.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.newapi.exception.BusinessException;
+import com.newapi.yzjs.config.Config;
 import com.newapi.yzjs.constant.Constants;
 import com.newapi.yzjs.entity.User;
 import com.newapi.yzjs.entity.dto.UserDto;
 import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
-import com.newapi.exception.BusinessException;
 import com.newapi.yzjs.mapper.UserMapper;
 
 import com.newapi.yzjs.security.JwtTokenProvider;
@@ -17,9 +18,9 @@ import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.security.UserPrincipal;
 import com.newapi.yzjs.service.IUserService;
 import com.newapi.util.CryptoUtil;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -30,14 +31,39 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IUserService {
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    private final JwtTokenProvider jwtTokenProvider;
+    private final Config config;
+    private final CaptchaService captchaService;
+    private final EmailVerificationService emailVerificationService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean register(UserDto userDto) {
+        if (Boolean.TRUE.equals(config.getEmailVerificationEnabled())) {
+            if (StringUtils.hasText(userDto.getCaptchaKey()) && StringUtils.hasText(userDto.getCaptchaCode())) {
+                if (!captchaService.verify(userDto.getCaptchaKey(), userDto.getCaptchaCode())) {
+                    throw new BusinessException("图形验证码错误或已过期");
+                }
+            } else {
+                throw new BusinessException("请先完成图形验证码校验");
+            }
+            if (!StringUtils.hasText(userDto.getVerificationCode())) {
+                throw new BusinessException("请输入邮箱验证码");
+            }
+            if (!StringUtils.hasText(userDto.getEmail())) {
+                throw new BusinessException("邮箱不能为空");
+            }
+            boolean codeOk = emailVerificationService.verify(
+                    userDto.getEmail(), "register", userDto.getVerificationCode()
+            );
+            if (!codeOk) {
+                throw new BusinessException("邮箱验证码错误或已过期");
+            }
+        }
+
         // 检查用户名是否已存在
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(User::getUsername, userDto.getUsername());
@@ -84,6 +110,42 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         }
 
         return this.save(user);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean resetPasswordByCode(String email, String code, String newPassword) {
+        if (!StringUtils.hasText(email)) {
+            throw new BusinessException("邮箱不能为空");
+        }
+        if (!StringUtils.hasText(code)) {
+            throw new BusinessException("验证码不能为空");
+        }
+        if (!StringUtils.hasText(newPassword) || newPassword.length() < 8 || newPassword.length() > 20) {
+            throw new BusinessException("新密码长度需在 8-20 位之间");
+        }
+
+        boolean codeOk;
+        try {
+            codeOk = emailVerificationService.verify(email, "reset_password", code);
+        } catch (BusinessException be) {
+            throw be;
+        } catch (Exception e) {
+            log.error("Verify reset-password code failed for email={}", email, e);
+            throw new BusinessException("服务暂时不可用，请稍后重试");
+        }
+        if (!codeOk) {
+            return false;
+        }
+
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getEmail, email);
+        User user = this.getOne(wrapper);
+        if (user == null) {
+            throw new BusinessException("该邮箱未注册");
+        }
+        user.setPassword(CryptoUtil.passwordHash(newPassword));
+        return this.updateById(user);
     }
 
     @Override

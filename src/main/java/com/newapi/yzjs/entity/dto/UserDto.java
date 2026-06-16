@@ -1,3 +1,4 @@
+
 package com.newapi.yzjs.entity.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -55,4 +56,12 @@ public class UserDto implements Serializable {
     @Schema(description = "备注")
     private String remark;
 
+    @Schema(description = "邮箱验证码（启用邮箱验证注册时需要）")
+    private String verificationCode;
+
+    @Schema(description = "图形验证码 key")
+    private String captchaKey;
+
+    @Schema(description = "图形验证码内容")
+    private String captchaCode;
 }

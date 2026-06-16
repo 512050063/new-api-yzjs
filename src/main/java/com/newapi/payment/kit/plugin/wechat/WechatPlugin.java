@@ -322,13 +322,13 @@ public class WechatPlugin implements Payment {
             );
             log.info("统一下单响应 {}", response);
             //根据平台公钥（支持 PUB_KEY_ID_xxx 公钥模式 / 平台证书模式）来验证签名结果
-            log.info("Wechatpay-Timestamp: {}", response.getHeader("Wechatpay-Timestamp"));
-            log.info("Wechatpay-Nonce    : {}", response.getHeader("Wechatpay-Nonce"));
-            log.info("Wechatpay-Signature: {}", response.getHeader("Wechatpay-Signature"));
-            log.info("Wechatpay-Serial   : {}", response.getHeader("Wechatpay-Serial"));
+//            log.info("Wechatpay-Timestamp: {}", response.getHeader("Wechatpay-Timestamp"));
+//            log.info("Wechatpay-Nonce    : {}", response.getHeader("Wechatpay-Nonce"));
+//            log.info("Wechatpay-Signature: {}", response.getHeader("Wechatpay-Signature"));
+//            log.info("Wechatpay-Serial   : {}", response.getHeader("Wechatpay-Serial"));
             PublicKey platformPublicKey = getWechatPayPublicKey();
-            log.info("平台公钥算法      : {}", platformPublicKey.getAlgorithm());
-            log.info("response body      : {}", response.getBody());
+//            log.info("平台公钥算法      : {}", platformPublicKey.getAlgorithm());
+//            log.info("response body      : {}", response.getBody());
             boolean verifySignature = WxPayKit.verifySignature(response, platformPublicKey);
             log.info("verifySignature: {}", verifySignature);
 

@@ -20,6 +20,16 @@ public interface IUserService extends IService<User> {
     boolean register(UserDto userDto);
 
     /**
+     * 通过邮箱验证码重置密码
+     *
+     * @param email 注册邮箱
+     * @param code 邮箱验证码
+     * @param newPassword 新密码
+     * @return 是否成功
+     */
+    boolean resetPasswordByCode(String email, String code, String newPassword);
+
+    /**
      * 用户登录
      *
      * @param username 用户名

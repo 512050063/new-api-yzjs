@@ -83,13 +83,19 @@ public class Config {
 
     private Boolean tlsInsecureSkipVerify = false;
 
-    private String smtpServer = "";
+    private String smtpServer = "smtp.qiye.aliyun.com";
 
-    private Integer smtpPort = 587;
+    private Integer smtpPort = 465;
 
-    private Boolean smtpSslEnabled = false;
+    private Boolean smtpSslEnabled = true;
 
     private Boolean smtpForceAuthLogin = false;
+
+    private String smtpProvider = "aliyun";
+
+    private Integer smtpRetries = 2;
+
+    private Long smtpRetryDelayMs = 1000L;
 
     private String smtpAccount = "";
 

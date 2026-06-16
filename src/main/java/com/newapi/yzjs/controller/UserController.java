@@ -7,11 +7,14 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newapi.exception.BusinessException;
 import com.newapi.yzjs.common.PageEntity;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.entity.Model;
 import com.newapi.yzjs.entity.User;
+import com.newapi.yzjs.entity.dto.ResetPasswordDto;
+import com.newapi.yzjs.entity.dto.SendVerifyCodeDto;
 import com.newapi.yzjs.entity.dto.UserDto;
 import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
@@ -22,8 +25,13 @@ import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IModelService;
 import com.newapi.yzjs.service.IOptionService;
 import com.newapi.yzjs.service.IUserService;
+import com.newapi.yzjs.service.impl.CaptchaService;
+import com.newapi.yzjs.service.impl.EmailService;
+import com.newapi.yzjs.service.impl.EmailVerificationService;
+import com.newapi.util.IPUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
@@ -45,6 +53,9 @@ public class UserController {
     private final IAbilityService abilityService;
     private final IOptionService optionService;
     private final com.newapi.yzjs.service.IChannelService channelService;
+    private final CaptchaService captchaService;
+    private final EmailVerificationService emailVerificationService;
+    private final EmailService emailService;
 
     @Operation(summary = "用户登录")
     @PostMapping("/login")
@@ -60,6 +71,75 @@ public class UserController {
     public Result<Boolean> register(@RequestBody UserDto userDto) {
         boolean success = userService.register(userDto);
         return Result.ok(success);
+    }
+
+    @Operation(summary = "获取图形验证码")
+    @GetMapping("/captcha")
+    public Result<Map<String, String>> getCaptcha() {
+        return Result.ok(captchaService.generate());
+    }
+
+    @Operation(summary = "发送邮箱验证码")
+    @PostMapping("/email/verify-code/send")
+    public Result<Boolean> sendVerifyCode(@RequestBody SendVerifyCodeDto dto, HttpServletRequest request) {
+        if (dto == null || StrUtil.isBlank(dto.getEmail())) {
+            throw new BusinessException("邮箱不能为空");
+        }
+        if (!isValidEmail(dto.getEmail())) {
+            throw new BusinessException("邮箱格式不正确");
+        }
+        String scene = (StrUtil.isBlank(dto.getScene()) ? "register" : dto.getScene());
+        if (!"register".equals(scene) && !"reset_password".equals(scene)) {
+            throw new BusinessException("非法的场景参数");
+        }
+        if (StrUtil.isBlank(dto.getCaptchaKey()) || StrUtil.isBlank(dto.getCaptchaCode())) {
+            throw new BusinessException("请先完成图形验证码校验");
+        }
+        if (!captchaService.verify(dto.getCaptchaKey(), dto.getCaptchaCode())) {
+            throw new BusinessException("图形验证码错误或已过期");
+        }
+        String ip = IPUtil.getIp(request);
+        String code = emailVerificationService.generateAndStore(dto.getEmail(), scene, ip);
+        try {
+            emailService.sendVerifyCode(dto.getEmail(), code, scene);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Send email failed: {}", e.getMessage());
+            throw new BusinessException("邮件发送失败，请稍后重试");
+        }
+        return Result.ok(true);
+    }
+
+    @Operation(summary = "通过邮箱验证码重置密码")
+    @PostMapping("/password/reset")
+    public Result<Boolean> resetPasswordByCode(@RequestBody ResetPasswordDto dto) {
+        if (dto == null) {
+            throw new BusinessException("请求参数不能为空");
+        }
+        if (StrUtil.isBlank(dto.getEmail())) {
+            throw new BusinessException("邮箱不能为空");
+        }
+        if (StrUtil.isBlank(dto.getNewPassword()) || StrUtil.isBlank(dto.getConfirmPassword())) {
+            throw new BusinessException("新密码不能为空");
+        }
+        if (!dto.getNewPassword().equals(dto.getConfirmPassword())) {
+            throw new BusinessException("两次输入的密码不一致");
+        }
+        if (StrUtil.isNotBlank(dto.getCaptchaKey()) && StrUtil.isNotBlank(dto.getCaptchaCode())) {
+            if (!captchaService.verify(dto.getCaptchaKey(), dto.getCaptchaCode())) {
+                throw new BusinessException("图形验证码错误或已过期");
+            }
+        }
+        boolean success = userService.resetPasswordByCode(
+                dto.getEmail(),
+                dto.getVerificationCode(),
+                dto.getNewPassword()
+        );
+        if (!success) {
+            throw new BusinessException("邮箱验证码错误或已过期");
+        }
+        return Result.ok(true);
     }
 
     @Operation(summary = "获取当前用户信息")
@@ -333,6 +413,13 @@ public class UserController {
             log.error("解析自动分组失败", e);
             return List.of("default");
         }
+    }
+
+    private boolean isValidEmail(String email) {
+        if (email == null) {
+            return false;
+        }
+        return email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     }
 }
 
