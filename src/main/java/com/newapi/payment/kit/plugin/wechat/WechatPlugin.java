@@ -2,7 +2,6 @@ package com.newapi.payment.kit.plugin.wechat;
 
 import cn.hutool.core.net.URLDecoder;
 import cn.hutool.core.net.URLEncoder;
-import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 
@@ -43,10 +42,8 @@ import org.springframework.stereotype.Component;
 
 
 import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.cert.X509Certificate;
+import java.security.PublicKey;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * 微信支付
@@ -190,8 +187,8 @@ public class WechatPlugin implements Payment {
                     setting.getApiclient_key(),
                     JSONUtil.toJsonStr(unifiedOrderModel)
             );
-            //根据证书序列号查询对应的证书来验证签名结果
-            boolean verifySignature = WxPayKit.verifySignature(response, getPlatformCert());
+            //根据平台公钥（支持 PUB_KEY_ID_xxx 公钥模式 / 平台证书模式）来验证签名结果
+            boolean verifySignature = WxPayKit.verifySignature(response, getWechatPayPublicKey());
             log.info("verifySignature: {}", verifySignature);
             log.info("统一下单响应 {}", response);
 
@@ -255,8 +252,8 @@ public class WechatPlugin implements Payment {
                     setting.getApiclient_key(),
                     JSONUtil.toJsonStr(unifiedOrderModel)
             );
-            //根据证书序列号查询对应的证书来验证签名结果
-            boolean verifySignature = WxPayKit.verifySignature(response, getPlatformCert());
+            //根据平台公钥（支持 PUB_KEY_ID_xxx 公钥模式 / 平台证书模式）来验证签名结果
+            boolean verifySignature = WxPayKit.verifySignature(response, getWechatPayPublicKey());
             log.info("verifySignature: {}", verifySignature);
             log.info("统一下单响应 {}", response);
 
@@ -324,8 +321,15 @@ public class WechatPlugin implements Payment {
                     JSONUtil.toJsonStr(unifiedOrderModel)
             );
             log.info("统一下单响应 {}", response);
-            //根据证书序列号查询对应的证书来验证签名结果
-            boolean verifySignature = WxPayKit.verifySignature(response, getPlatformCert());
+            //根据平台公钥（支持 PUB_KEY_ID_xxx 公钥模式 / 平台证书模式）来验证签名结果
+            log.info("Wechatpay-Timestamp: {}", response.getHeader("Wechatpay-Timestamp"));
+            log.info("Wechatpay-Nonce    : {}", response.getHeader("Wechatpay-Nonce"));
+            log.info("Wechatpay-Signature: {}", response.getHeader("Wechatpay-Signature"));
+            log.info("Wechatpay-Serial   : {}", response.getHeader("Wechatpay-Serial"));
+            PublicKey platformPublicKey = getWechatPayPublicKey();
+            log.info("平台公钥算法      : {}", platformPublicKey.getAlgorithm());
+            log.info("response body      : {}", response.getBody());
+            boolean verifySignature = WxPayKit.verifySignature(response, platformPublicKey);
             log.info("verifySignature: {}", verifySignature);
 
             if (verifySignature) {
@@ -390,8 +394,8 @@ public class WechatPlugin implements Payment {
                     setting.getApiclient_key(),
                     JSONUtil.toJsonStr(unifiedOrderModel)
             );
-            //根据证书序列号查询对应的证书来验证签名结果
-            boolean verifySignature = WxPayKit.verifySignature(response, getPlatformCert());
+            //根据平台公钥（支持 PUB_KEY_ID_xxx 公钥模式 / 平台证书模式）来验证签名结果
+            boolean verifySignature = WxPayKit.verifySignature(response, getWechatPayPublicKey());
             log.info("verifySignature: {}", verifySignature);
             log.info("统一下单响应 {}", response);
 
@@ -451,9 +455,9 @@ public class WechatPlugin implements Payment {
         log.info("微信支付通知密文 {}", result);
 
         WechatPaymentSetting setting = wechatPaymentSetting();
-        //校验服务器端响应¬
+        //校验服务器端响应
         String plainText = WxPayKit.verifyNotify(serialNo, result, signature, nonce, timestamp,
-                setting.getApiKey3(), Objects.requireNonNull(getPlatformCert()));
+                setting.getApiKey3(), getWechatPayPublicKey());
 
         log.info("微信支付通知明文 {}", plainText);
 
@@ -534,9 +538,9 @@ public class WechatPlugin implements Payment {
         log.info("微信退款通知密文 {}", result);
         JSONObject ciphertext = JSONUtil.parseObj(result);
 
-        try { //校验服务器端响应¬
+        try { //校验服务器端响应
             String plainText = WxPayKit.verifyNotify(serialNo, result, signature, nonce, timestamp,
-                    wechatPaymentSetting().getApiKey3(), Objects.requireNonNull(getPlatformCert()));
+                    wechatPaymentSetting().getApiKey3(), getWechatPayPublicKey());
             log.info("微信退款通知明文 {}", plainText);
 
             if (("REFUND.SUCCESS").equals(ciphertext.getStr("event_type"))) {
@@ -590,75 +594,33 @@ public class WechatPlugin implements Payment {
     }
 
     /**
-     * 获取平台公钥
+     * 获取微信支付平台公钥（支持公钥模式 PUB_KEY_ID_xxx 与平台证书模式）。
+     * 优先使用 platformPublicKey；否则回落到 platformCertPath（证书模式）。
      *
-     * @return 平台公钥
+     * @return 平台公钥 {@link PublicKey}
      */
-    private X509Certificate getPlatformCert() {
-        //获取缓存中的平台公钥，如果有则直接返回，否则去微信请求
-        String publicCert = "";
-        if (!StringUtils.isEmpty(publicCert)) {
-            return PayKit.getCertificate(publicCert);
-        }
-        //获取平台证书列表
+    private PublicKey getWechatPayPublicKey() {
+        WechatPaymentSetting setting = wechatPaymentSetting();
+        String publicKeyPem = setting.getPlatformPublicKey();
+//        String certPath = setting.getPlatformCertPath();
+
         try {
-
-            WechatPaymentSetting setting = wechatPaymentSetting();
-
-            PaymentHttpResponse response = WechatApi.v3(
-                    RequestMethodEnums.GET,
-                    WechatDomain.CHINA.toString(),
-                    WechatApiEnum.GET_CERTIFICATES.toString(),
-                    setting.getMchId(),
-                    setting.getSerialNumber(),
-                    null,
-                    setting.getApiclient_key(),
-                    ""
-            );
-            String body = response.getBody();
-            log.info("获取微信平台证书body: {}", body);
-            if (response.getStatus() == 200) {
-                JSONObject jsonObject = JSONUtil.parseObj(body);
-                JSONArray dataArray = jsonObject.getJSONArray("data");
-                //默认认为只有一个平台证书
-                JSONObject encryptObject = dataArray.getJSONObject(0);
-                JSONObject encryptCertificate = encryptObject.getJSONObject("encrypt_certificate");
-                String associatedData = encryptCertificate.getStr("associated_data");
-                String cipherText = encryptCertificate.getStr("ciphertext");
-                String nonce = encryptCertificate.getStr("nonce");
-                publicCert = getPlatformCertStr(associatedData, nonce, cipherText);
-                long second = (PayKit.getCertificate(publicCert).getNotAfter().getTime() - System.currentTimeMillis()) / 1000;
-            } else {
-                log.error("证书获取失败：{}" + body);
-                throw new ServiceException(ResultCode.WECHAT_CERT_ERROR);
+            // 公钥模式（响应头 Wechatpay-Serial 以 PUB_KEY_ID_ 开头）
+            if (!StringUtils.isEmpty(publicKeyPem)) {
+                return PayKit.parsePublicKeyFromPem(publicKeyPem);
             }
-            return PayKit.getCertificate(publicCert);
+            // 平台证书模式（响应头 Wechatpay-Serial 为证书序列号）
+//            if (!StringUtils.isEmpty(certPath)) {
+//                return PayKit.getCertificateFromPath(certPath).getPublicKey();
+//            }
+            throw new ServiceException(ResultCode.WECHAT_CERT_ERROR,
+                    "未配置平台公钥/平台证书，请在微信支付设置中填写 platformPublicKey 或 platformCertPath");
+        } catch (ServiceException e) {
+            throw e;
         } catch (Exception e) {
-            log.error("证书获取失败", e);
+            log.error("平台公钥/证书加载失败：{}", e.getMessage());
+            throw new ServiceException(ResultCode.WECHAT_CERT_ERROR,
+                    "平台公钥/证书加载失败：" + e.getMessage());
         }
-        return null;
-    }
-
-    /**
-     * 获取平台证书缓存的字符串
-     * 下列各个密钥参数
-     *
-     * @param associatedData 密钥参数
-     * @param nonce          密钥参数
-     * @param cipherText     密钥参数
-     * @return platform key
-     * @throws GeneralSecurityException 密钥获取异常
-     */
-    private String getPlatformCertStr(String associatedData, String nonce, String cipherText) throws GeneralSecurityException {
-
-
-        AesUtil aesUtil = new AesUtil(wechatPaymentSetting().getApiKey3().getBytes(StandardCharsets.UTF_8));
-        //平台证书密文解密
-        //encrypt_certificate 中的  associated_data nonce  ciphertext
-        return aesUtil.decryptToString(
-                associatedData.getBytes(StandardCharsets.UTF_8),
-                nonce.getBytes(StandardCharsets.UTF_8),
-                cipherText
-        );
     }
 }

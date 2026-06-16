@@ -183,9 +183,6 @@ public class WechatApi {
         String authorization = WxPayKit.buildAuthorization(method, urlSuffix, mchId, serialNo,
                 keyPath, body, nonceStr, timestamp, authType);
 
-        if (StrUtil.isEmpty(platSerialNo)) {
-            platSerialNo = serialNo;
-        }
         if (method == RequestMethodEnums.GET) {
             return get(urlPrefix.concat(urlSuffix), authorization, platSerialNo, null);
         } else if (method == RequestMethodEnums.POST) {
@@ -225,10 +222,6 @@ public class WechatApi {
         //构建 Authorization
         String authorization = WxPayKit.buildAuthorization(method, urlSuffix, mchId, serialNo,
                 privateKey, body, nonceStr, timestamp, authType);
-
-        if (StrUtil.isEmpty(platSerialNo)) {
-            platSerialNo = serialNo;
-        }
 
         if (method == RequestMethodEnums.GET) {
             return get(urlPrefix.concat(urlSuffix), authorization, platSerialNo, null);

@@ -15,7 +15,7 @@ spring:
       max-lifetime: 1800000
   data:
     redis:
-      host: localhost
+      host: 10.10.1.23
       port: 6379
       password:
       database: 0

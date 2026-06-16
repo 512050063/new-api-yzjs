@@ -22,8 +22,11 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
+import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
+import java.security.PublicKey;
+import java.security.spec.X509EncodedKeySpec;
 import java.security.cert.*;
 import java.util.*;
 
@@ -265,6 +268,8 @@ public class PayKit {
         arrayList.add(timestamp);
         arrayList.add(nonceStr);
         arrayList.add(body);
+
+
         return buildSignMessage(arrayList);
     }
 
@@ -429,6 +434,61 @@ public class PayKit {
             throw new RuntimeException("证书已过期", e);
         } catch (CertificateNotYetValidException e) {
             throw new RuntimeException("证书尚未生效", e);
+        }
+    }
+
+    /**
+     * 从证书文件路径加载平台证书
+     *
+     * @param certPath 证书文件路径（PEM 格式）
+     * @return {@link X509Certificate} 加载后的平台证书
+     * @throws RuntimeException 文件不存在或解析失败时抛出
+     */
+    public static X509Certificate getCertificateFromPath(String certPath) {
+        if (certPath == null || certPath.trim().isEmpty()) {
+            throw new RuntimeException("证书路径为空");
+        }
+        try {
+            X509Certificate cert = getCertificate(FileUtil.getInputStream(certPath));
+            cert.checkValidity();
+            return cert;
+        } catch (CertificateExpiredException e) {
+            throw new RuntimeException("平台证书已过期", e);
+        } catch (CertificateNotYetValidException e) {
+            throw new RuntimeException("平台证书尚未生效", e);
+        } catch (Exception e) {
+            throw new RuntimeException("平台证书加载失败：" + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 解析 PEM 字符串为 {@link PublicKey}。
+     * 支持以下 PEM 标记：
+     *   1) -----BEGIN CERTIFICATE-----         (X.509 证书，取其公钥)
+     *   2) -----BEGIN PUBLIC KEY-----           (X.509 SubjectPublicKeyInfo)
+     *
+     * @param pem PEM 字符串
+     * @return {@link PublicKey}
+     */
+    public static PublicKey parsePublicKeyFromPem(String pem) {
+        if (pem == null || pem.trim().isEmpty()) {
+            throw new IllegalArgumentException("platformPublicKey 为空");
+        }
+        try {
+            // 1) 证书 PEM：取证书公钥
+            if (pem.contains("BEGIN CERTIFICATE")) {
+                try (InputStream is = new ByteArrayInputStream(pem.getBytes(StandardCharsets.UTF_8))) {
+                    return getCertificate(is).getPublicKey();
+                }
+            }
+            // 2) SubjectPublicKeyInfo（推荐）
+            return KeyFactory.getInstance("RSA")
+                    .generatePublic(new X509EncodedKeySpec(Base64.decode(
+                            pem.replaceAll("-----BEGIN [A-Z ]+KEY-----", "")
+                                    .replaceAll("-----END [A-Z ]+KEY-----", "")
+                                    .replaceAll("\\s+", ""))));
+        } catch (Exception ex) {
+            throw new RuntimeException("平台公钥解析失败：" + ex.getMessage(), ex);
         }
     }
 
