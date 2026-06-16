@@ -2,6 +2,7 @@
 package com.newapi.yzjs.service.impl;
 
 import com.newapi.exception.BusinessException;
+
 import com.newapi.yzjs.config.Config;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
@@ -41,18 +42,18 @@ public class EmailService {
      * 其他提供商走通用 STARTTLS 逻辑。
      */
     private JavaMailSenderImpl buildSender() {
-        if (isBlank(config.getSmtpServer())) {
+        if (isBlank(config.getServer())) {
             throw new BusinessException("邮件服务暂不可用，请稍后重试");
         }
-        if (isBlank(config.getSmtpAccount()) || isBlank(config.getSmtpToken())) {
+        if (isBlank(config.getAccount()) || isBlank(config.getToken())) {
             throw new BusinessException("邮件服务暂不可用，请稍后重试");
         }
 
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
-        sender.setHost(config.getSmtpServer());
-        sender.setPort(config.getSmtpPort() != null ? config.getSmtpPort() : 465);
-        sender.setUsername(config.getSmtpAccount());
-        sender.setPassword(config.getSmtpToken());
+        sender.setHost(config.getServer());
+        sender.setPort(config.getPort() != null ? config.getPort() : 465);
+        sender.setUsername(config.getAccount());
+        sender.setPassword(config.getToken());
         sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
 
         Properties props = new Properties();
@@ -61,7 +62,7 @@ public class EmailService {
         props.put("mail.smtp.timeout", "15000");
         props.put("mail.smtp.writetimeout", "10000");
 
-        String provider = config.getSmtpProvider();
+        String provider = config.getProvider();
         if (provider == null || provider.isBlank() || "aliyun".equalsIgnoreCase(provider)) {
             // 阿里云企业邮箱（免费版）推荐：465 端口 + SSLSocketFactory
             props.put("mail.smtp.ssl.enable", "true");
@@ -71,18 +72,12 @@ public class EmailService {
         } else {
             // 其他服务商走 STARTTLS 逻辑
             props.put("mail.smtp.starttls.enable", "true");
-            if (Boolean.TRUE.equals(config.getSmtpSslEnabled())) {
+            if (Boolean.TRUE.equals(config.getSslEnabled())) {
                 props.put("mail.smtp.ssl.enable", "true");
                 props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
                 props.put("mail.smtp.socketFactory.port", String.valueOf(sender.getPort()));
             }
         }
-
-        if (Boolean.TRUE.equals(config.getSmtpForceAuthLogin())) {
-            props.put("mail.smtp.auth.login.disable", "false");
-            props.put("mail.smtp.auth.mechanisms", "LOGIN PLAIN");
-        }
-
         sender.setJavaMailProperties(props);
         return sender;
     }
@@ -93,18 +88,18 @@ public class EmailService {
         }
         JavaMailSenderImpl sender = buildSender();
 
-        String from = isBlank(config.getSmtpFrom()) ? config.getSmtpAccount() : config.getSmtpFrom();
+        String from = isBlank(config.getFrom()) ? config.getAccount() : config.getFrom();
         String subject = "register".equalsIgnoreCase(scene)
                 ? "【New API】注册验证码"
                 : "【New API】密码重置验证码";
         String html = buildHtml(subject, code);
 
         String maskedEmail = maskEmail(toEmail);
-        String provider = config.getSmtpProvider();
+        String provider = config.getProvider();
         log.info("Sending verify email via provider={}, to={}, scene={}", provider, maskedEmail, scene);
 
-        int maxAttempts = 1 + Math.max(0, config.getSmtpRetries() == null ? 0 : config.getSmtpRetries());
-        long delayMs = config.getSmtpRetryDelayMs() == null ? 1000L : Math.max(0, config.getSmtpRetryDelayMs());
+        int maxAttempts = 1 + Math.max(0, config.getRetries() == null ? 0 : config.getRetries());
+        long delayMs = config.getRetryDelayMs() == null ? 1000L : Math.max(0, config.getRetryDelayMs());
 
         Exception lastErr = null;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -151,7 +146,7 @@ public class EmailService {
             throw new BusinessException("邮箱不能为空");
         }
         JavaMailSenderImpl sender = buildSender();
-        String from = isBlank(config.getSmtpFrom()) ? config.getSmtpAccount() : config.getSmtpFrom();
+        String from = isBlank(config.getFrom()) ? config.getAccount() : config.getFrom();
         String subject = "【New API】邮件发送测试";
         String html = "<html><body style='font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;'>"
                 + "<div style='max-width:560px;margin:0 auto;border:1px solid #e5e7eb;border-radius:8px;padding:24px;background:#ffffff;'>"
@@ -163,9 +158,9 @@ public class EmailService {
                 + "</div></body></html>";
 
         String maskedEmail = maskEmail(toEmail);
-        String provider = config.getSmtpProvider();
-        int maxAttempts = 1 + Math.max(0, config.getSmtpRetries() == null ? 0 : config.getSmtpRetries());
-        long delayMs = config.getSmtpRetryDelayMs() == null ? 1000L : Math.max(0, config.getSmtpRetryDelayMs());
+        String provider = config.getProvider();
+        int maxAttempts = 1 + Math.max(0, 2);
+        long delayMs = config.getRetryDelayMs() == null ? 1000L : Math.max(0, config.getRetryDelayMs());
 
         Exception lastErr = null;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {

@@ -79,3 +79,26 @@ knife4j:
     language: zh-CN
     swagger-model-name: 实体类列表
     enable-document-manage: true
+
+
+# ===== 阿里云企业邮箱（免费版）SMTP 配置 =====
+# 服务器：smtp.qiye.aliyun.com  端口：465（SSL）
+# 认证：使用完整邮箱账号 + 客户端授权密码（非登录密码）
+# 建议：发件域名已通过备案，并配置 SPF / DKIM 记录，避免进入垃圾箱
+smtp:
+  server: smtp.qiye.aliyun.com
+  port: 465
+  ssl-enabled: true
+  provider: aliyun
+  # 发送失败重试次数（不含首次发送）；0 表示不重试
+  retries: 2
+  # 重试间隔毫秒
+  retry-delay-ms: 1000
+  # 完整邮箱账号，例如：no-reply@yourdomain.com
+  account: no-replay@gxaqhbzx.com
+  # 客户端授权密码（不是登录密码）
+  token: u2W58y8a86Zl3lRd
+  # 发件人显示地址，留空则与 account 相同
+  from:
+  # 图片校验
+  email-verification-enabled: true
