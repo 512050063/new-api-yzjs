@@ -52,13 +52,13 @@ public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> i
     @Override
     public void paySuccess(String sn, String receivableNo, String paymentMethod) {
         //根据sn获取支付账单
-        Recharge recharge = this.getOne(new QueryWrapper<Recharge>().eq("recharge_sn", sn));
+        Recharge recharge = this.getOne(new QueryWrapper<Recharge>().eq("trade_no", sn));
         //如果支付账单不为空则进行一下逻辑
         if (recharge != null && !recharge.getPayStatus().equals(PayStatusEnum.PAID.name())) {
             //将此账单支付状态更改为已支付
             recharge.setPayStatus(PayStatusEnum.PAID.name());
             recharge.setReceivableNo(receivableNo);
-            recharge.setPayTime(new DateTime());
+            recharge.setPayTime(System.currentTimeMillis());
             recharge.setRechargeWay(paymentMethod);
             //执行保存操作
             this.updateById(recharge);
@@ -74,7 +74,7 @@ public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> i
 
     @Override
     public Recharge getRecharge(String sn) {
-        Recharge recharge = this.getOne(new QueryWrapper<Recharge>().eq("recharge_sn", sn));
+        Recharge recharge = this.getOne(new QueryWrapper<Recharge>().eq("trade_no", sn));
         if (recharge != null) {
             return recharge;
         }

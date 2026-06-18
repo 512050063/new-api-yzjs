@@ -53,7 +53,7 @@ public class RechargeController {
         wrapper.eq(StrUtil.isNotBlank(qo.getUserId()), Recharge::getUserId, qo.getUserId());
         wrapper.eq(StrUtil.isNotBlank(qo.getPayStatus()), Recharge::getPayStatus, qo.getPayStatus());
         wrapper.eq(StrUtil.isNotBlank(qo.getRechargeWay()), Recharge::getRechargeWay, qo.getRechargeWay());
-        wrapper.orderByDesc(Recharge::getCreateTime);
+        wrapper.orderByDesc(Recharge::getCreatedAt);
         
         IPage<Recharge> result = rechargeService.page(new Page<>(page.getPageNum(), page.getPageSize()), wrapper);
         return Result.ok(result);

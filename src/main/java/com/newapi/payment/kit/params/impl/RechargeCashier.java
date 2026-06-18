@@ -19,6 +19,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.Date;
+
 /**
  * 充值信息获取
  *
@@ -78,7 +80,7 @@ public class RechargeCashier implements CashierExecute {
                 cashierParam.setTitle("多用户商城，在线充值");
             }
             cashierParam.setDetail("余额充值");
-            cashierParam.setCreateTime(recharge.getCreateTime());
+            cashierParam.setCreateTime(new Date(recharge.getCreatedAt()));
             return cashierParam;
         }
 

@@ -8,6 +8,7 @@ import com.newapi.exception.BusinessException;
 import com.newapi.yzjs.config.Config;
 import com.newapi.yzjs.constant.Constants;
 import com.newapi.yzjs.entity.User;
+import com.newapi.yzjs.entity.UserRole;
 import com.newapi.yzjs.entity.dto.UserDto;
 import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
@@ -16,6 +17,7 @@ import com.newapi.yzjs.mapper.UserMapper;
 import com.newapi.yzjs.security.JwtTokenProvider;
 import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.security.UserPrincipal;
+import com.newapi.yzjs.service.IUserRoleService;
 import com.newapi.yzjs.service.IUserService;
 import com.newapi.util.CryptoUtil;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     private final Config config;
     private final CaptchaService captchaService;
     private final EmailVerificationService emailVerificationService;
+    private final IUserRoleService  userRoleService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -108,8 +111,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 this.updateById(inviter);
             }
         }
+         this.save(user);
 
-        return this.save(user);
+        // 补充角色信息
+        UserRole userRole = new UserRole();
+        userRole.setUserId(user.getId());
+        userRole.setRoleId(2L);
+        userRoleService.save(userRole);
+        return true;
     }
 
     @Override

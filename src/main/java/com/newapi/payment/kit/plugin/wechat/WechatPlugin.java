@@ -26,7 +26,6 @@ import com.newapi.payment.kit.params.dto.CashierParam;
 import com.newapi.payment.kit.plugin.wechat.enums.WechatApiEnum;
 import com.newapi.payment.kit.plugin.wechat.enums.WechatDomain;
 import com.newapi.payment.kit.plugin.wechat.model.*;
-import com.newapi.payment.service.OrderService;
 import com.newapi.payment.service.PaymentService;
 import com.newapi.payment.service.RefundLogService;
 import com.newapi.payment.service.SettingService;
@@ -77,11 +76,7 @@ public class WechatPlugin implements Payment {
     @Autowired
     private SettingService settingService;
 
-    /**
-     * 联合登陆
-     */
-    @Autowired
-    private OrderService orderService;
+
 
 
     @Override
@@ -488,7 +483,7 @@ public class WechatPlugin implements Payment {
         try {
 
             Amount amount = new Amount().setRefund(CurrencyUtil.fen(refundLog.getTotalAmount()))
-                    .setTotal(CurrencyUtil.fen(orderService.getPaymentTotal(refundLog.getOrderSn())));
+                    .setTotal(CurrencyUtil.fen(refundLog.getTotalAmount()));
 
             //退款参数准备
             RefundModel refundModel = new RefundModel()

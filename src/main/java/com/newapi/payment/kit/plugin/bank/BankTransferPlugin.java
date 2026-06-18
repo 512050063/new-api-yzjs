@@ -1,7 +1,6 @@
 package com.newapi.payment.kit.plugin.bank;
 
 
-import com.newapi.payment.entity.Order;
 import com.newapi.payment.entity.RefundLog;
 import com.newapi.payment.entity.enums.ClientTypeEnum;
 import com.newapi.payment.entity.enums.PaymentMethodEnum;
@@ -46,32 +45,6 @@ public class BankTransferPlugin implements Payment {
         }
     }
 
-    /**
-     * 支付订单
-     *
-     * @param order 订单
-     */
-    public void callBack(Order order) {
 
-        //收银参数
-        CashierParam cashierParam = new CashierParam();
-        cashierParam.setPrice(order.getFlowPrice());
-        //支付参数
-        PayParam payParam = new PayParam();
-        payParam.setOrderType("ORDER");
-        payParam.setSn(order.getSn());
-        payParam.setClientType(ClientTypeEnum.PC.name());
-
-        PaymentSuccessParams paymentSuccessParams = new PaymentSuccessParams(
-                PaymentMethodEnum.BANK_TRANSFER.name(),
-                "",
-                order.getFlowPrice(),
-                payParam
-        );
-
-        //记录支付日志
-        paymentService.adminPaySuccess(paymentSuccessParams);
-        log.info("支付回调通知：线上支付：{}", payParam);
-    }
 
 }
