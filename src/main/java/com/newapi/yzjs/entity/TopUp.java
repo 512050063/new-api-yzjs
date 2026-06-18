@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @TableName("top_ups")
@@ -43,11 +44,11 @@ public class TopUp implements Serializable {
 
     @TableField("create_time")
     @Schema(description = "创建时间")
-    private Long createTime;
+    private Date createTime;
 
     @TableField("complete_time")
     @Schema(description = "完成时间")
-    private Long completeTime;
+    private Date completeTime;
 
     @TableField("status")
     @Schema(description = "状态")

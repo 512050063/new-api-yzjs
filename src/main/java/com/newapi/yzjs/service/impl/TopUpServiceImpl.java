@@ -203,7 +203,7 @@ public class TopUpServiceImpl extends ServiceImpl<TopUpMapper, TopUp> implements
         topUp.setPaymentMethod(dto.getPaymentMethod());
         topUp.setPaymentProvider(dto.getPaymentProvider() != null ? dto.getPaymentProvider() : "epay");
         topUp.setStatus(Constants.TOP_UP_STATUS_PENDING);
-        topUp.setCreateTime(System.currentTimeMillis() / 1000);
+        topUp.setCreateTime(new Date());
         
         this.save(topUp);
         
@@ -246,7 +246,7 @@ public class TopUpServiceImpl extends ServiceImpl<TopUpMapper, TopUp> implements
                 
                 // 更新订单状态
                 topUp.setStatus(Constants.TOP_UP_STATUS_SUCCESS);
-                topUp.setCompleteTime(System.currentTimeMillis() / 1000);
+                topUp.setCompleteTime(new Date());
                 this.updateById(topUp);
                 
                 // 更新用户配额

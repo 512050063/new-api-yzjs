@@ -17,6 +17,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.format.annotation.DateTimeFormat;
 
 
+import java.math.BigDecimal;
 import java.util.Date;
 
 /**
@@ -34,50 +35,6 @@ public class Recharge extends BaseEntity {
 
     private static final long serialVersionUID = -1529240544327161096L;
 
-//    @CreatedBy
-//    @TableField(fill = FieldFill.INSERT)
-//    @Schema(description= "创建者", hidden = true)
-//    private String createBy;
-//
-//    @CreatedDate
-//    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
-//    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-//    @TableField(fill = FieldFill.INSERT)
-//    @Schema(description= "创建时间", hidden = true)
-//    private Date createTime;
-//
-//    @Schema(description= "充值订单编号")
-//    private String rechargeSn;
-//
-//    @Schema(description= "用户id")
-//    private String userId;
-//
-//    @Schema(description= "用户名称")
-//    private String userName;
-//
-//
-//    @Schema(description= "充值金额")
-//    private Double rechargeMoney;
-//
-//    @Schema(description= "充值方式，如：支付宝，微信")
-//    private String rechargeWay;
-//
-//    @Schema(description= "支付状态")
-//    private String payStatus;
-//
-//    @Schema(description= "支付插件id")
-//    private String paymentPluginId;
-//
-//    @Schema(description= "第三方流水")
-//    private String receivableNo;
-//
-//    @Schema(description= "支付时间")
-//    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
-//    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-//    private Date payTime;
-
-
-
 
     @TableField("user_id")
     @Schema(description = "用户ID")
@@ -90,7 +47,7 @@ public class Recharge extends BaseEntity {
 
     @TableField("amount")
     @Schema(description = "金额")
-    private Long amount;
+    private Double amount;
 
     @TableField("money")
     @Schema(description = "钱")
@@ -112,18 +69,17 @@ public class Recharge extends BaseEntity {
     @Schema(description = "支付提供商")
     private String paymentProvider;
 
-//    @TableField("create_time")
-//    @Schema(description = "创建时间")
-//    private Long createTime;
-
     @TableField("complete_time")
     @Schema(description = "完成时间")
-    private Long payTime;
+    private Date payTime;
 
     @TableField("status")
     @Schema(description = "状态")
     private String payStatus;
 
+    @TableField("create_time")
+    @Schema(description = "创建时间")
+    private Date createTime;
 
     /**
      * 构建充值账单信息
@@ -133,10 +89,11 @@ public class Recharge extends BaseEntity {
      * @param userName 会员名称
      * @param money      充值金额
      */
-    public Recharge(String rechargeSn, String userId, String userName, Double money) {
+    public Recharge(String rechargeSn, String userId, String userName,Double amount ,Double money) {
         this.rechargeSn = rechargeSn;
         this.userId = userId;
         this.userName = userName;
+        this.amount = amount;
         this.rechargeMoney = money;
         this.payStatus = PayStatusEnum.UNPAID.name();
 

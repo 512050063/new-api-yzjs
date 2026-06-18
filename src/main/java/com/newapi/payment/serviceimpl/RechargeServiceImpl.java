@@ -38,10 +38,12 @@ public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> i
         }
         UserPrincipal authUser = SecurityUtils.getCurrentUser();
         //获取当前登录的会员
+        User user = userService.getById(authUser.getId());
         //构建sn
         String sn = "Y" + SnowFlake.getId();
         //整合充值订单数据
-        Recharge recharge = new Recharge(sn, ""+authUser.getId(), authUser.getUsername(), price);
+        Recharge recharge = new Recharge(sn, ""+authUser.getId(), authUser.getUsername(),price, price);
+        recharge.setCreateTime(new DateTime());
         //添加预存款充值账单
         this.save(recharge);
         //返回预存款
@@ -58,7 +60,7 @@ public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> i
             //将此账单支付状态更改为已支付
             recharge.setPayStatus(PayStatusEnum.PAID.name());
             recharge.setReceivableNo(receivableNo);
-            recharge.setPayTime(System.currentTimeMillis());
+            recharge.setPayTime(new DateTime());
             recharge.setRechargeWay(paymentMethod);
             //执行保存操作
             this.updateById(recharge);
