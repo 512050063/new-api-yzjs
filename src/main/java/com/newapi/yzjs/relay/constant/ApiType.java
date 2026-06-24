@@ -54,7 +54,9 @@ public enum ApiType {
     DOUBAO_VIDEO(54, "DoubaoVideo"),
     SORA(55, "Sora"),
     REPLICATE(56, "Replicate"),
-    CODEX(57, "Codex");
+    CODEX(57, "Codex"),
+    YOUDAO(58, "youdao")
+    ;
 
     private final int code;
     private final String name;

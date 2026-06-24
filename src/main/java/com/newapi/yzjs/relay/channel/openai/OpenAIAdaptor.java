@@ -16,6 +16,7 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.URI;
@@ -90,13 +91,14 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
             case SORA -> "https://api.openai.com/v1/";
             case REPLICATE -> "https://api.replicate.com/v1/";
             case CODEX -> "https://api.openai.com/v1/";
+            case YOUDAO -> "https://openapi.youdao.com";
         };
     }
 
     @Override
     public String getRequestUrl(RelayInfo info) {
         String baseUrl = getBaseUrl();
-        String path = info.getRequestPath();
+        String path = info.getRequestPath().replace("/token-api", "");
         ApiType apiType = info.getApiType();
         
         // Custom type: use raw path directly
@@ -146,7 +148,10 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         if (apiType == ApiType.OLLAMA) {
             return baseUrl + "/v1/chat/completions";
         }
-        
+
+        if (apiType == ApiType.YOUDAO) {
+            return baseUrl + "/llmgateway/api/v1/chat/completions";
+        }
         // OpenAI compatible types (most types)
         if (path.contains("/chat/completions")) {
             return baseUrl + "chat/completions";
@@ -157,10 +162,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         if (path.contains("/embeddings")) {
             return baseUrl + "embeddings";
         }
-        if (path.startsWith("/v1/")) {
-            path = path.substring(4);
-            return baseUrl + path;
-        }
+
         return baseUrl + path;
     }
 
@@ -238,7 +240,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
 
         HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .POST(HttpRequest.BodyPublishers.ofString(jsonBody, java.nio.charset.StandardCharsets.UTF_8));
+                .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8));
 
         for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
             for (String value : entry.getValue()) {
@@ -248,7 +250,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
 
         HttpRequest request = requestBuilder.build();
 
-        HttpResponse<java.io.InputStream> httpResponse = httpClient.send(request, 
+        HttpResponse<InputStream> httpResponse = httpClient.send(request, 
                 HttpResponse.BodyHandlers.ofInputStream());
 
         log.info("[{}] Received response from upstream with status: {}", info.getRequestId(), httpResponse.statusCode());
@@ -285,7 +287,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         StringBuilder streamResponseBuilder = new StringBuilder();
         int lineCount = 0;
         try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(httpResponse.body(), java.nio.charset.StandardCharsets.UTF_8));
+                new InputStreamReader(httpResponse.body(), StandardCharsets.UTF_8));
              PrintWriter writer = response.getWriter()) {
             String line;
             while ((line = reader.readLine()) != null) {

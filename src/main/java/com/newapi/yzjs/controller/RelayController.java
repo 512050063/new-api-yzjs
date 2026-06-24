@@ -95,6 +95,11 @@ public class RelayController {
         handleRelay(request, response, RelayMode.IMAGES_GENERATIONS);
     }
 
+    @PostMapping("/v1/video/generations")
+    public void relayVideoGenerations(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.VIDEO_GENERATIONS);
+    }
+
     @PostMapping("/v1/audio/transcriptions")
     public void relayAudioTranscriptions(HttpServletRequest request, HttpServletResponse response) {
         handleRelay(request, response, RelayMode.AUDIO_TRANSCRIPTIONS);

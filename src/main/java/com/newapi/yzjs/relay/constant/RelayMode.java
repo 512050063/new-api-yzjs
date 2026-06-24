@@ -6,7 +6,8 @@ public enum RelayMode {
     EMBEDDINGS(3, "embeddings"),
     IMAGES_GENERATIONS(4, "images_generations"),
     AUDIO_TRANSCRIPTIONS(5, "audio_transcriptions"),
-    CLAUDE_MESSAGES(6, "claude_messages");
+    CLAUDE_MESSAGES(6, "claude_messages"),
+    VIDEO_GENERATIONS(7, "video_generations"),;
 
     private final int code;
     private final String name;
