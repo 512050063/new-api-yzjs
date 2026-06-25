@@ -7,7 +7,12 @@ public enum RelayMode {
     IMAGES_GENERATIONS(4, "images_generations"),
     AUDIO_TRANSCRIPTIONS(5, "audio_transcriptions"),
     CLAUDE_MESSAGES(6, "claude_messages"),
-    VIDEO_GENERATIONS(7, "video_generations"),;
+    VIDEO_GENERATIONS(7, "video_generations"),
+    AUDIO_TRANSLATIONS(8, "audio_translations"),
+    IMAGES_EDITS(9, "images_edits"),
+    MODERATIONS(10, "moderations"),
+    RERANK(11, "rerank"),
+    GEMINI_RELAY(12, "gemini_relay");
 
     private final int code;
     private final String name;
