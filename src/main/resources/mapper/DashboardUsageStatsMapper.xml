@@ -1,0 +1,557 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newapi.yzjs.mapper.DashboardUsageStatsMapper">
+
+    <!-- 按用户和时间范围查询模型分布聚合数据 -->
+    <select id="selectByUserIdAndDateRange" resultType="com.newapi.yzjs.entity.DashboardUsageStats">
+        SELECT
+            model_name,
+            IFNULL(SUM(request_count), 0) AS request_count,
+            IFNULL(SUM(quota_used), 0) AS quota_used,
+            IFNULL(SUM(token_used), 0) AS token_used,
+            IFNULL(SUM(prompt_tokens), 0) AS prompt_tokens,
+            IFNULL(SUM(completion_tokens), 0) AS completion_tokens,
+            IFNULL(SUM(success_count), 0) AS success_count,
+            IFNULL(SUM(fail_count), 0) AS fail_count
+        FROM dashboard_usage_stats
+        <where>
+            user_id = #{userId}
+            <if test="startDate != null and startDate != ''">
+                AND stat_date >= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND stat_date &lt;= #{endDate}
+            </if>
+        </where>
+        GROUP BY model_name
+        ORDER BY SUM(quota_used) DESC
+    </select>
+
+    <!-- 按用户和时间范围查询趋势数据（按日期和模型分组） -->
+    <select id="selectTrendByUserId" resultType="com.newapi.yzjs.entity.DashboardUsageStats">
+        SELECT
+            stat_date,
+            model_name,
+            IFNULL(SUM(request_count), 0) AS request_count,
+            IFNULL(SUM(quota_used), 0) AS quota_used,
+            IFNULL(SUM(token_used), 0) AS token_used,
+            IFNULL(SUM(prompt_tokens), 0) AS prompt_tokens,
+            IFNULL(SUM(completion_tokens), 0) AS completion_tokens
+        FROM dashboard_usage_stats
+        <where>
+            user_id = #{userId}
+            <if test="startDate != null and startDate != ''">
+                AND stat_date >= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND stat_date &lt;= #{endDate}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name = #{modelName}
+            </if>
+        </where>
+        GROUP BY stat_date, model_name
+        ORDER BY stat_date ASC
+    </select>
+
+    <!-- 分页查询明细数据 -->
+    <select id="selectDetailsByUserId" resultType="com.newapi.yzjs.entity.DashboardUsageStats">
+        SELECT
+            id, user_id, username, model_name, stat_date, stat_year, stat_month, stat_day,
+            granularity, request_count, quota_used, token_used,
+            prompt_tokens, completion_tokens, success_count, fail_count, avg_response_time
+        FROM dashboard_usage_stats
+        <where>
+            user_id = #{userId}
+            <if test="startDate != null and startDate != ''">
+                AND stat_date >= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND stat_date &lt;= #{endDate}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name = #{modelName}
+            </if>
+        </where>
+        ORDER BY stat_date DESC, quota_used DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 统计明细总数 -->
+    <select id="countDetailsByUserId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM dashboard_usage_stats
+        <where>
+            user_id = #{userId}
+            <if test="startDate != null and startDate != ''">
+                AND stat_date >= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND stat_date &lt;= #{endDate}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND model_name = #{modelName}
+            </if>
+        </where>
+    </select>
+
+    <!-- 从 quota_data 聚合指定日期的数据到 dashboard_usage_stats -->
+    <insert id="aggregateFromQuotaData">
+        INSERT INTO dashboard_usage_stats (
+            user_id, username, model_name, stat_date, stat_year, stat_month, stat_day,
+            granularity, request_count, quota_used, token_used, created_at, updated_at
+        )
+        SELECT
+            q.user_id,
+            q.username,
+            q.model_name,
+            #{statDate} AS stat_date,
+            YEAR(#{statDate}) AS stat_year,
+            MONTH(#{statDate}) AS stat_month,
+            DAY(#{statDate}) AS stat_day,
+            'day' AS granularity,
+            IFNULL(SUM(q.count), 0) AS request_count,
+            IFNULL(SUM(q.quota), 0) AS quota_used,
+            IFNULL(SUM(q.token_used), 0) AS token_used,
+            UNIX_TIMESTAMP() AS created_at,
+            UNIX_TIMESTAMP() AS updated_at
+        FROM quota_data q
+        <where>
+            q.user_id IS NOT NULL
+            AND q.created_at >= UNIX_TIMESTAMP(#{statDate})
+            AND q.created_at &lt; UNIX_TIMESTAMP(DATE_ADD(#{statDate}, INTERVAL 1 DAY))
+        </where>
+        GROUP BY q.user_id, q.username, q.model_name
+        ON DUPLICATE KEY UPDATE
+            request_count = VALUES(request_count),
+            quota_used = VALUES(quota_used),
+            token_used = VALUES(token_used),
+            updated_at = UNIX_TIMESTAMP()
+    </insert>
+
+    <sql id="AdminUsageUnion">
+        SELECT
+            stat_date,
+            user_id,
+            username,
+            model_name,
+            request_count,
+            quota_used,
+            token_used,
+            prompt_tokens,
+            completion_tokens,
+            success_count,
+            fail_count,
+            avg_response_time
+        FROM dashboard_usage_stats
+        WHERE stat_date &gt;= #{startDate}
+          AND stat_date &lt;= #{endDate}
+          AND stat_date &lt; #{todayDate}
+        UNION ALL
+        SELECT
+            DATE(FROM_UNIXTIME(q.created_at)) AS stat_date,
+            q.user_id,
+            MAX(q.username) AS username,
+            q.model_name,
+            IFNULL(SUM(q.count), 0) AS request_count,
+            IFNULL(SUM(q.quota), 0) AS quota_used,
+            IFNULL(SUM(q.token_used), 0) AS token_used,
+            0 AS prompt_tokens,
+            0 AS completion_tokens,
+            IFNULL(SUM(q.count), 0) AS success_count,
+            0 AS fail_count,
+            NULL AS avg_response_time
+        FROM quota_data q
+        WHERE DATE(FROM_UNIXTIME(q.created_at)) &gt;= #{startDate}
+          AND DATE(FROM_UNIXTIME(q.created_at)) &lt;= #{endDate}
+          AND DATE(FROM_UNIXTIME(q.created_at)) = #{todayDate}
+          AND q.user_id IS NOT NULL
+        GROUP BY DATE(FROM_UNIXTIME(q.created_at)), q.user_id, q.model_name
+    </sql>
+
+    <select id="selectAdminAggregate" resultType="com.newapi.yzjs.dto.dashboard.DashboardAdminRows$AggregateRow">
+        SELECT
+            IFNULL(SUM(t.request_count), 0) AS requestCount,
+            IFNULL(SUM(t.quota_used), 0) AS quotaUsed,
+            IFNULL(SUM(t.token_used), 0) AS tokenUsed,
+            IFNULL(SUM(t.prompt_tokens), 0) AS promptTokens,
+            IFNULL(SUM(t.completion_tokens), 0) AS completionTokens,
+            IFNULL(SUM(t.success_count), 0) AS successCount,
+            IFNULL(SUM(t.fail_count), 0) AS failCount,
+            CASE WHEN SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.request_count ELSE 0 END) &gt; 0
+                THEN ROUND(
+                    SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.avg_response_time * t.request_count ELSE 0 END)
+                    / SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.request_count ELSE 0 END),
+                    2
+                )
+                ELSE NULL
+            END AS avgResponseTime
+        FROM (
+            <include refid="AdminUsageUnion"/>
+        ) t
+    </select>
+
+    <select id="selectAdminTrend" resultType="com.newapi.yzjs.dto.dashboard.DashboardAdminRows$TrendRow">
+        SELECT
+            t.stat_date AS statDate,
+            t.model_name AS modelName,
+            IFNULL(SUM(t.request_count), 0) AS requestCount,
+            IFNULL(SUM(t.quota_used), 0) AS quotaUsed,
+            IFNULL(SUM(t.token_used), 0) AS tokenUsed,
+            IFNULL(SUM(t.prompt_tokens), 0) AS promptTokens,
+            IFNULL(SUM(t.completion_tokens), 0) AS completionTokens,
+            IFNULL(SUM(t.success_count), 0) AS successCount,
+            IFNULL(SUM(t.fail_count), 0) AS failCount
+        FROM (
+            <include refid="AdminUsageUnion"/>
+        ) t
+        <where>
+            <if test="modelName != null and modelName != ''">
+                t.model_name = #{modelName}
+            </if>
+        </where>
+        GROUP BY t.stat_date, t.model_name
+        ORDER BY t.stat_date ASC, SUM(t.quota_used) DESC
+    </select>
+
+    <select id="selectAdminUserTrend" resultType="com.newapi.yzjs.dto.dashboard.DashboardAdminRows$TrendRow">
+        SELECT
+            d.stat_date AS statDate,
+            IFNULL(active.active_user_count, 0) AS activeUserCount,
+            IFNULL(new_users.new_user_count, 0) AS newUserCount,
+            IFNULL(active.request_count, 0) AS requestCount,
+            IFNULL(active.quota_used, 0) AS quotaUsed,
+            IFNULL(active.token_used, 0) AS tokenUsed
+        FROM (
+            SELECT DISTINCT stat_date
+            FROM (
+                <include refid="AdminUsageUnion"/>
+            ) all_dates
+        ) d
+        LEFT JOIN (
+            SELECT
+                t.stat_date,
+                COUNT(DISTINCT t.user_id) AS active_user_count,
+                SUM(t.request_count) AS request_count,
+                SUM(t.quota_used) AS quota_used,
+                SUM(t.token_used) AS token_used
+            FROM (
+                <include refid="AdminUsageUnion"/>
+            ) t
+            GROUP BY t.stat_date
+        ) active ON active.stat_date = d.stat_date
+        LEFT JOIN (
+            SELECT
+                DATE(FROM_UNIXTIME(created_at)) AS stat_date,
+                COUNT(*) AS new_user_count
+            FROM users
+            WHERE deleted = 0
+              AND DATE(FROM_UNIXTIME(created_at)) &gt;= #{startDate}
+              AND DATE(FROM_UNIXTIME(created_at)) &lt;= #{endDate}
+            GROUP BY DATE(FROM_UNIXTIME(created_at))
+        ) new_users ON new_users.stat_date = d.stat_date
+        ORDER BY d.stat_date ASC
+    </select>
+
+    <select id="selectAdminTopModels" resultType="com.newapi.yzjs.dto.dashboard.DashboardAdminRows$ModelRow">
+        SELECT
+            t.model_name AS modelName,
+            COUNT(DISTINCT t.user_id) AS userCount,
+            IFNULL(SUM(t.request_count), 0) AS requestCount,
+            IFNULL(SUM(t.quota_used), 0) AS quotaUsed,
+            IFNULL(SUM(t.token_used), 0) AS tokenUsed,
+            IFNULL(SUM(t.prompt_tokens), 0) AS promptTokens,
+            IFNULL(SUM(t.completion_tokens), 0) AS completionTokens,
+            IFNULL(SUM(t.success_count), 0) AS successCount,
+            IFNULL(SUM(t.fail_count), 0) AS failCount,
+            CASE WHEN SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.request_count ELSE 0 END) &gt; 0
+                THEN ROUND(
+                    SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.avg_response_time * t.request_count ELSE 0 END)
+                    / SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.request_count ELSE 0 END),
+                    2
+                )
+                ELSE NULL
+            END AS avgResponseTime
+        FROM (
+            <include refid="AdminUsageUnion"/>
+        ) t
+        GROUP BY t.model_name
+        ORDER BY
+        <choose>
+            <when test="metric == 'requests'">
+                SUM(t.request_count) DESC, SUM(t.quota_used) DESC
+            </when>
+            <when test="metric == 'tokens'">
+                SUM(t.token_used) DESC, SUM(t.quota_used) DESC
+            </when>
+            <otherwise>
+                SUM(t.quota_used) DESC, SUM(t.request_count) DESC
+            </otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAdminTopModels" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM (
+            SELECT t.model_name
+            FROM (
+                <include refid="AdminUsageUnion"/>
+            ) t
+            GROUP BY t.model_name
+        ) grouped_models
+    </select>
+
+    <select id="selectAdminTopUsers" resultType="com.newapi.yzjs.dto.dashboard.DashboardAdminRows$UserRow">
+        SELECT
+            u.id AS userId,
+            u.username AS username,
+            u.role AS role,
+            u.status AS status,
+            u.quota AS balance,
+            user_usage.requestCount AS requestCount,
+            user_usage.quotaUsed AS quotaUsed,
+            user_usage.tokenUsed AS tokenUsed,
+            user_usage.promptTokens AS promptTokens,
+            user_usage.completionTokens AS completionTokens,
+            user_usage.successCount AS successCount,
+            user_usage.failCount AS failCount,
+            user_usage.lastCallTime AS lastCallTime,
+            IFNULL(token_count.tokenCount, 0) AS tokenCount
+        FROM users u
+        INNER JOIN (
+            SELECT
+                t.user_id,
+                MAX(t.username) AS username,
+                IFNULL(SUM(t.request_count), 0) AS requestCount,
+                IFNULL(SUM(t.quota_used), 0) AS quotaUsed,
+                IFNULL(SUM(t.token_used), 0) AS tokenUsed,
+                IFNULL(SUM(t.prompt_tokens), 0) AS promptTokens,
+                IFNULL(SUM(t.completion_tokens), 0) AS completionTokens,
+                IFNULL(SUM(t.success_count), 0) AS successCount,
+                IFNULL(SUM(t.fail_count), 0) AS failCount,
+                UNIX_TIMESTAMP(MAX(t.stat_date)) AS lastCallTime
+            FROM (
+                <include refid="AdminUsageUnion"/>
+            ) t
+            GROUP BY t.user_id
+        ) user_usage ON user_usage.user_id = u.id
+        LEFT JOIN (
+            SELECT user_id, COUNT(*) AS tokenCount
+            FROM tokens
+            WHERE deleted = 0
+            GROUP BY user_id
+        ) token_count ON token_count.user_id = u.id
+        <where>
+            u.deleted = 0
+            <if test="username != null and username != ''">
+                AND u.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <if test="role != null">
+                AND u.role = #{role}
+            </if>
+            <if test="status != null">
+                AND u.status = #{status}
+            </if>
+        </where>
+        ORDER BY
+        <choose>
+            <when test="metric == 'requests'">
+                user_usage.requestCount DESC, user_usage.quotaUsed DESC
+            </when>
+            <when test="metric == 'tokens'">
+                user_usage.tokenUsed DESC, user_usage.quotaUsed DESC
+            </when>
+            <otherwise>
+                user_usage.quotaUsed DESC, user_usage.requestCount DESC
+            </otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAdminTopUsers" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM users u
+        INNER JOIN (
+            SELECT t.user_id
+            FROM (
+                <include refid="AdminUsageUnion"/>
+            ) t
+            GROUP BY t.user_id
+        ) user_usage ON user_usage.user_id = u.id
+        <where>
+            u.deleted = 0
+            <if test="username != null and username != ''">
+                AND u.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <if test="role != null">
+                AND u.role = #{role}
+            </if>
+            <if test="status != null">
+                AND u.status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <select id="selectAdminModelDetails" resultType="com.newapi.yzjs.dto.dashboard.DashboardAdminRows$ModelRow">
+        SELECT
+            t.stat_date AS statDate,
+            t.model_name AS modelName,
+            COUNT(DISTINCT t.user_id) AS userCount,
+            IFNULL(SUM(t.request_count), 0) AS requestCount,
+            IFNULL(SUM(t.quota_used), 0) AS quotaUsed,
+            IFNULL(SUM(t.token_used), 0) AS tokenUsed,
+            IFNULL(SUM(t.prompt_tokens), 0) AS promptTokens,
+            IFNULL(SUM(t.completion_tokens), 0) AS completionTokens,
+            IFNULL(SUM(t.success_count), 0) AS successCount,
+            IFNULL(SUM(t.fail_count), 0) AS failCount,
+            CASE WHEN SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.request_count ELSE 0 END) &gt; 0
+                THEN ROUND(
+                    SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.avg_response_time * t.request_count ELSE 0 END)
+                    / SUM(CASE WHEN t.avg_response_time &gt; 0 THEN t.request_count ELSE 0 END),
+                    2
+                )
+                ELSE NULL
+            END AS avgResponseTime
+        FROM (
+            <include refid="AdminUsageUnion"/>
+        ) t
+        <where>
+            <if test="modelName != null and modelName != ''">
+                t.model_name = #{modelName}
+            </if>
+            <if test="username != null and username != ''">
+                AND t.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+        </where>
+        GROUP BY t.stat_date, t.model_name
+        ORDER BY t.stat_date DESC,
+        <choose>
+            <when test="metric == 'requests'">
+                SUM(t.request_count) DESC, SUM(t.quota_used) DESC
+            </when>
+            <when test="metric == 'tokens'">
+                SUM(t.token_used) DESC, SUM(t.quota_used) DESC
+            </when>
+            <otherwise>
+                SUM(t.quota_used) DESC, SUM(t.request_count) DESC
+            </otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAdminModelDetails" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM (
+            SELECT t.stat_date, t.model_name
+            FROM (
+                <include refid="AdminUsageUnion"/>
+            ) t
+            <where>
+                <if test="modelName != null and modelName != ''">
+                    t.model_name = #{modelName}
+                </if>
+                <if test="username != null and username != ''">
+                    AND t.username LIKE CONCAT('%', #{username}, '%')
+                </if>
+            </where>
+            GROUP BY t.stat_date, t.model_name
+        ) grouped_details
+    </select>
+
+    <select id="selectAdminRecentCalls" resultType="com.newapi.yzjs.dto.dashboard.DashboardAdminRows$RecentCallRow">
+        SELECT
+            id,
+            created_at AS createdAt,
+            user_id AS userId,
+            username,
+            model_name AS modelName,
+            channel_name AS channelName,
+            quota,
+            prompt_tokens AS promptTokens,
+            completion_tokens AS completionTokens,
+            use_time AS useTime,
+            type
+        FROM logs
+        WHERE created_at &gt;= #{startTime}
+          AND created_at &lt;= #{endTime}
+          AND type = 2
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAdminRecentCalls" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM logs
+        WHERE created_at &gt;= #{startTime}
+          AND created_at &lt;= #{endTime}
+          AND type = 2
+    </select>
+
+    <select id="countAdminTotalUsers" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM users WHERE deleted = 0
+    </select>
+
+    <select id="sumAdminUsedQuotaAmount" resultType="java.math.BigDecimal">
+        SELECT IFNULL(SUM(used_quota), 0)
+        FROM users
+        WHERE deleted = 0
+    </select>
+
+    <select id="sumAdminRemainingQuotaAmount" resultType="java.math.BigDecimal">
+        SELECT IFNULL(SUM(quota), 0)
+        FROM users
+        WHERE deleted = 0
+    </select>
+
+    <select id="countAdminActiveUsers" resultType="java.lang.Long">
+        SELECT COUNT(DISTINCT t.user_id)
+        FROM (
+            <include refid="AdminUsageUnion"/>
+        ) t
+        WHERE t.request_count &gt; 0
+    </select>
+
+    <select id="countAdminConsumingUsers" resultType="java.lang.Long">
+        SELECT COUNT(DISTINCT t.user_id)
+        FROM (
+            <include refid="AdminUsageUnion"/>
+        ) t
+        WHERE t.quota_used &gt; 0
+    </select>
+
+    <select id="countAdminNewUsers" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM users
+        WHERE deleted = 0
+          AND created_at &gt;= #{startTime}
+          AND created_at &lt;= #{endTime}
+    </select>
+
+    <select id="countAdminUsedModels" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM (
+            SELECT t.model_name
+            FROM (
+                <include refid="AdminUsageUnion"/>
+            ) t
+            WHERE t.model_name IS NOT NULL
+              AND t.model_name != ''
+              AND t.request_count &gt; 0
+            GROUP BY t.model_name
+        ) grouped_models
+    </select>
+
+    <select id="countAdminTotalTokens" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM tokens WHERE deleted = 0
+    </select>
+
+    <select id="countAdminEnabledTokens" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM tokens WHERE deleted = 0 AND status = 1
+    </select>
+
+    <select id="countAdminEnabledChannels" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM channels WHERE deleted = 0 AND status = 1
+    </select>
+
+</mapper>

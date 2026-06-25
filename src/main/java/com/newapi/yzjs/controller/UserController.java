@@ -149,6 +149,12 @@ public class UserController {
         return Result.ok(userVo);
     }
 
+    @Operation(summary = "用户退出登录")
+    @GetMapping("/logout")
+    public Result<Boolean> logout() {
+        return Result.ok(true);
+    }
+
     @Operation(summary = "根据ID获取用户信息")
     @GetMapping("/{id}")
     public Result<UserVo> getUserById(@PathVariable Long id) {
@@ -422,4 +428,3 @@ public class UserController {
         return email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     }
 }
-

@@ -16,6 +16,7 @@ import com.newapi.yzjs.mapper.PricingMapper;
 import com.newapi.yzjs.mapper.TokenMapper;
 import com.newapi.yzjs.mapper.UserMapper;
 import com.newapi.yzjs.service.IBillingService;
+import com.newapi.yzjs.service.ILogService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,9 @@ public class BillingServiceImpl implements IBillingService {
 
     @Autowired
     private LogMapper logMapper;
+
+    @Autowired
+    private ILogService logService;
 
     @Autowired
     private TokenMapper tokenMapper;
@@ -253,7 +257,7 @@ public class BillingServiceImpl implements IBillingService {
             logRecord.setQuota(quota);
             logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
             logRecord.setType(Constants.LOG_TYPE_CONSUME);
-            logMapper.insert(logRecord);
+            logService.recordConsumeLog(logRecord);
         }
 
         return true;

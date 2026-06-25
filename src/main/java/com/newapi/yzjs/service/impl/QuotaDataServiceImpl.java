@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Slf4j
@@ -33,13 +34,13 @@ public class QuotaDataServiceImpl extends ServiceImpl<QuotaDataMapper, QuotaData
     }
 
     @Override
-    public List<QuotaData> getUserQuotaData(Integer userId, Long startTimestamp, Long endTimestamp) {
+    public List<QuotaData> getUserQuotaData(Long userId, Long startTimestamp, Long endTimestamp) {
         return quotaDataMapper.selectQuotaDataByUserId(userId, startTimestamp, endTimestamp);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void logQuotaData(Integer userId, String username, String modelName, Integer quota, Long createdAt, Integer tokenUsed) {
+    public void logQuotaData(Integer userId, String username, String modelName, BigDecimal quota, Long createdAt, Integer tokenUsed) {
         // 将时间戳精确到小时
         long hourTimestamp = createdAt - (createdAt % 3600);
 
@@ -57,7 +58,7 @@ public class QuotaDataServiceImpl extends ServiceImpl<QuotaDataMapper, QuotaData
             LambdaUpdateWrapper<QuotaData> updateWrapper = new LambdaUpdateWrapper<>();
             updateWrapper.eq(QuotaData::getId, existingData.getId())
                         .setSql("count = count + 1")
-                        .setSql("quota = quota + " + (quota != null ? quota : 0))
+                        .setSql("quota = quota + " + quotaValue(quota).toPlainString())
                         .setSql("token_used = token_used + " + (tokenUsed != null ? tokenUsed : 0));
             this.update(updateWrapper);
         } else {
@@ -68,9 +69,13 @@ public class QuotaDataServiceImpl extends ServiceImpl<QuotaDataMapper, QuotaData
             newData.setModelName(modelName);
             newData.setCreatedAt(hourTimestamp);
             newData.setCount(1);
-            newData.setQuota(quota != null ? quota : 0);
+            newData.setQuota(quotaValue(quota));
             newData.setTokenUsed(tokenUsed != null ? tokenUsed : 0);
             this.save(newData);
         }
+    }
+
+    private BigDecimal quotaValue(BigDecimal quota) {
+        return quota != null ? quota : BigDecimal.ZERO;
     }
 }

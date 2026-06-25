@@ -253,6 +253,12 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
     }
 
     @Override
+    public long countEnabledUserTokens(Long userId) {
+        checkUserPermission(userId);
+        return baseMapper.countEnabledUserTokens(userId);
+    }
+
+    @Override
     public List<TokenVo> searchCurrentUserTokens(String keyword, String tokenKey, int offset, int limit) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         List<Token> tokens = baseMapper.searchUserTokens(currentUserId, keyword, tokenKey, offset, limit);

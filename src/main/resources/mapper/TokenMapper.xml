@@ -12,6 +12,14 @@
     <select id="countUserTokens" resultType="long">
         SELECT COUNT(*) FROM tokens
         WHERE user_id = #{userId}
+          AND deleted = 0
+    </select>
+
+    <select id="countEnabledUserTokens" resultType="long">
+        SELECT COUNT(*) FROM tokens
+        WHERE user_id = #{userId}
+          AND deleted = 0
+          AND status = 1
     </select>
 
     <select id="searchUserTokens" resultType="com.newapi.yzjs.entity.Token">

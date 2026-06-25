@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 @Data
 @TableName("quota_data")
@@ -43,5 +44,5 @@ public class QuotaData implements Serializable {
 
     @TableField("quota")
     @Schema(description = "配额")
-    private Integer quota;
+    private BigDecimal quota;
 }
