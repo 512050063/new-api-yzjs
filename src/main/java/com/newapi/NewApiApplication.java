@@ -7,6 +7,7 @@ import org.springframework.boot.Banner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
 
@@ -16,6 +17,7 @@ import java.net.SocketException;
 @SpringBootApplication
 @MapperScan(basePackages= {"com.newapi.yzjs.mapper","com.newapi.payment.mapper"})
 @EnableCaching
+@EnableScheduling
 public class NewApiApplication {
 
     public static void main(String[] args) throws SocketException {

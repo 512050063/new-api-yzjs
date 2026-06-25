@@ -190,7 +190,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         logInfo.setCompletionTokens(params.getCompletionTokens());
         logInfo.setTokenName(params.getTokenName());
         logInfo.setModelName(params.getModelName());
-        logInfo.setQuota(params.getQuota() != null ? new BigDecimal(params.getQuota()) : null);
+        logInfo.setQuota(params.getQuota());
         logInfo.setChannelId(params.getChannelId());
         logInfo.setTokenId(params.getTokenId());
         logInfo.setUseTime(params.getUseTimeSeconds());
@@ -237,6 +237,54 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         }
         
         return saved;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean recordConsumeLog(Log consumeLog) {
+        if (consumeLog == null) {
+            return false;
+        }
+        if (consumeLog.getCreatedAt() == null) {
+            consumeLog.setCreatedAt(System.currentTimeMillis() / 1000);
+        }
+        consumeLog.setType(LogType.CONSUME);
+
+        String username = consumeLog.getUsername();
+        if (consumeLog.getUserId() != null && !StringUtils.hasText(username)) {
+            User user = userService.getById(consumeLog.getUserId().longValue());
+            if (user != null) {
+                username = user.getUsername();
+                consumeLog.setUsername(username);
+            }
+        }
+
+        boolean saved = this.save(consumeLog);
+        if (saved && consumeLog.getUserId() != null && shouldLogQuotaData(consumeLog)) {
+            Integer tokenUsed = (consumeLog.getPromptTokens() != null ? consumeLog.getPromptTokens() : 0)
+                    + (consumeLog.getCompletionTokens() != null ? consumeLog.getCompletionTokens() : 0);
+            try {
+                quotaDataService.logQuotaData(
+                        consumeLog.getUserId(),
+                        username,
+                        consumeLog.getModelName(),
+                        consumeLog.getQuota(),
+                        consumeLog.getCreatedAt(),
+                        tokenUsed
+                );
+            } catch (Exception e) {
+                log.error("Failed to log quota data", e);
+            }
+        }
+
+        return saved;
+    }
+
+    private boolean shouldLogQuotaData(Log log) {
+        int tokenUsed = (log.getPromptTokens() != null ? log.getPromptTokens() : 0)
+                + (log.getCompletionTokens() != null ? log.getCompletionTokens() : 0);
+        BigDecimal quota = log.getQuota() != null ? log.getQuota() : BigDecimal.ZERO;
+        return quota.compareTo(BigDecimal.ZERO) >= 0 && tokenUsed >= 0;
     }
 
     @Override

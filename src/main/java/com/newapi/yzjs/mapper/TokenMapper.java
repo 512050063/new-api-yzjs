@@ -17,6 +17,8 @@ public interface TokenMapper extends BaseMapper<Token> {
 
     long countUserTokens(@Param("userId") Long userId);
 
+    long countEnabledUserTokens(@Param("userId") Long userId);
+
     List<Token> searchUserTokens(@Param("userId") Long userId, @Param("keyword") String keyword,
                                   @Param("tokenKey") String tokenKey, @Param("offset") int offset, 
                                   @Param("limit") int limit);

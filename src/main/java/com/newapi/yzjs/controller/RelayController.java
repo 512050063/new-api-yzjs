@@ -192,7 +192,7 @@ public class RelayController {
                 sendError(response, HttpStatus.PAYMENT_REQUIRED, "模型需要配置定价");
                 logRecord.setQuota(BigDecimal.valueOf(-1));
                 logRecord.setContent("模型需要配置定价");
-                logService.save(logRecord);
+                logService.recordLog(logRecord);
                 return;
             }
             
@@ -206,7 +206,7 @@ public class RelayController {
                     sendError(response, HttpStatus.PAYMENT_REQUIRED, "账户配额不足");
                     logRecord.setQuota(BigDecimal.valueOf(-1));
                     logRecord.setContent("账户配额不足");
-                    logService.save(logRecord);
+                    logService.recordLog(logRecord);
                     return;
                 }
                 preConsumedQuota = billingService.preConsume(userId, tokenId, preConsumedQuota, null);
@@ -250,7 +250,7 @@ public class RelayController {
 
             // 保存消费日志
             logRecord.setQuota(actualQuota);
-            logService.save(logRecord);
+            logService.recordConsumeLog(logRecord);
 
             log.info("[{}] Request completed in {}ms, Quota: {}", requestId, useTime, actualQuota);
 
@@ -272,7 +272,7 @@ public class RelayController {
                     billingService.refund(userId, tokenId, preConsumedQuota, null);
                 }
                 
-                logService.save(logRecord);
+                logService.recordLog(logRecord);
             } catch (Exception ex) {
                 log.error("Failed to save log or refund: {}", ex.getMessage());
             }

@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.Map;
 
 @Data
@@ -34,7 +35,7 @@ public class RecordConsumeLogParams implements Serializable {
     private String tokenName;
 
     @Schema(description = "配额")
-    private Integer quota;
+    private BigDecimal quota;
 
     @Schema(description = "内容")
     private String content;

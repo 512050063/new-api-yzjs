@@ -75,7 +75,7 @@ public class DataController {
             return Result.ok(errorResult);
         }
         
-        List<QuotaData> quotaDataList = quotaDataService.getUserQuotaData(userId.intValue(), startTimestamp, endTimestamp);
+        List<QuotaData> quotaDataList = quotaDataService.getUserQuotaData(userId, startTimestamp, endTimestamp);
         
         Map<String, Object> result = new HashMap<>();
         result.put("success", true);

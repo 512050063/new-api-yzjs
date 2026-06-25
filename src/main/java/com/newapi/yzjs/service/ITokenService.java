@@ -121,6 +121,14 @@ public interface ITokenService extends IService<Token> {
     long countUserTokens(Long userId);
 
     /**
+     * 统计用户启用中的令牌数量。
+     *
+     * @param userId 用户ID
+     * @return 启用令牌数量
+     */
+    long countEnabledUserTokens(Long userId);
+
+    /**
      * 搜索当前用户的令牌
      *
      * @param keyword 关键词

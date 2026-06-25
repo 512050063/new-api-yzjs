@@ -25,6 +25,8 @@ public interface ILogService extends IService<Log> {
 
     boolean recordLog(Log log);
 
+    boolean recordConsumeLog(Log log);
+
     boolean recordConsumeLog(HttpServletRequest request, Long userId, RecordConsumeLogParams params);
 
     boolean recordErrorLog(HttpServletRequest request, Long userId, Long channelId, String modelName,

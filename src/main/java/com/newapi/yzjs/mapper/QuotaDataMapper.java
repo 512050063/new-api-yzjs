@@ -14,7 +14,7 @@ public interface QuotaDataMapper extends BaseMapper<QuotaData> {
                                                @Param("startTimestamp") Long startTimestamp,
                                                @Param("endTimestamp") Long endTimestamp);
 
-    List<QuotaData> selectQuotaDataByUserId(@Param("userId") Integer userId,
+    List<QuotaData> selectQuotaDataByUserId(@Param("userId") Long userId,
                                              @Param("startTimestamp") Long startTimestamp,
                                              @Param("endTimestamp") Long endTimestamp);
 
