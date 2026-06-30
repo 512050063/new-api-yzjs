@@ -27,9 +27,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -121,6 +126,47 @@ public class RelayController {
         handleRelay(request, response, RelayMode.VIDEO_GENERATIONS);
     }
 
+    @GetMapping("/v1/video/generations/{task_id}")
+    public void getVideoGenerations(HttpServletRequest httpRequest, HttpServletResponse httpResponse,@PathVariable String task_id) throws IOException {
+        String requestId = TokenUtils.generateRequestId();
+        String requestBody = httpRequest.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
+        GeneralOpenAIRequest openAIRequest = null;
+        String modelName = null;
+        String tokenGroup = (String) httpRequest.getAttribute("token_group");
+        try {
+            openAIRequest = JsonUtil.toObject(requestBody, GeneralOpenAIRequest.class);
+            if (openAIRequest != null) {
+                modelName = openAIRequest.getModel();
+            }
+        } catch (Exception e) {
+            log.warn("[{}] Failed to parse request body: {}", requestId, e.getMessage());
+        }
+
+        Channel channel = channelSelector.selectChannel(modelName, tokenGroup);
+        OkHttpClient client = new OkHttpClient();
+        // 设置响应头：JSON格式 + UTF-8编码
+        httpResponse.setContentType("application/json;charset=UTF-8");
+        httpResponse.setCharacterEncoding("UTF-8");
+        String path = httpRequest.getRequestURI().replace("/token-api", "");
+        String baseUrl = channel.getBaseUrl();
+        // 构建请求
+        Request request = new Request.Builder()
+                .url(baseUrl+path)
+                .addHeader("Authorization", "Bearer "+channel.getKey())
+                .build();
+        // 发送请求
+        try (Response response = client.newCall(request).execute()) {
+            // 把目标接口返回的内容直接回写给调用方
+            httpResponse.getWriter().write(response.body().string());
+        } catch (IOException e) {
+            // 异常时返回错误信息
+            httpResponse.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            httpResponse.getWriter().write("{\"error\":\"请求第三方接口失败：" + e.getMessage() + "\"}");
+            e.printStackTrace();
+        }
+    }
+
+
     @PostMapping("/v1/audio/transcriptions")
     public void relayAudioTranscriptions(HttpServletRequest request, HttpServletResponse response) {
         handleRelay(request, response, RelayMode.AUDIO_TRANSCRIPTIONS);
@@ -167,247 +213,231 @@ public class RelayController {
         handleRelay(request, response, RelayMode.GEMINI_RELAY);
     }
 
-    // ========== Task 4: 未实现接口统一处理 ==========
-
-    private void sendNotImplemented(HttpServletResponse response, String endpoint) {
-        try {
-            response.setStatus(HttpStatus.NOT_IMPLEMENTED.value());
-            response.setContentType("application/json; charset=UTF-8");
-            Map error = new HashMap();
-            Map errorDetail = new HashMap();
-            errorDetail.put("message", "此接口尚未实现: " + endpoint);
-            errorDetail.put("type", "not_implemented");
-            errorDetail.put("code", "not_implemented");
-            error.put("error", errorDetail);
-            response.getWriter().write(JsonUtil.toJson(error));
-        } catch (Exception e) {
-            log.error("Failed to send not implemented response: {}", e.getMessage());
-        }
-    }
+    // ========== Task 4: 实现端点（代理到上游渠道） ==========
 
     // --- Files ---
     @GetMapping("/v1/files")
     public void listFiles(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "GET /v1/files");
+        handleGenericRelay(request, response, RelayMode.FILES);
     }
 
     @PostMapping("/v1/files")
     public void uploadFile(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "POST /v1/files");
+        handleRelay(request, response, RelayMode.FILES);
     }
 
     @DeleteMapping("/v1/files/{file_id}")
     public void deleteFile(HttpServletRequest request, HttpServletResponse response,
                            @PathVariable String file_id) {
-        sendNotImplemented(response, "DELETE /v1/files/" + file_id);
+        handleGenericRelay(request, response, RelayMode.FILES);
     }
 
     @GetMapping("/v1/files/{file_id}")
     public void retrieveFile(HttpServletRequest request, HttpServletResponse response,
                              @PathVariable String file_id) {
-        sendNotImplemented(response, "GET /v1/files/" + file_id);
+        handleGenericRelay(request, response, RelayMode.FILES);
     }
 
     @GetMapping("/v1/files/{file_id}/content")
     public void fileContent(HttpServletRequest request, HttpServletResponse response,
                             @PathVariable String file_id) {
-        sendNotImplemented(response, "GET /v1/files/" + file_id + "/content");
+        handleGenericRelay(request, response, RelayMode.FILES);
     }
 
     // --- Assistants ---
     @PostMapping("/v1/assistants")
     public void createAssistant(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "POST /v1/assistants");
+        handleRelay(request, response, RelayMode.ASSISTANTS);
     }
 
     @GetMapping("/v1/assistants")
     public void listAssistants(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "GET /v1/assistants");
+        handleGenericRelay(request, response, RelayMode.ASSISTANTS);
     }
 
     // --- Threads ---
     @PostMapping("/v1/threads")
     public void createThread(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "POST /v1/threads");
+        handleRelay(request, response, RelayMode.THREADS);
     }
 
     @GetMapping("/v1/threads/{thread_id}")
     public void retrieveThread(HttpServletRequest request, HttpServletResponse response,
                                @PathVariable String thread_id) {
-        sendNotImplemented(response, "GET /v1/threads/" + thread_id);
+        handleGenericRelay(request, response, RelayMode.THREADS);
     }
 
     // --- Batches ---
     @PostMapping("/v1/batches")
     public void createBatch(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "POST /v1/batches");
+        handleRelay(request, response, RelayMode.BATCHES);
     }
 
     @GetMapping("/v1/batches/{batch_id}")
     public void retrieveBatch(HttpServletRequest request, HttpServletResponse response,
                               @PathVariable String batch_id) {
-        sendNotImplemented(response, "GET /v1/batches/" + batch_id);
+        handleGenericRelay(request, response, RelayMode.BATCHES);
     }
 
     @GetMapping("/v1/batches")
     public void listBatches(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "GET /v1/batches");
+        handleGenericRelay(request, response, RelayMode.BATCHES);
     }
 
     @PostMapping("/v1/batches/{batch_id}/cancel")
     public void cancelBatch(HttpServletRequest request, HttpServletResponse response,
                             @PathVariable String batch_id) {
-        sendNotImplemented(response, "POST /v1/batches/" + batch_id + "/cancel");
+        handleRelay(request, response, RelayMode.BATCHES);
     }
 
     // --- Fine-tuning ---
     @PostMapping("/v1/fine_tuning/jobs")
     public void createFineTuningJob(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "POST /v1/fine_tuning/jobs");
+        handleRelay(request, response, RelayMode.FINE_TUNING);
     }
 
     @GetMapping("/v1/fine_tuning/jobs")
     public void listFineTuningJobs(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "GET /v1/fine_tuning/jobs");
+        handleGenericRelay(request, response, RelayMode.FINE_TUNING);
     }
 
     @GetMapping("/v1/fine_tuning/jobs/{job_id}")
     public void retrieveFineTuningJob(HttpServletRequest request, HttpServletResponse response,
                                       @PathVariable String job_id) {
-        sendNotImplemented(response, "GET /v1/fine_tuning/jobs/" + job_id);
+        handleGenericRelay(request, response, RelayMode.FINE_TUNING);
     }
 
     @PostMapping("/v1/fine_tuning/jobs/{job_id}/cancel")
     public void cancelFineTuningJob(HttpServletRequest request, HttpServletResponse response,
                                     @PathVariable String job_id) {
-        sendNotImplemented(response, "POST /v1/fine_tuning/jobs/" + job_id + "/cancel");
+        handleRelay(request, response, RelayMode.FINE_TUNING);
     }
 
     @GetMapping("/v1/fine_tuning/jobs/{job_id}/events")
     public void listFineTuningEvents(HttpServletRequest request, HttpServletResponse response,
                                      @PathVariable String job_id) {
-        sendNotImplemented(response, "GET /v1/fine_tuning/jobs/" + job_id + "/events");
+        handleGenericRelay(request, response, RelayMode.FINE_TUNING);
     }
 
     // --- Uploads ---
     @PostMapping("/v1/uploads")
     public void createUpload(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "POST /v1/uploads");
+        handleRelay(request, response, RelayMode.UPLOADS);
     }
 
     @PostMapping("/v1/uploads/{upload_id}/parts")
     public void addUploadPart(HttpServletRequest request, HttpServletResponse response,
                               @PathVariable String upload_id) {
-        sendNotImplemented(response, "POST /v1/uploads/" + upload_id + "/parts");
+        handleRelay(request, response, RelayMode.UPLOADS);
     }
 
     @PostMapping("/v1/uploads/{upload_id}/complete")
     public void completeUpload(HttpServletRequest request, HttpServletResponse response,
                                @PathVariable String upload_id) {
-        sendNotImplemented(response, "POST /v1/uploads/" + upload_id + "/complete");
+        handleRelay(request, response, RelayMode.UPLOADS);
     }
 
     @PostMapping("/v1/uploads/{upload_id}/cancel")
     public void cancelUpload(HttpServletRequest request, HttpServletResponse response,
                              @PathVariable String upload_id) {
-        sendNotImplemented(response, "POST /v1/uploads/" + upload_id + "/cancel");
+        handleRelay(request, response, RelayMode.UPLOADS);
     }
 
     // --- Messages ---
     @PostMapping("/v1/threads/{thread_id}/messages")
     public void createMessage(HttpServletRequest request, HttpServletResponse response,
                               @PathVariable String thread_id) {
-        sendNotImplemented(response, "POST /v1/threads/" + thread_id + "/messages");
+        handleRelay(request, response, RelayMode.MESSAGES);
     }
 
     @GetMapping("/v1/threads/{thread_id}/messages")
     public void listMessages(HttpServletRequest request, HttpServletResponse response,
                              @PathVariable String thread_id) {
-        sendNotImplemented(response, "GET /v1/threads/" + thread_id + "/messages");
+        handleGenericRelay(request, response, RelayMode.MESSAGES);
     }
 
     @GetMapping("/v1/threads/{thread_id}/messages/{message_id}")
     public void retrieveMessage(HttpServletRequest request, HttpServletResponse response,
                                 @PathVariable String thread_id, @PathVariable String message_id) {
-        sendNotImplemented(response, "GET /v1/threads/" + thread_id + "/messages/" + message_id);
+        handleGenericRelay(request, response, RelayMode.MESSAGES);
     }
 
     @PostMapping("/v1/threads/{thread_id}/messages/{message_id}")
     public void modifyMessage(HttpServletRequest request, HttpServletResponse response,
                               @PathVariable String thread_id, @PathVariable String message_id) {
-        sendNotImplemented(response, "POST /v1/threads/" + thread_id + "/messages/" + message_id);
+        handleRelay(request, response, RelayMode.MESSAGES);
     }
 
     @DeleteMapping("/v1/threads/{thread_id}/messages/{message_id}")
     public void deleteMessage(HttpServletRequest request, HttpServletResponse response,
                               @PathVariable String thread_id, @PathVariable String message_id) {
-        sendNotImplemented(response, "DELETE /v1/threads/" + thread_id + "/messages/" + message_id);
+        handleGenericRelay(request, response, RelayMode.MESSAGES);
     }
 
     // --- Runs ---
     @PostMapping("/v1/threads/{thread_id}/runs")
     public void createRun(HttpServletRequest request, HttpServletResponse response,
                           @PathVariable String thread_id) {
-        sendNotImplemented(response, "POST /v1/threads/" + thread_id + "/runs");
+        handleRelay(request, response, RelayMode.RUNS);
     }
 
     @GetMapping("/v1/threads/{thread_id}/runs")
     public void listRuns(HttpServletRequest request, HttpServletResponse response,
                          @PathVariable String thread_id) {
-        sendNotImplemented(response, "GET /v1/threads/" + thread_id + "/runs");
+        handleGenericRelay(request, response, RelayMode.RUNS);
     }
 
     @GetMapping("/v1/threads/{thread_id}/runs/{run_id}")
     public void retrieveRun(HttpServletRequest request, HttpServletResponse response,
                             @PathVariable String thread_id, @PathVariable String run_id) {
-        sendNotImplemented(response, "GET /v1/threads/" + thread_id + "/runs/" + run_id);
+        handleGenericRelay(request, response, RelayMode.RUNS);
     }
 
     @PostMapping("/v1/threads/{thread_id}/runs/{run_id}")
     public void modifyRun(HttpServletRequest request, HttpServletResponse response,
                           @PathVariable String thread_id, @PathVariable String run_id) {
-        sendNotImplemented(response, "POST /v1/threads/" + thread_id + "/runs/" + run_id);
+        handleRelay(request, response, RelayMode.RUNS);
     }
 
     @PostMapping("/v1/threads/{thread_id}/runs/{run_id}/cancel")
     public void cancelRun(HttpServletRequest request, HttpServletResponse response,
                           @PathVariable String thread_id, @PathVariable String run_id) {
-        sendNotImplemented(response, "POST /v1/threads/" + thread_id + "/runs/" + run_id + "/cancel");
+        handleRelay(request, response, RelayMode.RUNS);
     }
 
     @PostMapping("/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs")
     public void submitToolOutputs(HttpServletRequest request, HttpServletResponse response,
                                   @PathVariable String thread_id, @PathVariable String run_id) {
-        sendNotImplemented(response, "POST /v1/threads/" + thread_id + "/runs/" + run_id + "/submit_tool_outputs");
+        handleRelay(request, response, RelayMode.RUNS);
     }
 
     // --- Vector Stores ---
     @PostMapping("/v1/vector_stores")
     public void createVectorStore(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "POST /v1/vector_stores");
+        handleRelay(request, response, RelayMode.VECTOR_STORES);
     }
 
     @GetMapping("/v1/vector_stores")
     public void listVectorStores(HttpServletRequest request, HttpServletResponse response) {
-        sendNotImplemented(response, "GET /v1/vector_stores");
+        handleGenericRelay(request, response, RelayMode.VECTOR_STORES);
     }
 
     @GetMapping("/v1/vector_stores/{vector_store_id}")
     public void retrieveVectorStore(HttpServletRequest request, HttpServletResponse response,
                                     @PathVariable String vector_store_id) {
-        sendNotImplemented(response, "GET /v1/vector_stores/" + vector_store_id);
+        handleGenericRelay(request, response, RelayMode.VECTOR_STORES);
     }
 
     @PostMapping("/v1/vector_stores/{vector_store_id}")
     public void modifyVectorStore(HttpServletRequest request, HttpServletResponse response,
                                   @PathVariable String vector_store_id) {
-        sendNotImplemented(response, "POST /v1/vector_stores/" + vector_store_id);
+        handleRelay(request, response, RelayMode.VECTOR_STORES);
     }
 
     @DeleteMapping("/v1/vector_stores/{vector_store_id}")
     public void deleteVectorStore(HttpServletRequest request, HttpServletResponse response,
                                   @PathVariable String vector_store_id) {
-        sendNotImplemented(response, "DELETE /v1/vector_stores/" + vector_store_id);
+        handleGenericRelay(request, response, RelayMode.VECTOR_STORES);
     }
 
     protected void handleRelay(HttpServletRequest request, HttpServletResponse response, RelayMode relayMode) {
@@ -484,6 +514,7 @@ public class RelayController {
             info.setRequestBody(requestBody);
             info.setStream(isStream);
 
+
             log.info("[{}] Relay request: {} {} -> Channel: {}, Model: {}", 
                 requestId, request.getMethod(), request.getRequestURI(), 
                 channel.getName(), modelName);
@@ -524,7 +555,8 @@ public class RelayController {
             Object upstreamResponse = adaptor.doRequest(request, response, info, convertedRequest);
 
             if (upstreamResponse != null) {
-                adaptor.doResponse(request, response, info, upstreamResponse);
+                String body = (String) adaptor.doResponse(request, response, info, upstreamResponse);
+                
             }
 
             long useTime = (System.currentTimeMillis() - startTime) / 1000;
@@ -552,7 +584,7 @@ public class RelayController {
             // 生成 other 信息
             String otherInfo = JsonUtil.toJson(pricing);;
             logRecord.setOther(otherInfo);
-
+            logRecord.setChannelId(channel.getId());
             // 保存消费日志
             logRecord.setQuota(actualQuota);
             logService.recordConsumeLog(logRecord);
@@ -581,6 +613,102 @@ public class RelayController {
             } catch (Exception ex) {
                 log.error("Failed to save log or refund: {}", ex.getMessage());
             }
+        }
+    }
+
+    /**
+     * 处理通用 relay 请求（GET/DELETE 等无请求体的请求）
+     */
+    protected void handleGenericRelay(HttpServletRequest request, HttpServletResponse response, RelayMode relayMode) {
+        long startTime = System.currentTimeMillis();
+        String requestId = TokenUtils.generateRequestId();
+        Log logRecord = new Log();
+        logRecord.setRequestId(requestId);
+        logRecord.setType(Constants.LOG_TYPE_CONSUME);
+        logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
+
+        try {
+            Long userId = (Long) request.getAttribute("user_id");
+            Long tokenId = (Long) request.getAttribute("token_id");
+            String tokenName = (String) request.getAttribute("token_name");
+            String tokenGroup = (String) request.getAttribute("token_group");
+            String clientIp = TokenUtils.getClientIP(request);
+
+            if (userId == null) {
+                sendError(response, HttpStatus.UNAUTHORIZED, "未授权");
+                return;
+            }
+
+            logRecord.setUserId(userId.intValue());
+            logRecord.setTokenId(tokenId);
+            logRecord.setTokenName(tokenName);
+            logRecord.setGroup(tokenGroup);
+            logRecord.setIp(clientIp);
+
+            // 通用 relay 不需要模型名称，使用 relayMode 名称作为标识
+            String modelName = relayMode.getName();
+            logRecord.setModelName(modelName);
+            logRecord.setIsStream(false);
+
+            Channel channel = channelSelector.selectChannel(modelName, tokenGroup);
+            if (channel == null) {
+                // 如果没有找到特定模型的渠道，尝试使用第一个可用渠道
+                List<Channel> allChannels = channelService.getEnabledChannels();
+                if (allChannels.isEmpty()) {
+                    sendError(response, HttpStatus.NOT_FOUND, "没有找到可用的渠道");
+                    return;
+                }
+                channel = allChannels.get(0);
+            }
+
+            logRecord.setChannelId(channel.getId());
+            logRecord.setChannelName(channel.getName());
+
+            String upstreamModelName = channelSelector.getUpstreamModelName(channel, modelName);
+
+            RelayInfo info = new RelayInfo();
+            info.setApiType(ApiType.fromCode(channel.getType() != null ? channel.getType() : 1));
+            info.setRelayMode(relayMode);
+            info.setChannel(channel);
+            info.setModelName(modelName);
+            info.setUpstreamModelName(upstreamModelName);
+            info.setRequestId(requestId);
+            info.setRequestUrl(request.getRequestURL().toString());
+            info.setRequestPath(request.getRequestURI());
+            info.setRequestHeaders(extractHeaders(request));
+            info.setRequestBody("");
+            info.setStream(false);
+
+            log.info("[{}] Generic Relay request: {} {} -> Channel: {}", 
+                requestId, request.getMethod(), request.getRequestURI(), channel.getName());
+
+            ChannelAdaptor adaptor = AdaptorFactory.getAdaptor(channel);
+            adaptor.init(info);
+
+            Object upstreamResponse = adaptor.doRequest(request, response, info, "");
+
+            if (upstreamResponse != null) {
+                adaptor.doResponse(request, response, info, upstreamResponse);
+            }
+
+            long useTime = (System.currentTimeMillis() - startTime) / 1000;
+            logRecord.setUseTime((int) useTime);
+            logRecord.setPromptTokens(0);
+            logRecord.setCompletionTokens(0);
+            logRecord.setQuota(BigDecimal.ZERO);
+            logRecord.setOther("{}");
+            logService.recordLog(logRecord);
+
+            log.info("[{}] Generic Relay request completed in {}ms", requestId, useTime);
+
+        } catch (Exception e) {
+            log.error("[{}] Generic Relay error: {}", requestId, e.getMessage(), e);
+            if (!response.isCommitted()) {
+                sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
+            }
+            logRecord.setContent("Error: " + e.getMessage());
+            logRecord.setQuota(BigDecimal.ZERO);
+            logService.recordLog(logRecord);
         }
     }
 

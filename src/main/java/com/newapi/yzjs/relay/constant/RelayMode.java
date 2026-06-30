@@ -12,7 +12,16 @@ public enum RelayMode {
     IMAGES_EDITS(9, "images_edits"),
     MODERATIONS(10, "moderations"),
     RERANK(11, "rerank"),
-    GEMINI_RELAY(12, "gemini_relay");
+    GEMINI_RELAY(12, "gemini_relay"),
+    FILES(13, "files"),
+    ASSISTANTS(14, "assistants"),
+    THREADS(15, "threads"),
+    MESSAGES(16, "messages"),
+    RUNS(17, "runs"),
+    BATCHES(18, "batches"),
+    FINE_TUNING(19, "fine_tuning"),
+    UPLOADS(20, "uploads"),
+    VECTOR_STORES(21, "vector_stores");
 
     private final int code;
     private final String name;
