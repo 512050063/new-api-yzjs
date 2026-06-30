@@ -1,6 +1,11 @@
 
 package com.newapi.yzjs.controller;
 
+import cn.hutool.json.JSON;
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.google.gson.JsonObject;
 import com.newapi.yzjs.constant.Constants;
 import com.newapi.yzjs.dto.TextQuotaSummary;
 import com.newapi.yzjs.dto.openai.GeneralOpenAIRequest;
@@ -11,6 +16,7 @@ import com.newapi.yzjs.entity.Pricing;
 import com.newapi.yzjs.entity.User;
 import com.newapi.yzjs.entity.dto.OpenAIModelsResponse;
 
+import com.newapi.yzjs.entity.vo.ChannelVo;
 import com.newapi.yzjs.relay.channel.AdaptorFactory;
 import com.newapi.yzjs.relay.channel.ChannelAdaptor;
 import com.newapi.yzjs.relay.channel.ChannelSelector;
@@ -23,6 +29,7 @@ import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IUserService;
 import com.newapi.util.JsonUtil;
 import com.newapi.util.TokenUtils;
+import com.newapi.yzjs.service.impl.LogServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +37,7 @@ import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -47,11 +55,14 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class RelayController {
 
+
     private final ChannelSelector channelSelector;
     private final IChannelService channelService;
     private final IUserService userService;
     private final IBillingService billingService;
     private final ILogService logService;
+
+
 
     @GetMapping("/v1/models")
     public void listModels(HttpServletRequest request, HttpServletResponse response) {
@@ -128,21 +139,11 @@ public class RelayController {
 
     @GetMapping("/v1/video/generations/{task_id}")
     public void getVideoGenerations(HttpServletRequest httpRequest, HttpServletResponse httpResponse,@PathVariable String task_id) throws IOException {
-        String requestId = TokenUtils.generateRequestId();
-        String requestBody = httpRequest.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
-        GeneralOpenAIRequest openAIRequest = null;
-        String modelName = null;
-        String tokenGroup = (String) httpRequest.getAttribute("token_group");
-        try {
-            openAIRequest = JsonUtil.toObject(requestBody, GeneralOpenAIRequest.class);
-            if (openAIRequest != null) {
-                modelName = openAIRequest.getModel();
-            }
-        } catch (Exception e) {
-            log.warn("[{}] Failed to parse request body: {}", requestId, e.getMessage());
-        }
 
-        Channel channel = channelSelector.selectChannel(modelName, tokenGroup);
+        LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
+        logQueryWrapper.eq(Log::getTaskId, task_id);
+        Log resultLog = logService.getOne(logQueryWrapper);
+        ChannelVo channel = channelService.getChannelById(resultLog.getChannelId());
         OkHttpClient client = new OkHttpClient();
         // 设置响应头：JSON格式 + UTF-8编码
         httpResponse.setContentType("application/json;charset=UTF-8");
@@ -556,7 +557,8 @@ public class RelayController {
 
             if (upstreamResponse != null) {
                 String body = (String) adaptor.doResponse(request, response, info, upstreamResponse);
-                
+                JSONObject jsonObject = JSONUtil.parseObj(body);
+                logRecord.setTaskId((String) jsonObject.get("task_id"));
             }
 
             long useTime = (System.currentTimeMillis() - startTime) / 1000;

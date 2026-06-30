@@ -101,4 +101,13 @@ public class Log implements Serializable {
     @TableField("other")
     @Schema(description = "其他信息")
     private String other;
+
+    @TableField("task_id")
+    @Schema(description = "任务id")
+    private String taskId;
+
+    @TableField("task_status")
+    @Schema(description = "任务状态")
+    private String task_status;
+
 }

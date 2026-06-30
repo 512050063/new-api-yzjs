@@ -35,7 +35,7 @@ public class Redemption extends BaseEntity implements Serializable {
 
     @TableField("quota")
     @Schema(description = "配额")
-    private Integer quota;
+    private Long quota;
 
     @TableField("created_time")
     @Schema(description = "创建时间")

@@ -34,7 +34,7 @@ public class RedemptionDto implements Serializable {
     private Integer status;
 
     @Schema(description = "配额")
-    private Integer quota;
+    private Long quota;
 
     @Schema(description = "过期时间")
     private Long expiredTime;

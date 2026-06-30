@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.newapi.yzjs.constant.Constants;
 import com.newapi.yzjs.entity.Redemption;
+import com.newapi.yzjs.entity.TopUp;
 import com.newapi.yzjs.entity.User;
 import com.newapi.yzjs.entity.dto.RedemptionDto;
 import com.newapi.yzjs.entity.qo.RedemptionQo;
@@ -14,19 +15,25 @@ import com.newapi.yzjs.mapper.RedemptionMapper;
 import com.newapi.yzjs.mapper.UserMapper;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IRedemptionService;
+import com.newapi.yzjs.service.ITopUpService;
 import com.newapi.yzjs.service.IUserService;
 
+import com.newapi.yzjs.util.StringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import static com.newapi.payment.entity.enums.PayStatusEnum.PAID;
 
 @Slf4j
 @Service
@@ -35,6 +42,9 @@ public class RedemptionServiceImpl extends ServiceImpl<RedemptionMapper, Redempt
     private final UserMapper userMapper;
     private final ILogService logService;
     private final IUserService userService;
+    @Autowired
+    private  ITopUpService topUpService;
+
 
     public RedemptionServiceImpl(UserMapper userMapper, ILogService logService, IUserService userService) {
         this.userMapper = userMapper;
@@ -229,7 +239,19 @@ public class RedemptionServiceImpl extends ServiceImpl<RedemptionMapper, Redempt
         redemption.setUsedUserId(userId);
         redemption.setRedeemedTime(System.currentTimeMillis() / 1000);
         this.updateById(redemption);
-        
+        TopUp topUp = new TopUp();
+        topUp.setAmount(redemption.getQuota());
+        topUp.setMoney(Double.valueOf(redemption.getQuota()) );
+        topUp.setStatus(PAID.name());
+        // 生成交易号
+        String tradeNo = "USR" + userId + "NO" + System.currentTimeMillis() + StringUtil.generateRandomString(6);
+        topUp.setUserId(userId);
+        topUp.setTradeNo(tradeNo);
+        topUp.setPaymentMethod("兑换码");
+        topUp.setPaymentProvider( "yzjs");
+        topUp.setCreateTime(new Date());
+        topUp.setCompleteTime(new Date());
+        topUpService.save(topUp);
         // 记录日志
         logService.recordLog(userId, Constants.LOG_TYPE_SYSTEM, 
                 "使用兑换码 " + key + " 获得配额 " + redemption.getQuota());
