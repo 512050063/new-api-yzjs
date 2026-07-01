@@ -19,12 +19,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 
-/**
- * 预存款业务层实现
- *
- * @author pikachu
- * @since 2020-02-25 14:10:16
- */
 @Service
 public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> implements RechargeService {
 
@@ -36,47 +30,44 @@ public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> i
         if (price == null || price <= 0 || price > 1000000) {
             throw new ServiceException(ResultCode.RECHARGE_PRICE_ERROR);
         }
+
         UserPrincipal authUser = SecurityUtils.getCurrentUser();
-        //获取当前登录的会员
-        User user = userService.getById(authUser.getId());
-        //构建sn
         String sn = "Y" + SnowFlake.getId();
-        //整合充值订单数据
-        Recharge recharge = new Recharge(sn, ""+authUser.getId(), authUser.getUsername(),price, price);
+        long now = System.currentTimeMillis() / 1000;
+
+        Recharge recharge = new Recharge(sn, String.valueOf(authUser.getId()), authUser.getUsername(), price);
         recharge.setCreateTime(new DateTime());
-        //添加预存款充值账单
+        recharge.setCreatedAt(now);
+        recharge.setUpdatedAt(now);
+        recharge.setDeleted(0);
         this.save(recharge);
-        //返回预存款
+
         return recharge;
     }
 
-
     @Override
     public void paySuccess(String sn, String receivableNo, String paymentMethod) {
-        //根据sn获取支付账单
-        Recharge recharge = this.getOne(new QueryWrapper<Recharge>().eq("trade_no", sn));
-        //如果支付账单不为空则进行一下逻辑
-        if (recharge != null && !recharge.getPayStatus().equals(PayStatusEnum.PAID.name())) {
-            //将此账单支付状态更改为已支付
+        Recharge recharge = this.getOne(new QueryWrapper<Recharge>().eq("recharge_sn", sn));
+        if (recharge != null && !PayStatusEnum.PAID.name().equals(recharge.getPayStatus())) {
             recharge.setPayStatus(PayStatusEnum.PAID.name());
             recharge.setReceivableNo(receivableNo);
             recharge.setPayTime(new DateTime());
             recharge.setRechargeWay(paymentMethod);
-            //执行保存操作
+            recharge.setUpdatedAt(System.currentTimeMillis() / 1000);
             this.updateById(recharge);
-            // 增加预存款余额
+
             User user = userService.getById(recharge.getUserId());
             if (user != null) {
-                user.setQuota(user.getQuota().add(BigDecimal.valueOf(recharge.getRechargeMoney())));
+                BigDecimal currentQuota = user.getQuota() != null ? user.getQuota() : BigDecimal.ZERO;
+                user.setQuota(currentQuota.add(BigDecimal.valueOf(recharge.getRechargeMoney())));
                 userService.updateById(user);
             }
-
         }
     }
 
     @Override
     public Recharge getRecharge(String sn) {
-        Recharge recharge = this.getOne(new QueryWrapper<Recharge>().eq("trade_no", sn));
+        Recharge recharge = this.getOne(new QueryWrapper<Recharge>().eq("recharge_sn", sn));
         if (recharge != null) {
             return recharge;
         }

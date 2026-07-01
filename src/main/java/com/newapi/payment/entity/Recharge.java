@@ -1,102 +1,70 @@
 package com.newapi.payment.entity;
 
-
-import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 import com.newapi.payment.entity.enums.PayStatusEnum;
 import com.newapi.yzjs.entity.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedBy;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.format.annotation.DateTimeFormat;
 
-
-import java.math.BigDecimal;
 import java.util.Date;
 
-/**
- * 预存款充值记录
- *
- * @author pikachu
- * @since 2020-02-25 14:10:16
- */
 @Data
-@TableName("top_ups")
-@Schema(description= "预存款充值记录")
+@EqualsAndHashCode(callSuper = true)
+@TableName("token_recharge")
+@Schema(description = "充值记录")
 @AllArgsConstructor
 @NoArgsConstructor
 public class Recharge extends BaseEntity {
 
     private static final long serialVersionUID = -1529240544327161096L;
 
+    @CreatedBy
+    @TableField("create_by")
+    private String createBy;
 
-    @TableField("user_id")
-    @Schema(description = "用户ID")
-    private String userId;
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    @TableField("create_time")
+    private Date createTime;
 
-
-    @TableField("user_name")
-    @Schema(description = "用户ID")
-    private String userName;
-
-    @TableField("amount")
-    @Schema(description = "金额")
-    private Double amount;
-
-    @TableField("money")
-    @Schema(description = "钱")
-    private Double rechargeMoney;
-
-    @TableField("trade_no")
-    @Schema(description = "交易号")
+    @TableField("recharge_sn")
     private String rechargeSn;
 
-    @Schema(description= "第三方流水")
+    @TableField("user_id")
+    private String userId;
+
+    @TableField("user_name")
+    private String userName;
+
+    @TableField("recharge_money")
+    private Double rechargeMoney;
+
+    @TableField("recharge_way")
+    private String rechargeWay;
+
+    @TableField("pay_status")
+    private String payStatus;
+
+    @TableField("payment_plugin_id")
+    private String paymentPluginId;
+
     @TableField("receivable_no")
     private String receivableNo;
 
-    @TableField("payment_method")
-    @Schema(description = "支付方式")
-    private String rechargeWay;
-
-    @TableField("payment_provider")
-    @Schema(description = "支付提供商")
-    private String paymentProvider;
-
-    @TableField("complete_time")
-    @Schema(description = "完成时间")
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    @TableField("pay_time")
     private Date payTime;
 
-    @TableField("status")
-    @Schema(description = "状态")
-    private String payStatus;
-
-    @TableField("create_time")
-    @Schema(description = "创建时间")
-    private Date createTime;
-
-    /**
-     * 构建充值账单信息
-     *
-     * @param rechargeSn 充值订单号
-     * @param userId   会员id
-     * @param userName 会员名称
-     * @param money      充值金额
-     */
-    public Recharge(String rechargeSn, String userId, String userName,Double amount ,Double money) {
+    public Recharge(String rechargeSn, String userId, String userName, Double money) {
         this.rechargeSn = rechargeSn;
         this.userId = userId;
         this.userName = userName;
-        this.amount = amount;
         this.rechargeMoney = money;
         this.payStatus = PayStatusEnum.UNPAID.name();
-
     }
-
 }
