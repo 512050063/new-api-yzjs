@@ -1,6 +1,7 @@
 
 package com.newapi.yzjs.service.impl;
 
+import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -19,6 +20,7 @@ import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.security.UserPrincipal;
 import com.newapi.yzjs.service.IUserRoleService;
 import com.newapi.yzjs.service.IUserService;
+import com.newapi.yzjs.service.IUserRoleService;
 import com.newapi.util.CryptoUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -36,11 +41,32 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IUserService {
 
+    private static final long MENU_ROLE_COMMON_ID = 2L;
+    private static final Set<String> ALLOWED_USER_SETTING_KEYS = Set.of(
+            "language",
+            "notify_type",
+            "quota_warning_threshold",
+            "notification_email",
+            "webhook_url",
+            "webhook_secret",
+            "bark_url",
+            "gotify_url",
+            "gotify_token",
+            "gotify_priority",
+            "accept_unset_model_ratio_model",
+            "record_ip_log",
+            "upstream_model_update_notify_enabled",
+            "sidebar_modules",
+            "billing_preference"
+    );
+
     private final JwtTokenProvider jwtTokenProvider;
     private final Config config;
     private final CaptchaService captchaService;
     private final EmailVerificationService emailVerificationService;
-    private final IUserRoleService  userRoleService;
+
+    private final IUserRoleService userRoleService;
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -118,6 +144,78 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         userRole.setUserId(user.getId());
         userRole.setRoleId(2L);
         userRoleService.save(userRole);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean adminCreateUser(UserDto userDto) {
+        if (!SecurityUtils.isAdmin()) {
+            throw new BusinessException("无权限");
+        }
+        if (userDto == null) {
+            throw new BusinessException("请求参数不能为空");
+        }
+        if (!StringUtils.hasText(userDto.getUsername())) {
+            throw new BusinessException("用户名不能为空");
+        }
+        if (!StringUtils.hasText(userDto.getPassword())) {
+            throw new BusinessException("密码不能为空");
+        }
+        if (userDto.getPassword().length() < 8 || userDto.getPassword().length() > 20) {
+            throw new BusinessException("密码长度需在 8-20 位之间");
+        }
+
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getUsername, userDto.getUsername());
+        if (this.count(wrapper) > 0) {
+            throw new BusinessException("用户名已存在");
+        }
+
+        if (StringUtils.hasText(userDto.getEmail())) {
+            wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(User::getEmail, userDto.getEmail());
+            if (this.count(wrapper) > 0) {
+                throw new BusinessException("邮箱已被使用");
+            }
+        }
+
+        Integer currentUserRole = SecurityUtils.getCurrentUserRole();
+        int targetRole = userDto.getRole() != null ? userDto.getRole() : Constants.ROLE_COMMON_USER;
+        if (targetRole == Constants.ROLE_ROOT_USER) {
+            throw new BusinessException("不能创建超级管理员");
+        }
+        if (!Constants.isValidRole(targetRole) || targetRole == Constants.ROLE_GUEST) {
+            throw new BusinessException("无效的用户角色");
+        }
+        if (currentUserRole == null || (currentUserRole != Constants.ROLE_ROOT_USER && targetRole >= currentUserRole)) {
+            throw new BusinessException("无权限设置该角色");
+        }
+
+        User user = new User();
+        user.setUsername(userDto.getUsername());
+        user.setPassword(CryptoUtil.passwordHash(userDto.getPassword()));
+        user.setDisplayName(StringUtils.hasText(userDto.getDisplayName()) ? userDto.getDisplayName() : userDto.getUsername());
+        user.setRole(targetRole);
+        user.setStatus(userDto.getStatus() != null ? userDto.getStatus() : Constants.USER_STATUS_ENABLED);
+        user.setEmail(userDto.getEmail());
+        user.setGroup(StringUtils.hasText(userDto.getGroup()) ? userDto.getGroup() : "default");
+        user.setQuota(userDto.getQuota() != null ? userDto.getQuota() : BigDecimal.ZERO);
+        user.setUsedQuota(BigDecimal.ZERO);
+        user.setRequestCount(0);
+        user.setAffCount(0);
+        user.setAffQuota(0);
+        user.setAffHistoryQuota(0);
+        user.setInviterId(userDto.getInviterId());
+        user.setAffCode(CryptoUtil.generateRandomString(4));
+        user.setTwoFaEnabled(false);
+        user.setRemark(userDto.getRemark());
+
+        boolean saved = this.save(user);
+        if (!saved) {
+            return false;
+        }
+        assignDefaultMenuRole(user);
         return true;
     }
 
@@ -211,10 +309,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         // 检查当前用户是否有权限修改
         Long currentUserId = SecurityUtils.getCurrentUserId();
         Integer currentUserRole = SecurityUtils.getCurrentUserRole();
-        if (!currentUserId.equals(userDto.getId()) && 
+        if (currentUserId == null) {
+            throw new BusinessException("未登录");
+        }
+        if (!currentUserId.equals(userDto.getId()) &&
             currentUserRole != Constants.ROLE_ADMIN_USER && 
             currentUserRole != Constants.ROLE_ROOT_USER) {
             throw new BusinessException("无权限修改");
+        }
+        if (!currentUserId.equals(userDto.getId())) {
+            assertCanManageTargetUser(user);
         }
 
         // 管理员可以修改更多字段
@@ -260,6 +364,90 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> updateCurrentUserSettings(Map<String, Object> settings) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        if (currentUserId == null) {
+            throw new BusinessException("未登录");
+        }
+        User user = this.getById(currentUserId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+
+        Map<String, Object> merged = parseSettingJson(user.getSettingJson());
+        if (settings != null) {
+            for (Map.Entry<String, Object> entry : settings.entrySet()) {
+                String key = entry.getKey();
+                if (!ALLOWED_USER_SETTING_KEYS.contains(key)) {
+                    continue;
+                }
+                Object value = normalizeSettingValue(key, entry.getValue());
+                if (value == null || (value instanceof String str && !StringUtils.hasText(str))) {
+                    merged.remove(key);
+                } else {
+                    merged.put(key, value);
+                }
+            }
+        }
+
+        user.setSettingJson(JSON.toJSONString(merged));
+        this.updateById(user);
+        return merged;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean bindCurrentUserEmail(String email, String code) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        if (currentUserId == null) {
+            throw new BusinessException("未登录");
+        }
+        if (!StringUtils.hasText(email)) {
+            throw new BusinessException("邮箱不能为空");
+        }
+        if (!isValidEmail(email)) {
+            throw new BusinessException("邮箱格式不正确");
+        }
+        if (!StringUtils.hasText(code)) {
+            throw new BusinessException("请输入邮箱验证码");
+        }
+
+        User user = this.getById(currentUserId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getEmail, email);
+        wrapper.ne(User::getId, currentUserId);
+        if (this.count(wrapper) > 0) {
+            throw new BusinessException("邮箱已被使用");
+        }
+        boolean codeOk = emailVerificationService.verify(email, "bind_email", code);
+        if (!codeOk) {
+            throw new BusinessException("邮箱验证码错误或已过期");
+        }
+
+        user.setEmail(email);
+        return this.updateById(user);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean unbindCurrentUserEmail() {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        if (currentUserId == null) {
+            throw new BusinessException("未登录");
+        }
+        User user = this.getById(currentUserId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        user.setEmail(null);
+        return this.updateById(user);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean changePassword(String oldPassword, String newPassword) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) {
@@ -277,6 +465,31 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
         user.setPassword(CryptoUtil.passwordHash(newPassword));
         return this.updateById(user);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteCurrentUserAccount(String currentPassword) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new BusinessException("Not logged in");
+        }
+        if (!StringUtils.hasText(currentPassword)) {
+            throw new BusinessException("Current password is required");
+        }
+
+        User user = this.getById(userId);
+        if (user == null) {
+            throw new BusinessException("User not found");
+        }
+        if (user.getRole() != null && user.getRole() == Constants.ROLE_ROOT_USER) {
+            throw new BusinessException("Root account cannot be deleted");
+        }
+        if (!CryptoUtil.validatePassword(currentPassword, user.getPassword())) {
+            throw new BusinessException("Current password is incorrect");
+        }
+
+        return this.removeById(userId);
     }
 
     @Override
@@ -379,6 +592,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
+        assertCanManageTargetUser(user);
 
         // 不能禁用root用户
         if (user.getRole() == Constants.ROLE_ROOT_USER && status == Constants.USER_STATUS_DISABLED) {
@@ -401,6 +615,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
+        assertCanManageTargetUser(user);
 
         user.setQuota((user.getQuota() != null ? user.getQuota() : BigDecimal.ZERO).add(BigDecimal.valueOf(quota)));
         return this.updateById(user);
@@ -418,6 +633,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
+        assertCanManageTargetUser(user);
 
         user.setQuota(BigDecimal.valueOf(quota));
         return this.updateById(user);
@@ -430,6 +646,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (!SecurityUtils.isAdmin()) {
             throw new BusinessException("无权限");
         }
+        assertCanManageTargetUsers(ids);
 
         baseMapper.batchIncreaseQuota(ids, quota);
         return true;
@@ -442,6 +659,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (!SecurityUtils.isAdmin()) {
             throw new BusinessException("无权限");
         }
+        assertCanManageTargetUsers(ids);
 
         baseMapper.batchOverrideQuota(ids, quota);
         return true;
@@ -459,6 +677,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
+        assertCanManageTargetUser(user);
 
         // 不能删除root用户
         if (user.getRole() == Constants.ROLE_ROOT_USER) {
@@ -490,9 +709,23 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String generateAccessToken(Long id) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        if (currentUserId == null) {
+            throw new BusinessException("未登录");
+        }
+        if (!currentUserId.equals(id) && !SecurityUtils.isAdmin()) {
+            throw new BusinessException("无权限");
+        }
+
         User user = this.getById(id);
         if (user == null) {
             throw new BusinessException("用户不存在");
+        }
+        if (!currentUserId.equals(id)) {
+            Integer currentUserRole = SecurityUtils.getCurrentUserRole();
+            if (currentUserRole == null || currentUserRole != Constants.ROLE_ROOT_USER && user.getRole() >= currentUserRole) {
+                throw new BusinessException("无权限");
+            }
         }
 
         String token = CryptoUtil.generateRandomString(32);
@@ -536,6 +769,110 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     private UserVo convertToVo(User user) {
         UserVo vo = new UserVo();
         BeanUtils.copyProperties(user, vo);
+        vo.setSetting(user.getSettingJson());
         return vo;
+    }
+
+    private Map<String, Object> parseSettingJson(String settingJson) {
+        if (!StringUtils.hasText(settingJson)) {
+            return new LinkedHashMap<>();
+        }
+        try {
+            Map<String, Object> parsed = JSON.parseObject(settingJson);
+            return parsed == null ? new LinkedHashMap<>() : new LinkedHashMap<>(parsed);
+        } catch (Exception e) {
+            log.warn("Ignore invalid user setting JSON for settings update");
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private Object normalizeSettingValue(String key, Object value) {
+        if (value == null) {
+            return null;
+        }
+        return switch (key) {
+            case "language" -> normalizeLanguage(value);
+            case "notify_type" -> normalizeNotifyType(value);
+            case "quota_warning_threshold", "gotify_priority" -> normalizeInteger(value);
+            case "accept_unset_model_ratio_model", "record_ip_log", "upstream_model_update_notify_enabled" ->
+                    normalizeBoolean(value);
+            default -> value instanceof String str ? str.trim() : value;
+        };
+    }
+
+    private String normalizeLanguage(Object value) {
+        String language = value.toString().trim();
+        if (language.startsWith("zh")) {
+            return "zh";
+        }
+        return List.of("en", "fr", "ru", "ja", "vi").contains(language) ? language : "zh";
+    }
+
+    private String normalizeNotifyType(Object value) {
+        String notifyType = value.toString().trim();
+        return List.of("email", "webhook", "bark", "gotify").contains(notifyType) ? notifyType : "email";
+    }
+
+    private Integer normalizeInteger(Object value) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        try {
+            return Integer.parseInt(value.toString());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private Boolean normalizeBoolean(Object value) {
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
+        return Boolean.parseBoolean(value.toString());
+    }
+
+    private boolean isValidEmail(String email) {
+        return email != null && email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    }
+
+    private void assignDefaultMenuRole(User user) {
+        if (user.getRole() != Constants.ROLE_COMMON_USER) {
+            return;
+        }
+        if (user.getId() == null) {
+            throw new BusinessException("创建用户后未获取到用户ID");
+        }
+        boolean assigned = userRoleService.assignRolesToUser(user.getId(), List.of(MENU_ROLE_COMMON_ID));
+        if (!assigned) {
+            throw new BusinessException("默认菜单角色分配失败");
+        }
+    }
+
+    private void assertCanManageTargetUsers(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException("用户ID不能为空");
+        }
+        for (Long id : ids) {
+            User user = this.getById(id);
+            if (user == null) {
+                throw new BusinessException("用户不存在");
+            }
+            assertCanManageTargetUser(user);
+        }
+    }
+
+    private void assertCanManageTargetUser(User targetUser) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        Integer currentUserRole = SecurityUtils.getCurrentUserRole();
+        if (currentUserId == null) {
+            throw new BusinessException("未登录");
+        }
+        if (currentUserId.equals(targetUser.getId())) {
+            return;
+        }
+        if (currentUserRole == null || currentUserRole != Constants.ROLE_ROOT_USER
+                && targetUser.getRole() >= currentUserRole) {
+            throw new BusinessException("无权限");
+        }
     }
 }

@@ -8,6 +8,7 @@ import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
 
 import java.util.List;
+import java.util.Map;
 
 public interface IUserService extends IService<User> {
 
@@ -18,6 +19,14 @@ public interface IUserService extends IService<User> {
      * @return 注册是否成功
      */
     boolean register(UserDto userDto);
+
+    /**
+     * 管理员创建用户，不走公开注册验证码流程。
+     *
+     * @param userDto 用户信息
+     * @return 创建是否成功
+     */
+    boolean adminCreateUser(UserDto userDto);
 
     /**
      * 通过邮箱验证码重置密码
@@ -62,6 +71,30 @@ public interface IUserService extends IService<User> {
     boolean updateUser(UserDto userDto);
 
     /**
+     * 更新当前登录用户的个人设置 JSON。
+     *
+     * @param settings 设置项
+     * @return 合并后的设置
+     */
+    Map<String, Object> updateCurrentUserSettings(Map<String, Object> settings);
+
+    /**
+     * 绑定或换绑当前登录用户邮箱。
+     *
+     * @param email 邮箱
+     * @param code 邮箱验证码
+     * @return 是否成功
+     */
+    boolean bindCurrentUserEmail(String email, String code);
+
+    /**
+     * 解绑当前登录用户邮箱。
+     *
+     * @return 是否成功
+     */
+    boolean unbindCurrentUserEmail();
+
+    /**
      * 修改密码
      *
      * @param oldPassword 旧密码
@@ -69,6 +102,14 @@ public interface IUserService extends IService<User> {
      * @return 修改是否成功
      */
     boolean changePassword(String oldPassword, String newPassword);
+
+    /**
+     * Delete the currently logged-in user after password confirmation.
+     *
+     * @param currentPassword current login password
+     * @return whether deletion succeeded
+     */
+    boolean deleteCurrentUserAccount(String currentPassword);
 
     /**
      * 分页查询用户列表

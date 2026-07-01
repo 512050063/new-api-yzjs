@@ -753,7 +753,7 @@ CREATE TABLE `quota_data` (
   `created_at` bigint(20),
   `token_used` bigint(20) DEFAULT 0,
   `count` bigint(20) DEFAULT 0,
-  `quota` bigint(20) DEFAULT 0,
+  `quota` decimal(20,8) DEFAULT 0.00000000,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8;
 

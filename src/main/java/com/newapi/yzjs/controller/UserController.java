@@ -73,6 +73,13 @@ public class UserController {
         return Result.ok(success);
     }
 
+    @Operation(summary = "管理员创建用户")
+    @PostMapping("/admin/create")
+    public Result<Boolean> adminCreateUser(@RequestBody UserDto userDto) {
+        boolean success = userService.adminCreateUser(userDto);
+        return Result.ok(success);
+    }
+
     @Operation(summary = "获取图形验证码")
     @GetMapping("/captcha")
     public Result<Map<String, String>> getCaptcha() {
@@ -109,6 +116,45 @@ public class UserController {
             throw new BusinessException("邮件发送失败，请稍后重试");
         }
         return Result.ok(true);
+    }
+
+    @Operation(summary = "发送当前用户邮箱绑定验证码")
+    @PostMapping("/email/bind/send-code")
+    public Result<Boolean> sendBindEmailCode(@RequestBody Map<String, String> params, HttpServletRequest request) {
+        String email = params == null ? null : params.get("email");
+        if (StrUtil.isBlank(email)) {
+            throw new BusinessException("邮箱不能为空");
+        }
+        if (!isValidEmail(email)) {
+            throw new BusinessException("邮箱格式不正确");
+        }
+        String ip = IPUtil.getIp(request);
+        String code = emailVerificationService.generateAndStore(email, "bind_email", ip);
+        try {
+            emailService.sendVerifyCode(email, code, "bind_email");
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Send bind email failed: {}", e.getMessage());
+            throw new BusinessException("邮件发送失败，请稍后重试");
+        }
+        return Result.ok(true);
+    }
+
+    @Operation(summary = "绑定当前用户邮箱")
+    @PostMapping("/email/bind/confirm")
+    public Result<Boolean> bindCurrentUserEmail(@RequestBody Map<String, String> params) {
+        String email = params == null ? null : params.get("email");
+        String code = params == null ? null : params.get("code");
+        boolean success = userService.bindCurrentUserEmail(email, code);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "解绑当前用户邮箱")
+    @PostMapping("/email/unbind")
+    public Result<Boolean> unbindCurrentUserEmail() {
+        boolean success = userService.unbindCurrentUserEmail();
+        return Result.ok(success);
     }
 
     @Operation(summary = "通过邮箱验证码重置密码")
@@ -149,6 +195,28 @@ public class UserController {
         return Result.ok(userVo);
     }
 
+    @Operation(summary = "获取当前用户设置")
+    @GetMapping("/settings")
+    public Result<Map<String, Object>> getCurrentUserSettings() {
+        UserVo userVo = userService.getCurrentUser();
+        Map<String, Object> settings = new LinkedHashMap<>();
+        if (StringUtils.hasText(userVo.getSetting())) {
+            try {
+                settings.putAll(JSON.parseObject(userVo.getSetting(), new TypeReference<Map<String, Object>>() {}));
+            } catch (Exception e) {
+                log.warn("Invalid user setting JSON for user {}", userVo.getId());
+            }
+        }
+        return Result.ok(settings);
+    }
+
+    @Operation(summary = "更新当前用户设置")
+    @PutMapping("/settings")
+    public Result<Map<String, Object>> updateCurrentUserSettings(@RequestBody Map<String, Object> settings) {
+        Map<String, Object> saved = userService.updateCurrentUserSettings(settings);
+        return Result.ok(saved);
+    }
+
     @Operation(summary = "用户退出登录")
     @GetMapping("/logout")
     public Result<Boolean> logout() {
@@ -175,6 +243,14 @@ public class UserController {
         String oldPassword = params.get("oldPassword");
         String newPassword = params.get("newPassword");
         boolean success = userService.changePassword(oldPassword, newPassword);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "Delete current user account")
+    @DeleteMapping("/current")
+    public Result<Boolean> deleteCurrentUserAccount(@RequestBody Map<String, String> params) {
+        String currentPassword = params.get("currentPassword");
+        boolean success = userService.deleteCurrentUserAccount(currentPassword);
         return Result.ok(success);
     }
 
@@ -225,8 +301,8 @@ public class UserController {
     @Operation(summary = "批量调整用户配额")
     @PutMapping("/batch/quota/adjust")
     public Result<Boolean> batchAdjustQuota(@RequestBody Map<String, Object> params) {
-        List<Long> ids = (List<Long>) params.get("ids");
-        Integer quota = (Integer) params.get("quota");
+        List<Long> ids = parseLongIds(params.get("ids"));
+        Integer quota = parseInteger(params.get("quota"), "quota");
         boolean success = userService.batchAdjustQuota(ids, quota);
         return Result.ok(success);
     }
@@ -234,8 +310,8 @@ public class UserController {
     @Operation(summary = "批量覆盖用户配额")
     @PutMapping("/batch/quota/override")
     public Result<Boolean> batchOverrideQuota(@RequestBody Map<String, Object> params) {
-        List<Long> ids = (List<Long>) params.get("ids");
-        Integer quota = (Integer) params.get("quota");
+        List<Long> ids = parseLongIds(params.get("ids"));
+        Integer quota = parseInteger(params.get("quota"), "quota");
         boolean success = userService.batchOverrideQuota(ids, quota);
         return Result.ok(success);
     }
@@ -373,23 +449,29 @@ public class UserController {
         String groupRatioStr = optionService.getOptionValue("GroupRatio", "{\"default\":1.0}");
         try {
             Map<String, Double> groupRatio = JSON.parseObject(groupRatioStr, new TypeReference<Map<String, Double>>() {});
+            if (groupRatio == null || groupRatio.isEmpty()) {
+                groupRatio = defaultGroupRatio();
+            }
             
             String groupGroupRatioStr = optionService.getOptionValue("GroupGroupRatio", "{}");
             Map<String, Map<String, Double>> groupGroupRatio = JSON.parseObject(groupGroupRatioStr, new TypeReference<Map<String, Map<String, Double>>>() {});
+            if (groupGroupRatio == null) {
+                groupGroupRatio = Collections.emptyMap();
+            }
             
             if (StringUtils.hasText(userGroup) && groupGroupRatio.containsKey(userGroup)) {
                 Map<String, Double> userGroupRatio = groupGroupRatio.get(userGroup);
-                for (Map.Entry<String, Double> entry : userGroupRatio.entrySet()) {
-                    groupRatio.put(entry.getKey(), entry.getValue());
+                if (userGroupRatio != null) {
+                    for (Map.Entry<String, Double> entry : userGroupRatio.entrySet()) {
+                        groupRatio.put(entry.getKey(), entry.getValue());
+                    }
                 }
             }
             
             return groupRatio;
         } catch (Exception e) {
             log.error("解析分组比例失败", e);
-            Map<String, Double> defaultRatio = new HashMap<>();
-            defaultRatio.put("default", 1.0);
-            return defaultRatio;
+            return defaultGroupRatio();
         }
     }
 
@@ -397,6 +479,9 @@ public class UserController {
         String usableGroupsStr = optionService.getOptionValue("UserUsableGroups", "{\"default\":\"默认分组\"}");
         try {
             Map<String, String> usableGroups = JSON.parseObject(usableGroupsStr, new TypeReference<Map<String, String>>() {});
+            if (usableGroups == null || usableGroups.isEmpty()) {
+                usableGroups = defaultUserUsableGroups();
+            }
             
             if (StringUtils.hasText(userGroup)) {
                 usableGroups.put(userGroup, userGroup);
@@ -414,11 +499,31 @@ public class UserController {
     private List<String> getAutoGroups(String userGroup) {
         String autoGroupsStr = optionService.getOptionValue("AutoGroups", "[\"default\"]");
         try {
-            return JSON.parseObject(autoGroupsStr, new TypeReference<List<String>>() {});
+            List<String> autoGroups = JSON.parseObject(autoGroupsStr, new TypeReference<List<String>>() {});
+            if (autoGroups == null || autoGroups.isEmpty()) {
+                return defaultAutoGroups();
+            }
+            return autoGroups;
         } catch (Exception e) {
             log.error("解析自动分组失败", e);
-            return List.of("default");
+            return defaultAutoGroups();
         }
+    }
+
+    private Map<String, Double> defaultGroupRatio() {
+        Map<String, Double> defaultRatio = new LinkedHashMap<>();
+        defaultRatio.put("default", 1.0);
+        return defaultRatio;
+    }
+
+    private Map<String, String> defaultUserUsableGroups() {
+        Map<String, String> defaultGroups = new LinkedHashMap<>();
+        defaultGroups.put("default", "\u9ed8\u8ba4\u5206\u7ec4");
+        return defaultGroups;
+    }
+
+    private List<String> defaultAutoGroups() {
+        return List.of("default");
     }
 
     private boolean isValidEmail(String email) {
@@ -426,5 +531,42 @@ public class UserController {
             return false;
         }
         return email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    }
+
+    private List<Long> parseLongIds(Object rawIds) {
+        if (!(rawIds instanceof List<?> rawList) || rawList.isEmpty()) {
+            throw new BusinessException("用户ID不能为空");
+        }
+        return rawList.stream()
+                .map(this::parseLongId)
+                .collect(Collectors.toList());
+    }
+
+    private Long parseLongId(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof String stringValue && StrUtil.isNotBlank(stringValue)) {
+            try {
+                return Long.parseLong(stringValue);
+            } catch (NumberFormatException e) {
+                throw new BusinessException("用户ID格式不正确");
+            }
+        }
+        throw new BusinessException("用户ID格式不正确");
+    }
+
+    private Integer parseInteger(Object value, String fieldName) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String stringValue && StrUtil.isNotBlank(stringValue)) {
+            try {
+                return Integer.parseInt(stringValue);
+            } catch (NumberFormatException e) {
+                throw new BusinessException(fieldName + "格式不正确");
+            }
+        }
+        throw new BusinessException(fieldName + "不能为空");
     }
 }

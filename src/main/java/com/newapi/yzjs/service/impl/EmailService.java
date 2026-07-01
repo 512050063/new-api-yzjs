@@ -89,9 +89,7 @@ public class EmailService {
         JavaMailSenderImpl sender = buildSender();
 
         String from = isBlank(config.getFrom()) ? config.getAccount() : config.getFrom();
-        String subject = "register".equalsIgnoreCase(scene)
-                ? "【New API】注册验证码"
-                : "【New API】密码重置验证码";
+        String subject = resolveVerifyCodeSubject(scene);
         String html = buildHtml(subject, code);
 
         String maskedEmail = maskEmail(toEmail);
@@ -213,6 +211,19 @@ public class EmailService {
                 + "<hr style='border:none;border-top:1px solid #e5e7eb;margin:16px 0;'>"
                 + "<p style='color:#9ca3af;font-size:12px;margin:0;'>New API 系统 · 请勿回复</p>"
                 + "</div></body></html>";
+    }
+
+    String resolveVerifyCodeSubject(String scene) {
+        if ("register".equalsIgnoreCase(scene)) {
+            return "【New API】注册验证码";
+        }
+        if ("reset_password".equalsIgnoreCase(scene)) {
+            return "【New API】密码重置验证码";
+        }
+        if ("bind_email".equalsIgnoreCase(scene)) {
+            return "【New API】绑定邮箱验证码";
+        }
+        return "【New API】邮箱验证码";
     }
 
     private String maskEmail(String email) {

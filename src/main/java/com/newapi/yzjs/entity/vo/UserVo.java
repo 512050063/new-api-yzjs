@@ -10,6 +10,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 @Data
 @SuperBuilder
@@ -57,10 +58,10 @@ public class UserVo implements Serializable {
     private String telegramId;
 
     @Schema(description = "配额")
-    private Integer quota;
+    private BigDecimal quota;
 
     @Schema(description = "已使用配额")
-    private Integer usedQuota;
+    private BigDecimal usedQuota;
 
     @Schema(description = "请求次数")
     private Integer requestCount;
@@ -106,5 +107,8 @@ public class UserVo implements Serializable {
 
     @Schema(description = "访问令牌")
     private String token;
+
+    @Schema(description = "用户设置JSON")
+    private String setting;
 
 }
