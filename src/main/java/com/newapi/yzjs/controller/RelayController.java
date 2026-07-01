@@ -139,7 +139,6 @@ public class RelayController {
 
     @GetMapping("/v1/video/generations/{task_id}")
     public void getVideoGenerations(HttpServletRequest httpRequest, HttpServletResponse httpResponse,@PathVariable String task_id) throws IOException {
-
         LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
         logQueryWrapper.eq(Log::getTaskId, task_id);
         Log resultLog = logService.getOne(logQueryWrapper);

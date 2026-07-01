@@ -498,4 +498,9 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         }
         return strValue;
     }
+
+    @Override
+    public List<Log> selectPendingVideoTasks() {
+        return logMapper.selectPendingVideoTasks();
+    }
 }

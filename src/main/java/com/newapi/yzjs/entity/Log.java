@@ -107,7 +107,7 @@ public class Log implements Serializable {
     private String taskId;
 
     @TableField("task_status")
-    @Schema(description = "任务状态")
+    @Schema(description = "任务状态0未执行，1已执行")
     private String task_status;
 
 }

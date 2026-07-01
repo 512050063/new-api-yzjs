@@ -41,4 +41,6 @@ public interface ILogService extends IService<Log> {
     String exportLogs(LogQo qo, Integer pageNum, Integer pageSize);
 
     String exportUserLogs(Long userId, LogQo qo, Integer pageNum, Integer pageSize);
+
+    List<Log> selectPendingVideoTasks();
 }

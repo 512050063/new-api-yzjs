@@ -81,4 +81,6 @@ public interface LogMapper extends BaseMapper<Log> {
 
     int deleteOldLogs(@Param("targetTimestamp") Long targetTimestamp,
                       @Param("limit") int limit);
+
+    List<Log> selectPendingVideoTasks();
 }

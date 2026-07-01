@@ -218,4 +218,12 @@
         WHERE created_at &lt; #{targetTimestamp}
         LIMIT #{limit}
     </delete>
+
+    <select id="selectPendingVideoTasks" resultType="com.newapi.yzjs.entity.Log">
+        SELECT * FROM logs
+        WHERE task_id IS NOT NULL
+          AND task_id != ''
+          AND task_status = '0'
+        ORDER BY id ASC
+    </select>
 </mapper>
