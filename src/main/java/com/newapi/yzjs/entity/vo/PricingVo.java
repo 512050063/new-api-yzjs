@@ -45,6 +45,15 @@ public class PricingVo implements Serializable {
     @Schema(description = "厂商ID")
     private Integer vendorId;
 
+    @Schema(description = "厂商名称")
+    private String vendorName;
+
+    @Schema(description = "厂商图标")
+    private String vendorIcon;
+
+    @Schema(description = "厂商描述")
+    private String vendorDescription;
+
     @Schema(description = "配额类型")
     private Integer quotaType;
 

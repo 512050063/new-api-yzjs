@@ -458,47 +458,15 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
     }
 
     private List<PricingVo> buildPricingList() {
-        // 首先尝试从 pricing 表获取数据
         List<Pricing> pricings = this.list();
+        List<Model> enabledModels = getEnabledModelMetadata();
+        if (!enabledModels.isEmpty()) {
+            return buildPricingListFromEnabledModels(enabledModels, pricings);
+        }
+
+        // 没有模型管理数据时，保留历史 pricing 表展示能力，避免空库初始化阶段无数据。
         if (pricings != null && !pricings.isEmpty()) {
-            List<PricingVo> pricingVoList = pricings.stream()
-                .map(this::convertToVo)
-                .collect(Collectors.toList());
-            
-            // 补充厂商信息
-            Map<Long, Vendor> vendorMap = vendorService.list().stream()
-                .collect(Collectors.toMap(Vendor::getId, v -> v, (v1, v2) -> v1));
-            
-            // 补充模型信息
-            Map<String, Model> modelMetaMap = modelService.list().stream()
-                .filter(m -> m.getStatus() != null && m.getStatus() == 1)
-                .collect(Collectors.toMap(Model::getModelName, m -> m, (m1, m2) -> m1));
-            
-            for (PricingVo vo : pricingVoList) {
-                if (vo.getModelName() != null && modelMetaMap.containsKey(vo.getModelName())) {
-                    Model modelMeta = modelMetaMap.get(vo.getModelName());
-                    if (vo.getDescription() == null) {
-                        vo.setDescription(modelMeta.getDescription());
-                    }
-                    if (vo.getIcon() == null) {
-                        vo.setIcon(modelMeta.getIcon());
-                    }
-                    if (vo.getTags() == null) {
-                        vo.setTags(modelMeta.getTags());
-                    }
-                    if (vo.getVendorId() == null && modelMeta.getVendorId() != null) {
-                        vo.setVendorId(modelMeta.getVendorId());
-                    }
-                }
-                // 确保模型至少有一个启用的分组
-                if (vo.getEnableGroups() == null || vo.getEnableGroups().isEmpty()) {
-                    vo.setEnableGroups(List.of("all"));
-                }
-                // 设置定价版本
-                vo.setPricingVersion("a42d372ccf0b5dd13ecf71203521f9d2");
-            }
-            
-            return pricingVoList;
+            return buildPricingListFromPricingRows(pricings);
         }
 
         // 如果 pricing 表没有数据，回退到从 ability 和 model 构建
@@ -563,6 +531,122 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         }
 
         return pricingList;
+    }
+
+    private List<Model> getEnabledModelMetadata() {
+        List<Model> models = modelService.list();
+        if (models == null || models.isEmpty()) {
+            return List.of();
+        }
+        return models.stream()
+                .filter(model -> model.getStatus() != null && model.getStatus() == 1)
+                .filter(model -> StringUtils.hasText(model.getModelName()))
+                .collect(Collectors.toList());
+    }
+
+    private List<PricingVo> buildPricingListFromEnabledModels(List<Model> enabledModels, List<Pricing> pricings) {
+        Map<String, Pricing> pricingMap = Optional.ofNullable(pricings).orElseGet(List::of).stream()
+                .filter(pricing -> StringUtils.hasText(pricing.getModelName()))
+                .collect(Collectors.toMap(Pricing::getModelName, pricing -> pricing, (first, second) -> first));
+        Map<Long, Vendor> vendorMap = getVendorMap();
+
+        List<PricingVo> pricingList = new ArrayList<>();
+        for (Model modelMeta : enabledModels) {
+            Pricing pricing = pricingMap.get(modelMeta.getModelName());
+            PricingVo vo = pricing != null ? convertToVo(pricing) : new PricingVo();
+            vo.setModelName(modelMeta.getModelName());
+            applyModelMetadata(vo, modelMeta);
+            applyPricingDefaults(vo);
+            applyVendorMetadata(vo, vendorMap);
+            pricingList.add(vo);
+        }
+        return pricingList;
+    }
+
+    private List<PricingVo> buildPricingListFromPricingRows(List<Pricing> pricings) {
+        Map<Long, Vendor> vendorMap = getVendorMap();
+        return pricings.stream()
+                .map(this::convertToVo)
+                .peek(vo -> {
+                    applyPricingDefaults(vo);
+                    applyVendorMetadata(vo, vendorMap);
+                })
+                .collect(Collectors.toList());
+    }
+
+    private Map<Long, Vendor> getVendorMap() {
+        List<Vendor> vendors = vendorService.list();
+        if (vendors == null || vendors.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return vendors.stream()
+                .filter(vendor -> vendor.getId() != null)
+                .collect(Collectors.toMap(Vendor::getId, vendor -> vendor, (first, second) -> first));
+    }
+
+    private void applyModelMetadata(PricingVo vo, Model modelMeta) {
+        if (!StringUtils.hasText(vo.getDescription())) {
+            vo.setDescription(modelMeta.getDescription());
+        }
+        if (!StringUtils.hasText(vo.getIcon())) {
+            vo.setIcon(modelMeta.getIcon());
+        }
+        if (!StringUtils.hasText(vo.getTags())) {
+            vo.setTags(modelMeta.getTags());
+        }
+        if (modelMeta.getVendorId() != null) {
+            vo.setVendorId(modelMeta.getVendorId());
+        }
+    }
+
+    private void applyPricingDefaults(PricingVo vo) {
+        if (vo.getQuotaType() == null) {
+            vo.setQuotaType(0);
+        }
+        if (vo.getModelRatio() == null) {
+            vo.setModelRatio(BigDecimal.ONE);
+        }
+        if (vo.getModelPrice() == null) {
+            vo.setModelPrice(BigDecimal.ZERO);
+        }
+        if (vo.getCompletionRatio() == null) {
+            vo.setCompletionRatio(BigDecimal.ONE);
+        }
+        if (vo.getCacheRatio() == null) {
+            vo.setCacheRatio(BigDecimal.ONE);
+        }
+        if (vo.getCreateCacheRatio() == null) {
+            vo.setCreateCacheRatio(BigDecimal.ONE);
+        }
+        if (vo.getImageRatio() == null) {
+            vo.setImageRatio(BigDecimal.ONE);
+        }
+        if (vo.getAudioRatio() == null) {
+            vo.setAudioRatio(BigDecimal.ONE);
+        }
+        if (vo.getAudioCompletionRatio() == null) {
+            vo.setAudioCompletionRatio(BigDecimal.ONE);
+        }
+        if (vo.getEnableGroups() == null || vo.getEnableGroups().isEmpty()) {
+            vo.setEnableGroups(List.of("all"));
+        }
+        if (vo.getSupportedEndpointTypes() == null || vo.getSupportedEndpointTypes().isEmpty()) {
+            vo.setSupportedEndpointTypes(List.of("chat/completions"));
+        }
+        vo.setPricingVersion("a42d372ccf0b5dd13ecf71203521f9d2");
+    }
+
+    private void applyVendorMetadata(PricingVo vo, Map<Long, Vendor> vendorMap) {
+        if (vo.getVendorId() == null) {
+            return;
+        }
+        Vendor vendor = vendorMap.get(vo.getVendorId().longValue());
+        if (vendor == null) {
+            return;
+        }
+        vo.setVendorName(vendor.getName());
+        vo.setVendorIcon(vendor.getIcon());
+        vo.setVendorDescription(vendor.getDescription());
     }
 
     private LambdaQueryWrapper<Pricing> buildQueryWrapper(PricingQo pricingQo) {
