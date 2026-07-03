@@ -2,6 +2,7 @@
 package com.newapi.yzjs.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newapi.yzjs.common.PageEntity;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.User;
 import com.newapi.yzjs.entity.dto.PricingDto;
@@ -30,20 +31,6 @@ public class PricingController {
     private final IPricingService pricingService;
     private final IUserService userService;
     private final IMigrationService migrationService;
-
-    @Operation(summary = "获取定价信息")
-    @GetMapping("/pricing")
-    public Result<PricingResponse> getPricing() {
-        String userGroup = getUserGroup();
-        PricingResponse response = pricingService.getPricingResponse(userGroup);
-        return Result.ok(response);
-    }
-
-    @Operation(summary = "获取定价信息")
-    @GetMapping("/pricing/")
-    public Result<PricingResponse> getPricingWithTrailingSlash() {
-        return getPricing();
-    }
 
     @Operation(summary = "创建定价")
     @PostMapping("/pricing")
@@ -82,14 +69,11 @@ public class PricingController {
     }
 
     @Operation(summary = "获取定价列表（分页）")
-    @GetMapping("/pricing/list")
-    public Result<Page<PricingVo>> getPricingList(
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String modelName) {
-        PricingQo pricingQo = new PricingQo();
-        pricingQo.setModelName(modelName);
-        Page<PricingVo> pricingPage = pricingService.getPricingPage(pricingQo, page, size);
+    @PostMapping("/pricing/list")
+    public Result<Page<PricingVo>> getPricingList(PageEntity<PricingQo> pageEntity ){
+        PricingQo pricingQo = pageEntity.getEntity();
+
+        Page<PricingVo> pricingPage = pricingService.getPricingPage(pricingQo, pageEntity.getPageNum(), pageEntity.getPageSize());
         return Result.ok(pricingPage);
     }
 
@@ -112,9 +96,10 @@ public class PricingController {
     public Result<List<PricingVo>> searchPricings(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String modelName,
-            @RequestParam(required = false) Integer vendorId,
+            @RequestParam(required = false) String tagName,
+            @RequestParam(required = false) String suppliersName,
             @RequestParam(required = false) Integer quotaType) {
-        List<PricingVo> pricingList = pricingService.searchPricings(keyword, modelName, vendorId, quotaType);
+        List<PricingVo> pricingList = pricingService.searchPricings(keyword, modelName, tagName, suppliersName, quotaType);
         return Result.ok(pricingList);
     }
 

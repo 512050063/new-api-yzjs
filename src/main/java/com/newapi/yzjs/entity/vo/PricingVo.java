@@ -39,12 +39,6 @@ public class PricingVo implements Serializable {
     @Schema(description = "图标")
     private String icon;
 
-    @Schema(description = "标签")
-    private String tags;
-
-    @Schema(description = "厂商ID")
-    private Integer vendorId;
-
     @Schema(description = "厂商名称")
     private String vendorName;
 
@@ -53,6 +47,15 @@ public class PricingVo implements Serializable {
 
     @Schema(description = "厂商描述")
     private String vendorDescription;
+
+    @Schema(description = "标签名称")
+    private String tagName;
+
+    @Schema(description = "供应商名称")
+    private String suppliersName;
+
+    @Schema(description = "分组")
+    private String groups;
 
     @Schema(description = "配额类型")
     private Integer quotaType;

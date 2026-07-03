@@ -282,13 +282,13 @@ public class MigrationServiceImpl implements IMigrationService {
         Pricing pricing = new Pricing();
         pricing.setModelName(modelName);
 
-        Model modelMeta = modelMetaMap.get(modelName);
-        if (modelMeta != null) {
-            pricing.setDescription(modelMeta.getDescription());
-            pricing.setIcon(modelMeta.getIcon());
-            pricing.setTags(modelMeta.getTags());
-            pricing.setVendorId(modelMeta.getVendorId());
-        }
+//        Model modelMeta = modelMetaMap.get(modelName);
+//        if (modelMeta != null) {
+//            pricing.setDescription(modelMeta.getDescription());
+//            pricing.setIcon(modelMeta.getIcon());
+//            pricing.setTagName(modelMeta.getTags());
+//            pricing.setVendorId(modelMeta.getVendorId());
+//        }
 
         pricing.setModelRatio(globalModelRatio.getOrDefault(modelName, BigDecimal.ONE));
         pricing.setModelPrice(globalModelPrice.getOrDefault(modelName, BigDecimal.ONE));

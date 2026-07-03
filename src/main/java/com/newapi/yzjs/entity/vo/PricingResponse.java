@@ -32,20 +32,15 @@ public class PricingResponse implements Serializable {
     @Schema(description = "定价数据")
     private List<PricingVo> data;
 
-    @Schema(description = "供应商列表")
-    private List<PricingVendorVo> vendors;
+
 
     @Schema(description = "分组比例")
     private Map<String, Double> groupRatio;
 
-    @Schema(description = "可用分组")
-    private Map<String, UsableGroupVo> usableGroup;
 
     @Schema(description = "支持的端点")
     private Map<String, String> supportedEndpoint;
 
-    @Schema(description = "自动分组")
-    private List<String> autoGroups;
 
     @Schema(description = "定价版本")
     private String pricingVersion;

@@ -16,7 +16,7 @@ import java.io.Serializable;
 @Accessors(chain = true)
 @EqualsAndHashCode(callSuper = false)
 @Schema(name = "PricingQo", description = "模型定价查询对象")
-public class PricingQo implements Serializable {
+public class PricingQo  implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -27,8 +27,14 @@ public class PricingQo implements Serializable {
     @Schema(description = "模型名称")
     private String modelName;
 
-    @Schema(description = "厂商ID")
-    private Integer vendorId;
+    @Schema(description = "标签名称")
+    private String tagName;
+
+    @Schema(description = "供应商名称")
+    private String suppliersName;
+
+    @Schema(description = "启用的分组")
+    private String groups;
 
     @Schema(description = "配额类型")
     private Integer quotaType;

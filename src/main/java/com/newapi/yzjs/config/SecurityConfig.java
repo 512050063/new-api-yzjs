@@ -53,6 +53,7 @@ public class SecurityConfig {
                                 "/api/about",
                                 "/api/home_page_content",
                                 "/api/pricing",
+                                "/api/pricing/list",
                                 "/api/ratio_config",
                                 "/api/stripe/webhook",
                                 "/api/creem/webhook",

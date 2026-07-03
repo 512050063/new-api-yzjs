@@ -29,13 +29,18 @@ public class Pricing extends BaseEntity implements Serializable {
     @Schema(description = "图标")
     private String icon;
 
-    @TableField("tags")
-    @Schema(description = "标签")
-    private String tags;
+    @TableField("tag_name")
+    @Schema(description = "标签名称")
+    private String tagName;
 
-    @TableField("vendor_id")
-    @Schema(description = "厂商ID")
-    private Integer vendorId;
+    @TableField("suppliers_name")
+    @Schema(description = "厂商名称")
+    private String suppliersName;
+
+
+    @TableField("groups")
+    @Schema(description = "启用的分组")
+    private String groups;
 
     @TableField("quota_type")
     @Schema(description = "配额类型")

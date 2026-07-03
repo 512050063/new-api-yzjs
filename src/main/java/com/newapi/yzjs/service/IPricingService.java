@@ -23,7 +23,7 @@ public interface IPricingService extends IService<Pricing> {
 
     boolean batchDeletePricings(List<Long> ids);
 
-    List<PricingVo> getPricingList(PricingQo pricingQo, int pageNum, int pageSize);
+
 
     Page<PricingVo> getPricingPage(PricingQo pricingQo, int pageNum, int pageSize);
 
@@ -31,30 +31,15 @@ public interface IPricingService extends IService<Pricing> {
 
     PricingVo getPricingByModelName(String modelName);
 
-    List<Pricing> getPricingsByVendorId(Integer vendorId);
 
-    List<Pricing> getPricingsByQuotaType(Integer quotaType);
+    List<PricingVo> searchPricings(String keyword, String modelName, String tagName, String suppliersName, Integer quotaType);
 
-    List<PricingVo> searchPricings(String keyword, String modelName, Integer vendorId, Integer quotaType);
-
-    List<String> getModelNames(int offset, int limit);
-
-    long countModelNames();
 
     List<PricingVo> getAllEnabledPricings();
 
-    PricingResponse getPricingResponse(String userGroup);
-
-    List<PricingVo> filterPricingByUsableGroups(List<PricingVo> pricings, Map<String, UsableGroupVo> usableGroup);
-
-    List<PricingVendorVo> getVendors();
-
     Map<String, Double> getGroupRatio(String userGroup);
 
-    Map<String, UsableGroupVo> getUserUsableGroups(String userGroup);
 
-    Map<String, String> getSupportedEndpoint();
 
-    List<String> getAutoGroups(String userGroup);
 
 }

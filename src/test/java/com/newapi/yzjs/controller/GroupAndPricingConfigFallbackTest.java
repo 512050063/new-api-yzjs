@@ -6,7 +6,6 @@ import com.newapi.yzjs.service.IAbilityService;
 import com.newapi.yzjs.service.IModelService;
 import com.newapi.yzjs.service.IOptionService;
 import com.newapi.yzjs.service.IUserService;
-import com.newapi.yzjs.service.IVendorService;
 import com.newapi.yzjs.service.impl.PricingServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
