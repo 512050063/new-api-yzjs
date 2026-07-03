@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newapi.yzjs.common.PageEntity;
 import com.newapi.yzjs.common.Result;
+import com.newapi.yzjs.constant.ResponseCode;
 import com.newapi.yzjs.entity.Log;
 import com.newapi.yzjs.entity.qo.LogQo;
 import com.newapi.yzjs.entity.vo.LogVo;
@@ -39,9 +40,7 @@ public class LogController {
     @PostMapping("/list")
     public Result<Page<Log>> getAllLogs(@RequestBody PageEntity<LogQo> page) {
         LogQo logQo = page.getEntity();
-        LambdaQueryWrapper<Log> lambdaQueryWrapper = new LambdaQueryWrapper<>();
-        lambdaQueryWrapper.eq(ObjectUtil.isNotNull(logQo.getType()), Log::getType, logQo.getType());
-        lambdaQueryWrapper.eq(StrUtil.isNotBlank(logQo.getTokenName()), Log::getTokenName, logQo.getTokenName());
+        LambdaQueryWrapper<Log> lambdaQueryWrapper = buildLogQueryWrapper(logQo, null);
         Page<Log> pages = logService.page(Page.of(page.getPageNum(), page.getPageSize()), lambdaQueryWrapper);
         return Result.ok(pages);
     }
@@ -51,16 +50,53 @@ public class LogController {
     public Result<Page<Log>> getUserLogs(@RequestBody PageEntity<LogQo> page) {
         LogQo qo = page.getEntity();
         Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            return Result.error(ResponseCode.UNAUTHORIZED);
+        }
         
-        LambdaQueryWrapper<Log> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Log::getUserId, userId);
-        wrapper.eq(ObjectUtil.isNotNull(qo.getType()), Log::getType, qo.getType());
-        wrapper.eq(StrUtil.isNotBlank(qo.getTokenName()), Log::getTokenName, qo.getTokenName());
-        wrapper.orderByDesc(Log::getId);
+        LambdaQueryWrapper<Log> wrapper = buildLogQueryWrapper(qo, userId);
         
         Page<Log> resultPage = logService.page(Page.of(page.getPageNum(), page.getPageSize()), wrapper);
         
         return Result.ok(resultPage);
+    }
+
+    private LambdaQueryWrapper<Log> buildLogQueryWrapper(LogQo logQo, Long userId) {
+        if (logQo == null) {
+            logQo = new LogQo();
+        }
+
+        LambdaQueryWrapper<Log> wrapper = new LambdaQueryWrapper<>();
+        if (ObjectUtil.isNotNull(userId)) {
+            wrapper.eq(Log::getUserId, userId.intValue());
+        }
+
+        Long startTimestamp = resolveStartTimestamp(logQo);
+        Long endTimestamp = resolveEndTimestamp(logQo);
+
+        wrapper.eq(ObjectUtil.isNotNull(logQo.getType()), Log::getType, logQo.getType());
+        wrapper.eq(StrUtil.isNotBlank(logQo.getTokenName()), Log::getTokenName, logQo.getTokenName());
+        wrapper.like(StrUtil.isNotBlank(logQo.getModelName()), Log::getModelName, logQo.getModelName());
+        wrapper.eq(StrUtil.isNotBlank(logQo.getUsername()), Log::getUsername, logQo.getUsername());
+        wrapper.eq(StrUtil.isNotBlank(logQo.getGroup()), Log::getGroup, logQo.getGroup());
+        wrapper.eq(StrUtil.isNotBlank(logQo.getRequestId()), Log::getRequestId, logQo.getRequestId());
+        wrapper.eq(ObjectUtil.isNotNull(logQo.getChannelId()), Log::getChannelId, logQo.getChannelId());
+        if (ObjectUtil.isNotNull(startTimestamp)) {
+            wrapper.ge(Log::getCreatedAt, startTimestamp);
+        }
+        if (ObjectUtil.isNotNull(endTimestamp)) {
+            wrapper.le(Log::getCreatedAt, endTimestamp);
+        }
+        wrapper.orderByDesc(Log::getId);
+        return wrapper;
+    }
+
+    private Long resolveStartTimestamp(LogQo logQo) {
+        return logQo.getStartTimestamp() != null ? logQo.getStartTimestamp() : logQo.getStartTime();
+    }
+
+    private Long resolveEndTimestamp(LogQo logQo) {
+        return logQo.getEndTimestamp() != null ? logQo.getEndTimestamp() : logQo.getEndTime();
     }
 
     @Operation(summary = "根据令牌ID获取日志")
@@ -81,6 +117,9 @@ public class LogController {
     @PostMapping("/user/statistics")
     public Result<Map<String, Object>> getUserLogsStat(@RequestBody LogQo qo) {
         Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            return Result.error(ResponseCode.UNAUTHORIZED);
+        }
         Map<String, Object> stat = logService.getUserLogsStat(userId, qo);
         return Result.ok(stat);
     }
@@ -164,4 +203,3 @@ public class LogController {
         }
     }
 }
-

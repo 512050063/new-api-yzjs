@@ -5,6 +5,7 @@ import com.newapi.yzjs.entity.Log;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Mapper
@@ -52,29 +53,31 @@ public interface LogMapper extends BaseMapper<Log> {
                        @Param("group") String group,
                        @Param("requestId") String requestId);
 
-    Integer sumUsedQuota(@Param("type") Integer type,
-                         @Param("startTimestamp") Long startTimestamp,
-                         @Param("endTimestamp") Long endTimestamp,
-                         @Param("modelName") String modelName,
-                         @Param("username") String username,
-                         @Param("tokenName") String tokenName,
-                         @Param("channel") String channel,
-                         @Param("group") String group);
+    BigDecimal sumUsedQuota(@Param("type") Integer type,
+                            @Param("startTimestamp") Long startTimestamp,
+                            @Param("endTimestamp") Long endTimestamp,
+                            @Param("modelName") String modelName,
+                            @Param("username") String username,
+                            @Param("tokenName") String tokenName,
+                            @Param("channel") Integer channel,
+                            @Param("group") String group);
 
     Integer countRpm(@Param("type") Integer type,
                      @Param("startTimestamp") Long startTimestamp,
+                     @Param("endTimestamp") Long endTimestamp,
                      @Param("modelName") String modelName,
                      @Param("username") String username,
                      @Param("tokenName") String tokenName,
-                     @Param("channel") String channel,
+                     @Param("channel") Integer channel,
                      @Param("group") String group);
 
     Integer sumTpm(@Param("type") Integer type,
                    @Param("startTimestamp") Long startTimestamp,
+                   @Param("endTimestamp") Long endTimestamp,
                    @Param("modelName") String modelName,
                    @Param("username") String username,
                    @Param("tokenName") String tokenName,
-                   @Param("channel") String channel,
+                   @Param("channel") Integer channel,
                    @Param("group") String group);
 
     List<Log> selectLogsByTokenId(@Param("tokenId") Integer tokenId);

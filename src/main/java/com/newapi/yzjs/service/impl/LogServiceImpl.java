@@ -56,34 +56,43 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
 
     @Override
     public Map<String, Object> getLogsStat(LogQo qo) {
-        Integer usedQuota = logMapper.sumUsedQuota(
+        if (qo == null) {
+            qo = new LogQo();
+        }
+        Long startTimestamp = resolveStartTimestamp(qo);
+        Long endTimestamp = resolveEndTimestamp(qo);
+        Integer channelId = resolveChannelId(qo);
+
+        BigDecimal usedQuota = logMapper.sumUsedQuota(
                 qo.getType(),
-                qo.getStartTime(),
-                qo.getEndTime(),
+                startTimestamp,
+                endTimestamp,
                 qo.getModelName(),
                 qo.getUsername(),
                 qo.getTokenName(),
-                qo.getChannel(),
+                channelId,
                 qo.getGroup()
         );
 
         Integer rpm = logMapper.countRpm(
                 qo.getType(),
-                qo.getStartTime(),
+                startTimestamp,
+                endTimestamp,
                 qo.getModelName(),
                 qo.getUsername(),
                 qo.getTokenName(),
-                qo.getChannel(),
+                channelId,
                 qo.getGroup()
         );
 
         Integer tpm = logMapper.sumTpm(
                 qo.getType(),
-                qo.getStartTime(),
+                startTimestamp,
+                endTimestamp,
                 qo.getModelName(),
                 qo.getUsername(),
                 qo.getTokenName(),
-                qo.getChannel(),
+                channelId,
                 qo.getGroup()
         );
 
@@ -96,39 +105,33 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
 
     @Override
     public Map<String, Object> getUserLogsStat(Long userId, LogQo qo) {
+        if (qo == null) {
+            qo = new LogQo();
+        }
         qo.setUsername(null);
-        Map<String, Object> result = getLogsStat(qo);
+        Map<String, Object> result = new HashMap<>();
 
         if (userId != null) {
-            LambdaQueryWrapper<Log> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(Log::getUserId, userId.intValue());
-
-            if (qo.getType() != null) {
-                wrapper.eq(Log::getType, qo.getType());
-            }
-            if (qo.getStartTime() != null) {
-                wrapper.ge(Log::getCreatedAt, qo.getStartTime());
-            }
-            if (qo.getEndTime() != null) {
-                wrapper.le(Log::getCreatedAt, qo.getEndTime());
-            }
-            if (StringUtils.hasText(qo.getModelName())) {
-                wrapper.like(Log::getModelName, qo.getModelName());
-            }
-            if (StringUtils.hasText(qo.getTokenName())) {
-                wrapper.like(Log::getTokenName, qo.getTokenName());
-            }
-            if (StringUtils.hasText(qo.getGroup())) {
-                wrapper.eq(Log::getGroup, qo.getGroup());
+            LambdaQueryWrapper<Log> wrapper = buildQueryWrapper(qo, userId);
+            if (qo.getType() == null) {
+                wrapper.eq(Log::getType, LogType.CONSUME);
             }
 
             List<Log> logs = this.list(wrapper);
-            BigDecimal totalQuota = logs.stream().map(l -> l.getQuota() != null ? l.getQuota() : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal totalQuota = logs.stream()
+                    .filter(l -> l.getQuota() != null && l.getQuota().compareTo(BigDecimal.ZERO) > 0)
+                    .map(Log::getQuota)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             int totalPromptTokens = logs.stream().mapToInt(l -> l.getPromptTokens() != null ? l.getPromptTokens() : 0).sum();
             int totalCompletionTokens = logs.stream().mapToInt(l -> l.getCompletionTokens() != null ? l.getCompletionTokens() : 0).sum();
 
             result.put("quota", totalQuota);
+            result.put("rpm", logs.size());
             result.put("tpm", totalPromptTokens + totalCompletionTokens);
+        } else {
+            result.put("quota", 0);
+            result.put("rpm", 0);
+            result.put("tpm", 0);
         }
 
         return result;
@@ -432,29 +435,62 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
             if (StringUtils.hasText(qo.getModelName())) {
                 wrapper.like(Log::getModelName, qo.getModelName());
             }
-            Long startTs = qo.getStartTimestamp() != null ? qo.getStartTimestamp() : qo.getStartTime();
+            Long startTs = resolveStartTimestamp(qo);
             if (startTs != null) {
                 wrapper.ge(Log::getCreatedAt, startTs);
             }
-            Long endTs = qo.getEndTimestamp() != null ? qo.getEndTimestamp() : qo.getEndTime();
+            Long endTs = resolveEndTimestamp(qo);
             if (endTs != null) {
                 wrapper.le(Log::getCreatedAt, endTs);
             }
             if (StringUtils.hasText(qo.getUsername())) {
                 wrapper.like(Log::getUsername, qo.getUsername());
             }
-            if (StringUtils.hasText(qo.getChannel())) {
-                wrapper.eq(Log::getChannelId, Integer.parseInt(qo.getChannel()));
-            } else if (qo.getChannelId() != null) {
-                wrapper.eq(Log::getChannelId, qo.getChannelId());
+            Integer channelId = resolveChannelId(qo);
+            if (channelId != null) {
+                wrapper.eq(Log::getChannelId, channelId);
             }
             if (StringUtils.hasText(qo.getGroup())) {
                 wrapper.eq(Log::getGroup, qo.getGroup());
+            }
+            if (StringUtils.hasText(qo.getRequestId())) {
+                wrapper.eq(Log::getRequestId, qo.getRequestId());
             }
         }
 
         wrapper.orderByDesc(Log::getId);
         return wrapper;
+    }
+
+    private Long resolveStartTimestamp(LogQo qo) {
+        if (qo == null) {
+            return null;
+        }
+        return qo.getStartTimestamp() != null ? qo.getStartTimestamp() : qo.getStartTime();
+    }
+
+    private Long resolveEndTimestamp(LogQo qo) {
+        if (qo == null) {
+            return null;
+        }
+        return qo.getEndTimestamp() != null ? qo.getEndTimestamp() : qo.getEndTime();
+    }
+
+    private Integer resolveChannelId(LogQo qo) {
+        if (qo == null) {
+            return null;
+        }
+        if (qo.getChannelId() != null) {
+            return qo.getChannelId();
+        }
+        if (!StringUtils.hasText(qo.getChannel())) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(qo.getChannel());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private String convertToCsv(List<Log> logs) {

@@ -24,7 +24,7 @@
                 AND token_name = #{tokenName}
             </if>
             <if test="channel != null and channel != 0">
-                AND channel = #{channel}
+                AND channel_id = #{channel}
             </if>
             <if test="group != null and group != ''">
                 AND `group` = #{group}
@@ -59,7 +59,7 @@
                 AND token_name = #{tokenName}
             </if>
             <if test="channel != null and channel != 0">
-                AND channel = #{channel}
+                AND channel_id = #{channel}
             </if>
             <if test="group != null and group != ''">
                 AND `group` = #{group}
@@ -128,8 +128,8 @@
         </where>
     </select>
 
-    <select id="sumUsedQuota" resultType="java.lang.Integer">
-        SELECT IFNULL(SUM(quota), 0) FROM logs
+    <select id="sumUsedQuota" resultType="java.math.BigDecimal">
+        SELECT IFNULL(SUM(CASE WHEN quota > 0 THEN quota ELSE 0 END), 0) FROM logs
         <where>
             type = 2
             <if test="startTimestamp != null and startTimestamp != 0">
@@ -148,7 +148,7 @@
                 AND token_name = #{tokenName}
             </if>
             <if test="channel != null and channel != 0">
-                AND channel = #{channel}
+                AND channel_id = #{channel}
             </if>
             <if test="group != null and group != ''">
                 AND `group` = #{group}
@@ -163,6 +163,9 @@
             <if test="startTimestamp != null and startTimestamp != 0">
                 AND created_at >= #{startTimestamp}
             </if>
+            <if test="endTimestamp != null and endTimestamp != 0">
+                AND created_at &lt;= #{endTimestamp}
+            </if>
             <if test="modelName != null and modelName != ''">
                 AND model_name LIKE CONCAT('%', #{modelName}, '%')
             </if>
@@ -173,7 +176,7 @@
                 AND token_name = #{tokenName}
             </if>
             <if test="channel != null and channel != 0">
-                AND channel = #{channel}
+                AND channel_id = #{channel}
             </if>
             <if test="group != null and group != ''">
                 AND `group` = #{group}
@@ -182,11 +185,14 @@
     </select>
 
     <select id="sumTpm" resultType="java.lang.Integer">
-        SELECT IFNULL(SUM(prompt_tokens) + SUM(completion_tokens), 0) FROM logs
+        SELECT IFNULL(SUM(prompt_tokens), 0) + IFNULL(SUM(completion_tokens), 0) FROM logs
         <where>
             type = 2
             <if test="startTimestamp != null and startTimestamp != 0">
                 AND created_at >= #{startTimestamp}
+            </if>
+            <if test="endTimestamp != null and endTimestamp != 0">
+                AND created_at &lt;= #{endTimestamp}
             </if>
             <if test="modelName != null and modelName != ''">
                 AND model_name LIKE CONCAT('%', #{modelName}, '%')
@@ -198,7 +204,7 @@
                 AND token_name = #{tokenName}
             </if>
             <if test="channel != null and channel != 0">
-                AND channel = #{channel}
+                AND channel_id = #{channel}
             </if>
             <if test="group != null and group != ''">
                 AND `group` = #{group}
