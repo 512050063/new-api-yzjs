@@ -4,12 +4,9 @@ package com.newapi.yzjs.service.impl;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newapi.yzjs.entity.MigrationHistory;
-import com.newapi.yzjs.entity.Model;
-import com.newapi.yzjs.entity.Option;
 import com.newapi.yzjs.entity.Pricing;
 import com.newapi.yzjs.mapper.MigrationHistoryMapper;
 import com.newapi.yzjs.service.IMigrationService;
-import com.newapi.yzjs.service.IModelService;
 import com.newapi.yzjs.service.IOptionService;
 import com.newapi.yzjs.service.IPricingService;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +33,7 @@ public class MigrationServiceImpl implements IMigrationService {
 
     private final IPricingService pricingService;
     private final IOptionService optionService;
-    private final IModelService modelService;
+
     private final MigrationHistoryMapper migrationHistoryMapper;
 
     @Override
@@ -46,10 +43,6 @@ public class MigrationServiceImpl implements IMigrationService {
         String migratedBy = getCurrentUser();
 
         try {
-            Map<String, Model> modelMetaMap = modelService.list().stream()
-                    .filter(m -> m.getStatus() != null && m.getStatus() == 1)
-                    .collect(Collectors.toMap(Model::getModelName, m -> m, (a, b) -> a));
-
             Map<String, BigDecimal> globalModelRatio = parseOptionToMap("ModelRatio");
             Map<String, BigDecimal> globalModelPrice = parseOptionToMap("ModelPrice");
             Map<String, BigDecimal> completionRatioMap = parseOptionToMap("CompletionRatio");
@@ -58,14 +51,13 @@ public class MigrationServiceImpl implements IMigrationService {
             Map<String, BigDecimal> imageRatioMap = parseOptionToMap("ImageRatio");
             Map<String, BigDecimal> audioRatioMap = parseOptionToMap("AudioRatio");
             Map<String, BigDecimal> audioCompletionRatioMap = parseOptionToMap("AudioCompletionRatio");
-
-            Set<String> modelNames = new HashSet<>(modelMetaMap.keySet());
+            Set<String> modelNames = new HashSet<>();
             modelNames.addAll(globalModelRatio.keySet());
             modelNames.addAll(globalModelPrice.keySet());
 
             for (String modelName : modelNames) {
                 try {
-                    migrateSingleModelInternal(modelName, modelMetaMap, globalModelRatio, globalModelPrice,
+                    migrateSingleModelInternal(modelName, globalModelRatio, globalModelPrice,
                             completionRatioMap, cacheRatioMap, createCacheRatioMap,
                             imageRatioMap, audioRatioMap, audioCompletionRatioMap,
                             incremental, migratedBy, result);
@@ -95,9 +87,7 @@ public class MigrationServiceImpl implements IMigrationService {
         String migratedBy = getCurrentUser();
 
         try {
-            Map<String, Model> modelMetaMap = modelService.list().stream()
-                    .filter(m -> m.getStatus() != null && m.getStatus() == 1)
-                    .collect(Collectors.toMap(Model::getModelName, m -> m, (a, b) -> a));
+
 
             Map<String, BigDecimal> globalModelRatio = parseOptionToMap("ModelRatio");
             Map<String, BigDecimal> globalModelPrice = parseOptionToMap("ModelPrice");
@@ -108,7 +98,7 @@ public class MigrationServiceImpl implements IMigrationService {
             Map<String, BigDecimal> audioRatioMap = parseOptionToMap("AudioRatio");
             Map<String, BigDecimal> audioCompletionRatioMap = parseOptionToMap("AudioCompletionRatio");
 
-            migrateSingleModelInternal(modelName, modelMetaMap, globalModelRatio, globalModelPrice,
+            migrateSingleModelInternal(modelName, globalModelRatio, globalModelPrice,
                     completionRatioMap, cacheRatioMap, createCacheRatioMap,
                     imageRatioMap, audioRatioMap, audioCompletionRatioMap,
                     !force, migratedBy, result);
@@ -217,7 +207,6 @@ public class MigrationServiceImpl implements IMigrationService {
     }
 
     private void migrateSingleModelInternal(String modelName,
-                                            Map<String, Model> modelMetaMap,
                                             Map<String, BigDecimal> globalModelRatio,
                                             Map<String, BigDecimal> globalModelPrice,
                                             Map<String, BigDecimal> completionRatioMap,
@@ -233,7 +222,7 @@ public class MigrationServiceImpl implements IMigrationService {
         checkWrapper.eq(Pricing::getModelName, modelName);
         Pricing existingPricing = pricingService.getOne(checkWrapper);
 
-        Pricing pricing = buildPricingFromOptions(modelName, modelMetaMap,
+        Pricing pricing = buildPricingFromOptions(modelName,
                 globalModelRatio, globalModelPrice,
                 completionRatioMap, cacheRatioMap, createCacheRatioMap,
                 imageRatioMap, audioRatioMap, audioCompletionRatioMap);
@@ -270,7 +259,6 @@ public class MigrationServiceImpl implements IMigrationService {
     }
 
     private Pricing buildPricingFromOptions(String modelName,
-                                            Map<String, Model> modelMetaMap,
                                             Map<String, BigDecimal> globalModelRatio,
                                             Map<String, BigDecimal> globalModelPrice,
                                             Map<String, BigDecimal> completionRatioMap,
@@ -281,14 +269,6 @@ public class MigrationServiceImpl implements IMigrationService {
                                             Map<String, BigDecimal> audioCompletionRatioMap) {
         Pricing pricing = new Pricing();
         pricing.setModelName(modelName);
-
-//        Model modelMeta = modelMetaMap.get(modelName);
-//        if (modelMeta != null) {
-//            pricing.setDescription(modelMeta.getDescription());
-//            pricing.setIcon(modelMeta.getIcon());
-//            pricing.setTagName(modelMeta.getTags());
-//            pricing.setVendorId(modelMeta.getVendorId());
-//        }
 
         pricing.setModelRatio(globalModelRatio.getOrDefault(modelName, BigDecimal.ONE));
         pricing.setModelPrice(globalModelPrice.getOrDefault(modelName, BigDecimal.ONE));

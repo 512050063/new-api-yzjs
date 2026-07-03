@@ -11,7 +11,6 @@ import com.newapi.exception.BusinessException;
 import com.newapi.yzjs.common.PageEntity;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.Channel;
-import com.newapi.yzjs.entity.Model;
 import com.newapi.yzjs.entity.User;
 import com.newapi.yzjs.entity.dto.ResetPasswordDto;
 import com.newapi.yzjs.entity.dto.SendVerifyCodeDto;
@@ -22,7 +21,6 @@ import com.newapi.yzjs.entity.vo.UserVo;
 import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.IAbilityService;
 import com.newapi.yzjs.service.ILogService;
-import com.newapi.yzjs.service.IModelService;
 import com.newapi.yzjs.service.IOptionService;
 import com.newapi.yzjs.service.IUserService;
 import com.newapi.yzjs.service.impl.CaptchaService;
@@ -48,7 +46,7 @@ import java.util.stream.Collectors;
 public class UserController {
 
     private final IUserService userService;
-    private final IModelService modelService;
+
     private final ILogService logService;
     private final IAbilityService abilityService;
     private final IOptionService optionService;

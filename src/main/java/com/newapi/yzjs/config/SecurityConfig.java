@@ -78,6 +78,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/default",
                                 "/v3/api-docs/**",
                                 "/v3/api-docs",
+                                "/minio/**",
                                 "/koTime/**"
                         ).permitAll()
                         // 管理员权限接口（需要先配置更具体的路径

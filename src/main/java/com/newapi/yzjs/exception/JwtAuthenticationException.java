@@ -1,6 +1,7 @@
-package com.newapi.exception;
+package com.newapi.yzjs.exception;
 
 import com.newapi.yzjs.constant.ResponseCode;
+import com.newapi.exception.BusinessException;
 
 public class JwtAuthenticationException extends BusinessException {
     public JwtAuthenticationException(String message) {

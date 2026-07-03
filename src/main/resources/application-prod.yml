@@ -36,3 +36,9 @@ spring:
           max-active: 16
           max-idle: 16
           min-idle: 0
+# 文件服务器
+minio:
+  url: http://10.10.1.125:9000
+  bucket: new-api-services
+  accessKey: minio
+  secretKey: minio@321

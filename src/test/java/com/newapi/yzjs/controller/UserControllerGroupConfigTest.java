@@ -5,7 +5,6 @@ import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.service.IAbilityService;
 import com.newapi.yzjs.service.IChannelService;
 import com.newapi.yzjs.service.ILogService;
-import com.newapi.yzjs.service.IModelService;
 import com.newapi.yzjs.service.IOptionService;
 import com.newapi.yzjs.service.IUserService;
 import com.newapi.yzjs.service.impl.CaptchaService;

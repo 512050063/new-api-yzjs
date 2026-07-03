@@ -32,10 +32,6 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
     private IAbilityService abilityService;
 
     @Autowired
-    private IModelService modelService;
-
-
-    @Autowired
     private IOptionService optionService;
 
     @Override
