@@ -25,7 +25,6 @@ class UserControllerBatchQuotaTest {
     private final IUserService userService = mock(IUserService.class);
     private final UserController controller = new UserController(
             userService,
-            mock(IModelService.class),
             mock(ILogService.class),
             mock(IAbilityService.class),
             mock(IOptionService.class),

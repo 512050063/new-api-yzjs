@@ -29,7 +29,6 @@ class UserControllerGroupConfigTest {
     private final IChannelService channelService = mock(IChannelService.class);
     private final UserController controller = new UserController(
             mock(IUserService.class),
-            mock(IModelService.class),
             mock(ILogService.class),
             abilityService,
             optionService,
