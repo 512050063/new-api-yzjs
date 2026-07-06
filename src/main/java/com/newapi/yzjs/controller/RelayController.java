@@ -137,6 +137,16 @@ public class RelayController {
         handleRelay(request, response, RelayMode.VIDEO_GENERATIONS);
     }
 
+    @PostMapping("/v1/videos/generations")
+    public void relayVideosGenerations(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.VIDEOS_GENERATIONS_PLURAL);
+    }
+
+    @PostMapping("/v1/videos")
+    public void relayVideos(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.VIDEOS);
+    }
+
     @GetMapping("/v1/video/generations/{task_id}")
     public void getVideoGenerations(HttpServletRequest httpRequest, HttpServletResponse httpResponse,@PathVariable String task_id) throws IOException {
         LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
@@ -184,6 +194,11 @@ public class RelayController {
         handleRelay(request, response, RelayMode.AUDIO_TRANSLATIONS);
     }
 
+    @PostMapping("/v1/audio/speech")
+    public void relayAudioSpeech(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.AUDIO_SPEECH);
+    }
+
     @PostMapping("/v1/images/edits")
     public void relayImagesEdits(HttpServletRequest request, HttpServletResponse response) {
         handleRelay(request, response, RelayMode.IMAGES_EDITS);
@@ -197,6 +212,11 @@ public class RelayController {
     @PostMapping("/v1/rerank")
     public void relayRerank(HttpServletRequest request, HttpServletResponse response) {
         handleRelay(request, response, RelayMode.RERANK);
+    }
+
+    @PostMapping("/v1/responses")
+    public void relayResponses(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.RESPONSES);
     }
 
     // ========== Task 3: Gemini 代理端点 ==========
@@ -213,7 +233,79 @@ public class RelayController {
         handleRelay(request, response, RelayMode.GEMINI_RELAY);
     }
 
-    // ========== Task 4: 实现端点（代理到上游渠道） ==========
+    @PostMapping("/v1beta/models/{model}:embedContent")
+    public void relayGeminiEmbedContent(HttpServletRequest request, HttpServletResponse response,
+                                        @PathVariable String model) {
+        handleRelay(request, response, RelayMode.GEMINI_EMBED);
+    }
+
+    @PostMapping("/v1beta/models/{model}:predict")
+    public void relayGeminiPredict(HttpServletRequest request, HttpServletResponse response,
+                                   @PathVariable String model) {
+        handleRelay(request, response, RelayMode.GEMINI_PREDICT);
+    }
+
+    @GetMapping("/v1beta/models")
+    public void listGeminiModels(HttpServletRequest request, HttpServletResponse response) {
+        try {
+            response.setStatus(HttpStatus.OK.value());
+            response.setContentType("application/json; charset=UTF-8");
+            
+            // 返回 Gemini 格式的模型列表
+            Map<String, Object> modelsResponse = new HashMap<>();
+            List<Map<String, Object>> models = new java.util.ArrayList<>();
+            
+            List<String> enabledModels = channelService.getEnabledModels();
+            for (String modelName : enabledModels) {
+                Map<String, Object> model = new HashMap<>();
+                model.put("name", modelName);
+                model.put("version", "001");
+                model.put("displayName", modelName);
+                model.put("description", "AI Model");
+                model.put("inputTokenLimit", 30720);
+                model.put("outputTokenLimit", 2048);
+                model.put("supportedGenerationMethods", java.util.Arrays.asList("generateContent", "countTokens"));
+                models.add(model);
+            }
+            
+            modelsResponse.put("models", models);
+            response.getWriter().write(JsonUtil.toJson(modelsResponse));
+        } catch (Exception e) {
+            log.error("Failed to list Gemini models", e);
+            sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to list models");
+        }
+    }
+
+    // ========== Task 4: 视频平台代理端点 ==========
+
+    @PostMapping("/jimeng/")
+    public void relayJimeng(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.JIMENG);
+    }
+
+    @PostMapping("/kling/")
+    public void relayKling(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.KLING);
+    }
+
+    // ========== Task 5: 实时语音占位端点 ==========
+
+    @GetMapping("/v1/realtime")
+    public void realtimePlaceholder(HttpServletRequest request, HttpServletResponse response) {
+        try {
+            response.setStatus(HttpStatus.NOT_IMPLEMENTED.value());
+            response.setContentType("application/json; charset=UTF-8");
+            Map<String, Object> errorResponse = new HashMap<>();
+            Map<String, Object> error = new HashMap<>();
+            error.put("message", "实时语音接口请使用 WebSocket 连接");
+            error.put("type", "not_implemented");
+            error.put("code", "websocket_required");
+            errorResponse.put("error", error);
+            response.getWriter().write(JsonUtil.toJson(errorResponse));
+        } catch (Exception e) {
+            log.error("Failed to send realtime placeholder response", e);
+        }
+    }
 
     // --- Files ---
     @GetMapping("/v1/files")

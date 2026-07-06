@@ -21,7 +21,15 @@ public enum RelayMode {
     BATCHES(18, "batches"),
     FINE_TUNING(19, "fine_tuning"),
     UPLOADS(20, "uploads"),
-    VECTOR_STORES(21, "vector_stores");
+    VECTOR_STORES(21, "vector_stores"),
+    AUDIO_SPEECH(22, "audio_speech"),
+    RESPONSES(23, "responses"),
+    GEMINI_EMBED(24, "gemini_embed"),
+    GEMINI_PREDICT(25, "gemini_predict"),
+    VIDEOS_GENERATIONS_PLURAL(26, "videos_generations_plural"),
+    JIMENG(27, "jimeng"),
+    KLING(28, "kling"),
+    VIDEOS(29, "videos");
 
     private final int code;
     private final String name;
