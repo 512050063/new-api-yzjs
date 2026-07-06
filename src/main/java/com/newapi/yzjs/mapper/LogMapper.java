@@ -86,4 +86,6 @@ public interface LogMapper extends BaseMapper<Log> {
                       @Param("limit") int limit);
 
     List<Log> selectPendingVideoTasks();
+
+    List<Log> selectPendingMuxTasks();
 }

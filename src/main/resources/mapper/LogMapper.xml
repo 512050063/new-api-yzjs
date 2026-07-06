@@ -232,4 +232,13 @@
           AND task_status = '0'
         ORDER BY id ASC
     </select>
+
+    <select id="selectPendingMuxTasks" resultType="com.newapi.yzjs.entity.Log">
+        SELECT * FROM logs
+        WHERE task_id IS NOT NULL
+          AND task_id != ''
+          AND task_status = '0'
+          AND model_name LIKE 'doubao-seedance%'
+        ORDER BY id ASC
+    </select>
 </mapper>
