@@ -13,15 +13,16 @@ class PricingMarketplaceSourceTest {
     private static final Path ROOT = Path.of("").toAbsolutePath();
 
     @Test
-    void publicPricingUsesEnabledModelManagementRowsAsMarketplaceSource() throws Exception {
+    void publicPricingUsesPricingRowsAsMarketplaceSource() throws Exception {
         String service = Files.readString(
                 ROOT.resolve("src/main/java/com/newapi/yzjs/service/impl/PricingServiceImpl.java"),
                 StandardCharsets.UTF_8
         );
 
-        assertThat(service).contains("buildPricingListFromEnabledModels");
-        assertThat(service).contains("List<Model> enabledModels = getEnabledModelMetadata()");
-        assertThat(service).contains("if (!enabledModels.isEmpty())");
-        assertThat(service).contains("return buildPricingListFromEnabledModels(enabledModels, pricings)");
+        assertThat(service).contains("public Page<PricingVo> getPricingPage");
+        assertThat(service).contains("LambdaQueryWrapper<Pricing> queryWrapper = buildQueryWrapper(pricingQo)");
+        assertThat(service).contains("IPage<Pricing> pricingPage = page(page, queryWrapper)");
+        assertThat(service).contains("pricingPage.getRecords().stream().map(this::convertToVo)");
+        assertThat(service).doesNotContain("buildPricingListFromEnabledModels");
     }
 }
