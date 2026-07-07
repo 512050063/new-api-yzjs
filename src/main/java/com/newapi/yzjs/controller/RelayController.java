@@ -29,7 +29,7 @@ import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IUserService;
 import com.newapi.util.JsonUtil;
 import com.newapi.util.TokenUtils;
-import com.newapi.yzjs.service.impl.LogServiceImpl;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -37,8 +37,7 @@ import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -980,6 +979,8 @@ public class RelayController {
             Object convertedRequest = adaptor.convertOpenAIRequest(request, info, openAIRequest != null ? openAIRequest : requestBody);
             Object upstreamResponse = adaptor.doRequest(request, response, info, convertedRequest);
 
+            log.info("[{}] doRequest completed, upstreamResponse: {}", requestId, upstreamResponse != null ? "not null" : "null");
+
             if (upstreamResponse != null) {
                 String body = (String) adaptor.doResponse(request, response, info, upstreamResponse);
                 JSONObject jsonObject = JSONUtil.parseObj(body);
@@ -991,22 +992,27 @@ public class RelayController {
 
             // 获取实际 usage 信息
             Usage actualUsage = info.getUsage();
+            log.info("[{}] After stream, info.getUsage(): {}", requestId, actualUsage != null ? 
+                    "prompt=" + actualUsage.getPromptTokens() + ", completion=" + actualUsage.getCompletionTokens() : "null");
+            
             if (actualUsage == null) {
                 actualUsage = estimatedUsage;
+                log.info("[{}] Using estimated usage: prompt={}, completion={}", requestId, 
+                        estimatedUsage.getPromptTokens(), estimatedUsage.getCompletionTokens());
             }
             logRecord.setPromptTokens(actualUsage.getPromptTokens());
             logRecord.setCompletionTokens(actualUsage.getCompletionTokens());
+            log.info("[{}] Set logRecord tokens: prompt={}, completion={}", requestId, 
+                    logRecord.getPromptTokens(), logRecord.getCompletionTokens());
 
             // 计算实际配额和结算
-            BigDecimal actualQuota = BigDecimal.ONE;
+            BigDecimal actualQuota = BigDecimal.ZERO;
             TextQuotaSummary actualSummary = null;
-            if (Boolean.TRUE.equals(unlimitedQuota)) {
-                actualSummary = billingService.calculateTextQuotaSummary(pricing, actualUsage, BigDecimal.ONE);
-                actualQuota = actualSummary.getQuota();
-                
-                // 后结算
-                billingService.settle(userId, tokenId, actualQuota, preConsumedQuota, null);
-            }
+            actualSummary = billingService.calculateTextQuotaSummary(pricing, actualUsage, BigDecimal.ONE);
+            actualQuota = actualSummary.getQuota();
+
+            // 后结算
+            billingService.settle(userId, tokenId, actualQuota, preConsumedQuota, null);
 
             // 生成 other 信息
             String otherInfo = JsonUtil.toJson(pricing);;
@@ -1025,6 +1031,14 @@ public class RelayController {
             }
             logRecord.setContent("Error: " + e.getMessage());
             logRecord.setQuota(BigDecimal.ZERO);
+            
+            // 确保 token 字段有值（即使发生异常）
+            if (logRecord.getPromptTokens() == null) {
+                logRecord.setPromptTokens(0);
+            }
+            if (logRecord.getCompletionTokens() == null) {
+                logRecord.setCompletionTokens(0);
+            }
             
             // 出错时退还预扣费
             try {

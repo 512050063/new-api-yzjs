@@ -13,8 +13,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 public class ClaudeAdaptor extends BaseChannelAdaptor {
@@ -231,5 +239,121 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
     @Override
     public String getChannelName() {
         return "Claude";
+    }
+
+    @Override
+    protected void doStreamRequest(String url, HttpHeaders headers, Object body,
+                                   HttpServletResponse response, RelayInfo info) throws Exception {
+        String jsonBody;
+        if (body instanceof String) {
+            jsonBody = (String) body;
+        } else {
+            jsonBody = JsonUtil.toJson(body);
+        }
+
+        HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .POST(HttpRequest.BodyPublishers.ofString(jsonBody, java.nio.charset.StandardCharsets.UTF_8));
+
+        for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
+            for (String value : entry.getValue()) {
+                requestBuilder.header(entry.getKey(), value);
+            }
+        }
+
+        HttpRequest request = requestBuilder.build();
+
+        HttpResponse<InputStream> httpResponse = httpClient.send(request,
+                HttpResponse.BodyHandlers.ofInputStream());
+
+        response.setStatus(httpResponse.statusCode());
+
+        for (Map.Entry<String, List<String>> header : httpResponse.headers().map().entrySet()) {
+            String headerName = header.getKey();
+            if (!"Content-Length".equalsIgnoreCase(headerName) &&
+                !"Transfer-Encoding".equalsIgnoreCase(headerName)) {
+                for (String value : header.getValue()) {
+                    if (value != null) {
+                        response.addHeader(headerName, value);
+                    }
+                }
+            }
+        }
+
+        response.setContentType("text/event-stream");
+        response.setCharacterEncoding("UTF-8");
+        response.setHeader("Cache-Control", "no-cache");
+        response.setHeader("Connection", "keep-alive");
+
+        info.setFirstResponseTime();
+
+        StringBuilder streamResponseBuilder = new StringBuilder();
+        int lineCount = 0;
+        Integer inputTokens = null;
+        Integer outputTokens = null;
+
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(httpResponse.body(), java.nio.charset.StandardCharsets.UTF_8));
+             PrintWriter writer = response.getWriter()) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                writer.println(line);
+                writer.flush();
+                lineCount++;
+                info.incrementReceivedResponseCount();
+
+                if (streamResponseBuilder.length() > 0) {
+                    streamResponseBuilder.append("\n");
+                }
+                streamResponseBuilder.append(line);
+
+                // 解析 Claude SSE 数据中的 usage 信息
+                if (line.startsWith("data:") && line.contains("input_tokens")) {
+                    String data = line.substring(5);
+                    try {
+                        cn.hutool.json.JSONObject jsonData = cn.hutool.json.JSONUtil.parseObj(data);
+                        String type = jsonData.getStr("type");
+
+                        // 从 message_start 提取 input_tokens
+                        if ("message_start".equals(type)) {
+                            cn.hutool.json.JSONObject message = jsonData.getJSONObject("message");
+                            if (message != null && message.containsKey("usage")) {
+                                cn.hutool.json.JSONObject usageJson = message.getJSONObject("usage");
+                                if (usageJson != null) {
+                                    inputTokens = usageJson.getInt("input_tokens");
+                                    log.info("[{}] Parsed Claude input_tokens: {}", info.getRequestId(), inputTokens);
+                                }
+                            }
+                        }
+
+                        // 从 message_delta 提取 output_tokens
+                        if ("message_delta".equals(type)) {
+                            cn.hutool.json.JSONObject usageJson = jsonData.getJSONObject("usage");
+                            if (usageJson != null) {
+                                outputTokens = usageJson.getInt("output_tokens");
+                                log.info("[{}] Parsed Claude output_tokens: {}", info.getRequestId(), outputTokens);
+                            }
+                        }
+                    } catch (Exception e) {
+                        log.debug("[{}] Failed to parse Claude SSE data: {}", info.getRequestId(), e.getMessage());
+                    }
+                }
+            }
+            log.info("[{}] Claude stream completed, sent {} lines to client", info.getRequestId(), lineCount);
+        }
+
+        // 组合成完整的 Usage 对象
+        if (inputTokens != null || outputTokens != null) {
+            Usage streamUsage = new Usage();
+            streamUsage.setPromptTokens(inputTokens != null ? inputTokens : 0);
+            streamUsage.setCompletionTokens(outputTokens != null ? outputTokens : 0);
+            streamUsage.setTotalTokens((inputTokens != null ? inputTokens : 0) + (outputTokens != null ? outputTokens : 0));
+            info.setUsage(streamUsage);
+            log.info("[{}] Set Claude stream usage to RelayInfo: prompt={}, completion={}, total={}",
+                    info.getRequestId(), streamUsage.getPromptTokens(),
+                    streamUsage.getCompletionTokens(), streamUsage.getTotalTokens());
+        } else {
+            log.warn("[{}] No usage found in Claude stream response, will use estimated usage", info.getRequestId());
+        }
     }
 }

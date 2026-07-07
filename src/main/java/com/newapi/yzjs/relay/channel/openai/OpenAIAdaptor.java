@@ -186,6 +186,15 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
             if (req.getModel() != null && info.getUpstreamModelName() != null) {
                 req.setModel(info.getUpstreamModelName());
             }
+            // 对于流式请求，自动添加 stream_options.include_usage = true
+            // 这样上游会在流的最后一个事件中返回 usage 信息
+            if (req.isStream()) {
+                if (req.getStreamOptions() == null) {
+                    req.setStreamOptions(new com.newapi.yzjs.dto.openai.StreamOptions());
+                }
+                req.getStreamOptions().setIncludeUsage(true);
+                log.info("[{}] Set stream_options.include_usage=true for stream usage tracking", info.getRequestId());
+            }
             return req;
         }
         return openAIRequest;
@@ -285,7 +294,9 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         info.setFirstResponseTime();
 
         StringBuilder streamResponseBuilder = new StringBuilder();
+        StringBuilder contentBuilder = new StringBuilder(); // 用于收集输出内容
         int lineCount = 0;
+        Usage streamUsage = null;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(httpResponse.body(), StandardCharsets.UTF_8));
              PrintWriter writer = response.getWriter()) {
@@ -301,10 +312,85 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
                     streamResponseBuilder.append("\n");
                 }
                 streamResponseBuilder.append(line);
+
+                // 解析 SSE 数据中的 usage 信息和内容
+                if (line.startsWith("data:") && line.contains("completion_tokens")) {
+                    String data = line.substring(5);
+                    if (!"[DONE]".equals(data)) {
+                        try {
+                            // 使用 cn.hutool.json.JSONObject 解析
+                            cn.hutool.json.JSONObject jsonData = cn.hutool.json.JSONUtil.parseObj(data);
+                            
+                            // 解析 usage 信息
+                            if (jsonData.containsKey("usage")) {
+                                cn.hutool.json.JSONObject usageJson = jsonData.getJSONObject("usage");
+                                if (usageJson != null) {
+                                    streamUsage = new Usage();
+                                    streamUsage.setPromptTokens(usageJson.getInt("prompt_tokens"));
+                                    streamUsage.setCompletionTokens(usageJson.getInt("completion_tokens"));
+                                    streamUsage.setTotalTokens(usageJson.getInt("total_tokens"));
+                                    log.info("[{}] Parsed stream usage: prompt={}, completion={}, total={}",
+                                            info.getRequestId(),
+                                            streamUsage.getPromptTokens(),
+                                            streamUsage.getCompletionTokens(),
+                                            streamUsage.getTotalTokens());
+                                }
+                            }
+                            
+                            // 收集输出内容（用于估算 completion tokens）
+                            if (jsonData.containsKey("choices")) {
+                                cn.hutool.json.JSONArray choices = jsonData.getJSONArray("choices");
+                                if (choices != null && !choices.isEmpty()) {
+                                    cn.hutool.json.JSONObject choice = choices.getJSONObject(0);
+                                    if (choice != null && choice.containsKey("delta")) {
+                                        cn.hutool.json.JSONObject delta = choice.getJSONObject("delta");
+                                        if (delta != null && delta.containsKey("content")) {
+                                            String content = delta.getStr("content");
+                                            if (content != null) {
+                                                contentBuilder.append(content);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Exception e) {
+                            // 忽略解析错误，继续处理下一行
+                            log.debug("[{}] Failed to parse SSE data: {}", info.getRequestId(), e.getMessage());
+                        }
+                    }
+                }
             }
             log.info("[{}] Stream completed, sent {} lines to client", info.getRequestId(), lineCount);
         }
-        
+
+        // 设置解析后的 usage 到 RelayInfo
+        if (streamUsage != null && streamUsage.getCompletionTokens() != null && streamUsage.getCompletionTokens() > 0) {
+            info.setUsage(streamUsage);
+            log.info("[{}] Set stream usage to RelayInfo", info.getRequestId());
+        } else {
+            // 如果上游没有返回 usage 或 completion_tokens 为 0，从内容中估算
+            String outputContent = contentBuilder.toString();
+            int estimatedCompletionTokens = estimateTokenCount(outputContent);
+            
+            if (streamUsage != null && streamUsage.getPromptTokens() != null) {
+                // 有 prompt_tokens，只估算 completion_tokens
+                streamUsage.setCompletionTokens(estimatedCompletionTokens);
+                streamUsage.setTotalTokens(streamUsage.getPromptTokens() + estimatedCompletionTokens);
+                info.setUsage(streamUsage);
+                log.info("[{}] Estimated completion tokens from content: {} (content length: {})", 
+                        info.getRequestId(), estimatedCompletionTokens, outputContent.length());
+            } else {
+                // 完全没有 usage 信息，创建一个新的 Usage 对象
+                streamUsage = new Usage();
+                streamUsage.setPromptTokens(0); // prompt tokens 需要从请求中计算，这里暂时设为 0
+                streamUsage.setCompletionTokens(estimatedCompletionTokens);
+                streamUsage.setTotalTokens(estimatedCompletionTokens);
+                info.setUsage(streamUsage);
+                log.info("[{}] Fully estimated usage from content: prompt=0, completion={}, total={}", 
+                        info.getRequestId(), estimatedCompletionTokens, estimatedCompletionTokens);
+            }
+        }
+
         // 保存流式响应到 RelayInfo
 //        info.setResponseBody(streamResponseBuilder.toString());
     }
@@ -361,6 +447,33 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
     @Override
     public String getChannelName() {
         return "OpenAI";
+    }
+
+    /**
+     * 估算文本的 token 数量
+     * 使用简单的启发式方法：英文约 4 字符/token，中文约 2 字符/token
+     */
+    private int estimateTokenCount(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0;
+        }
+        
+        int chineseChars = 0;
+        int otherChars = 0;
+        
+        for (char c : text.toCharArray()) {
+            if (Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN) {
+                chineseChars++;
+            } else if (!Character.isWhitespace(c)) {
+                otherChars++;
+            }
+        }
+        
+        // 中文：约 2 字符/token，英文：约 4 字符/token
+        int estimatedTokens = (chineseChars / 2) + (otherChars / 4);
+        
+        // 至少返回 1 个 token（如果有内容）
+        return Math.max(1, estimatedTokens);
     }
 
     public String getApiKey() {
