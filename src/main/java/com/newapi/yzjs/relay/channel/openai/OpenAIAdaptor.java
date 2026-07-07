@@ -150,7 +150,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         }
 
         if (apiType == ApiType.YOUDAO) {
-            return baseUrl + "/llmgateway/api/v1/chat/completions";
+            return baseUrl + "llmgateway/api/v1/chat/completions";
         }
         // OpenAI compatible types (most types)
         if (path.contains("/chat/completions")) {
