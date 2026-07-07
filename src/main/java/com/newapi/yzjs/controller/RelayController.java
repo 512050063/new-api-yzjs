@@ -873,7 +873,7 @@ public class RelayController {
         logRecord.setType(Constants.LOG_TYPE_CONSUME);
         logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
 
-        BigDecimal preConsumedQuota = BigDecimal.ZERO;
+        BigDecimal preConsumedQuota = BigDecimal.ONE;
         Usage estimatedUsage = new Usage();
         estimatedUsage.setPromptTokens(100);
         estimatedUsage.setCompletionTokens(50);
