@@ -55,7 +55,8 @@ public enum ApiType {
     SORA(55, "Sora"),
     REPLICATE(56, "Replicate"),
     CODEX(57, "Codex"),
-    YOUDAO(58, "youdao")
+    YOUDAO(58, "youdao"),
+    SEEDANCE(59, "Seedance"),
     ;
 
     private final int code;

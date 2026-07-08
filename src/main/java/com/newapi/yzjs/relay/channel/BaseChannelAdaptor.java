@@ -5,6 +5,7 @@ import com.newapi.yzjs.entity.Channel;
 
 import com.newapi.util.JsonUtil;
 import com.newapi.yzjs.relay.common.RelayInfo;
+import com.newapi.yzjs.relay.constant.ApiType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -40,11 +41,9 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
 
     protected String getBaseUrl() {
         String baseUrl = channel.getBaseUrl();
+
         if (baseUrl == null || baseUrl.isEmpty()) {
             return getDefaultBaseUrl();
-        }
-        if (!baseUrl.endsWith("/")) {
-            baseUrl = baseUrl + "/";
         }
         return baseUrl;
     }

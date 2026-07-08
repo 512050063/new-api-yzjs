@@ -325,7 +325,7 @@ public class RelayController {
             // 读取请求体
             request.setCharacterEncoding("UTF-8");
             String requestBody = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
-            
+
             if (requestBody == null || requestBody.isEmpty()) {
                 sendMuxError(response, HttpStatus.BAD_REQUEST, "请求体不能为空");
                 return;
@@ -333,7 +333,7 @@ public class RelayController {
 
             JSONObject requestJson = JSONUtil.parseObj(requestBody);
             String modelName = requestJson.getStr("model");
-            
+
             if (modelName == null || modelName.isEmpty()) {
                 sendMuxError(response, HttpStatus.BAD_REQUEST, "model 参数不能为空");
                 return;
@@ -355,8 +355,8 @@ public class RelayController {
             logRecord.setChannelId(channel.getId());
             logRecord.setChannelName(channel.getName());
 
-            log.info("[{}] MUX Video relay: {} {} -> Channel: {}, Model: {}", 
-                requestId, request.getMethod(), request.getRequestURI(), 
+            log.info("[{}] MUX Video relay: {} {} -> Channel: {}, Model: {}",
+                requestId, request.getMethod(), request.getRequestURI(),
                 channel.getName(), modelName);
 
             // 获取定价信息
@@ -394,10 +394,10 @@ public class RelayController {
             // 转发请求到上游 MUX API
             String baseUrl = channel.getBaseUrl();
             String path = request.getRequestURI().replace("/token-api", "");
-            
+
             OkHttpClient client = new OkHttpClient();
             okhttp3.Request upstreamRequest = new okhttp3.Request.Builder()
-                    .url(baseUrl + path)
+                    .url(baseUrl +"/api"+ path)
                     .addHeader("Authorization", "Bearer " + channel.getKey())
                     .addHeader("Content-Type", "application/json")
                     .post(okhttp3.RequestBody.create(requestBody, okhttp3.MediaType.parse("application/json")))
@@ -408,14 +408,14 @@ public class RelayController {
                 if (upstreamResponse.body() != null) {
                     upstreamResponseBody = upstreamResponse.body().string();
                 }
-                
+
                 if (!upstreamResponse.isSuccessful()) {
                     log.error("[{}] Upstream MUX API error: {}", requestId, upstreamResponse.code());
                     sendMuxError(response, HttpStatus.BAD_GATEWAY, "上游 API 请求失败: " + upstreamResponse.code());
                     logRecord.setQuota(BigDecimal.ZERO);
                     logRecord.setContent("上游 API 请求失败");
                     logService.recordLog(logRecord);
-                    
+
                     // 退还预扣费
                     if (!Boolean.TRUE.equals(unlimitedQuota) && preConsumedQuota.compareTo(BigDecimal.ZERO) > 0) {
                         billingService.refund(userId, tokenId, preConsumedQuota, null);
@@ -427,14 +427,14 @@ public class RelayController {
             // 解析响应获取 task_id
             JSONObject responseJson = JSONUtil.parseObj(upstreamResponseBody);
             String taskId = responseJson.getStr("task_id");
-            
+
             if (taskId == null || taskId.isEmpty()) {
                 log.error("[{}] No task_id in response", requestId);
                 sendMuxError(response, HttpStatus.BAD_GATEWAY, "上游响应缺少 task_id");
                 logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("上游响应缺少 task_id");
                 logService.recordLog(logRecord);
-                
+
                 // 退还预扣费
                 if (!Boolean.TRUE.equals(unlimitedQuota) && preConsumedQuota.compareTo(BigDecimal.ZERO) > 0) {
                     billingService.refund(userId, tokenId, preConsumedQuota, null);
@@ -445,13 +445,13 @@ public class RelayController {
             logRecord.setTaskId(taskId);
             logRecord.setTask_status("0"); // 未执行
             logRecord.setOther(JsonUtil.toJson(pricing));
-            
+
             long useTime = (System.currentTimeMillis() - startTime) / 1000;
             logRecord.setUseTime((int) useTime);
             logRecord.setPromptTokens(0);
             logRecord.setCompletionTokens(0);
             logRecord.setQuota(preConsumedQuota);
-            
+
             // 保存日志
             logService.recordConsumeLog(logRecord);
 
@@ -469,17 +469,17 @@ public class RelayController {
             }
             logRecord.setContent("Error: " + e.getMessage());
             logRecord.setQuota(BigDecimal.ZERO);
-            
+
             // 出错时退还预扣费
             try {
                 Long userId = (Long) request.getAttribute("user_id");
                 Long tokenId = (Long) request.getAttribute("token_id");
                 Boolean unlimitedQuota = (Boolean) request.getAttribute("token_unlimited_quota");
-                
+
                 if (!Boolean.TRUE.equals(unlimitedQuota) && preConsumedQuota.compareTo(BigDecimal.ZERO) > 0) {
                     billingService.refund(userId, tokenId, preConsumedQuota, null);
                 }
-                
+
                 logService.recordLog(logRecord);
             } catch (Exception ex) {
                 log.error("Failed to save log or refund: {}", ex.getMessage());
@@ -518,7 +518,7 @@ public class RelayController {
             String baseUrl = channel.getBaseUrl();
             
             okhttp3.Request upstreamRequest = new okhttp3.Request.Builder()
-                    .url(baseUrl + path)
+                    .url(baseUrl +"/api" +path)
                     .addHeader("Authorization", "Bearer " + channel.getKey())
                     .get()
                     .build();
@@ -577,7 +577,7 @@ public class RelayController {
             String baseUrl = channel.getBaseUrl();
 
             okhttp3.Request upstreamRequest = new okhttp3.Request.Builder()
-                    .url(baseUrl + path)
+                    .url(baseUrl +"/api" +path)
                     .addHeader("Authorization", "Bearer " + channel.getKey())
                     .get()
                     .build();

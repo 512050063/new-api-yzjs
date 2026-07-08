@@ -1,5 +1,8 @@
 package com.newapi.yzjs.relay.channel.openai;
 
+import cn.hutool.json.JSONArray;
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
 import com.newapi.yzjs.dto.openai.*;
 
 
@@ -92,6 +95,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
             case REPLICATE -> "https://api.replicate.com/v1/";
             case CODEX -> "https://api.openai.com/v1/";
             case YOUDAO -> "https://openapi.youdao.com";
+            case SEEDANCE -> "https://www.muxtech.cc";
         };
     }
 
@@ -152,9 +156,14 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         if (apiType == ApiType.YOUDAO) {
             return baseUrl + "llmgateway/api/v1/chat/completions";
         }
+
         // OpenAI compatible types (most types)
         if (path.contains("/chat/completions")) {
             return baseUrl + "chat/completions";
+        }
+
+        if (path.contains("v3/contents/generations/tasks") && apiType == ApiType.SEEDANCE) {
+            return baseUrl + "/api"+path;
         }
         if (path.contains("/completions")) {
             return baseUrl + "completions";
@@ -190,7 +199,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
             // 这样上游会在流的最后一个事件中返回 usage 信息
             if (req.isStream()) {
                 if (req.getStreamOptions() == null) {
-                    req.setStreamOptions(new com.newapi.yzjs.dto.openai.StreamOptions());
+                    req.setStreamOptions(new StreamOptions());
                 }
                 req.getStreamOptions().setIncludeUsage(true);
                 log.info("[{}] Set stream_options.include_usage=true for stream usage tracking", info.getRequestId());
@@ -222,6 +231,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         }
 
         try {
+            log.info("[{}] requestBody", requestBody);
             ResponseEntity<String> resp = doHttpPost(url, headers, requestBody);
             return resp;
         } catch (HttpClientErrorException e) {
@@ -319,11 +329,11 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
                     if (!"[DONE]".equals(data)) {
                         try {
                             // 使用 cn.hutool.json.JSONObject 解析
-                            cn.hutool.json.JSONObject jsonData = cn.hutool.json.JSONUtil.parseObj(data);
+                            JSONObject jsonData = JSONUtil.parseObj(data);
                             
                             // 解析 usage 信息
                             if (jsonData.containsKey("usage")) {
-                                cn.hutool.json.JSONObject usageJson = jsonData.getJSONObject("usage");
+                                JSONObject usageJson = jsonData.getJSONObject("usage");
                                 if (usageJson != null) {
                                     streamUsage = new Usage();
                                     streamUsage.setPromptTokens(usageJson.getInt("prompt_tokens"));
@@ -339,11 +349,11 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
                             
                             // 收集输出内容（用于估算 completion tokens）
                             if (jsonData.containsKey("choices")) {
-                                cn.hutool.json.JSONArray choices = jsonData.getJSONArray("choices");
+                                JSONArray choices = jsonData.getJSONArray("choices");
                                 if (choices != null && !choices.isEmpty()) {
-                                    cn.hutool.json.JSONObject choice = choices.getJSONObject(0);
+                                    JSONObject choice = choices.getJSONObject(0);
                                     if (choice != null && choice.containsKey("delta")) {
-                                        cn.hutool.json.JSONObject delta = choice.getJSONObject("delta");
+                                        JSONObject delta = choice.getJSONObject("delta");
                                         if (delta != null && delta.containsKey("content")) {
                                             String content = delta.getStr("content");
                                             if (content != null) {
