@@ -2,6 +2,7 @@ package com.newapi.payment.kit;
 
 
 import com.newapi.payment.entity.AfterSale;
+import com.newapi.payment.entity.Recharge;
 import com.newapi.payment.entity.RefundLog;
 import com.newapi.payment.entity.enums.PaymentMethodEnum;
 import com.newapi.yzjs.util.SnowFlake;
@@ -23,14 +24,6 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class RefundSupport {
     /**
-     * 店铺流水
-     */
-//    @Autowired
-//    private StoreFlowService storeFlowService;
-
-
-
-    /**
      * 退款通知
      *
      * @param paymentMethodEnum 支付渠道
@@ -41,6 +34,29 @@ public class RefundSupport {
         //获取支付插件
         Payment payment = (Payment) SpringContextUtil.getBean(paymentMethodEnum.getPlugin());
         payment.refundNotify(request);
+    }
+
+
+    /**
+     * 售后退款
+     *
+     * @param recharge
+     */
+    public void refund(Recharge recharge) {
+        RefundLog refundLog = RefundLog.builder()
+                .isRefund(false)
+                .totalAmount(recharge.getRechargeMoney())
+                .payPrice(recharge.getRechargeMoney())
+                .paymentName(recharge.getRechargeWay())
+                .afterSaleNo(recharge.getRechargeSn())
+                .paymentReceivableNo(recharge.getReceivableNo())
+                .outOrderNo("AF" + SnowFlake.getIdStr())
+                .orderSn(recharge.getRechargeSn())
+                .refundReason(recharge.getReason())
+                .build();
+        PaymentMethodEnum paymentMethodEnum = PaymentMethodEnum.paymentNameOf(recharge.getRechargeWay());
+        Payment payment = (Payment) SpringContextUtil.getBean(paymentMethodEnum.getPlugin());
+        payment.refund(refundLog);
     }
 
 }

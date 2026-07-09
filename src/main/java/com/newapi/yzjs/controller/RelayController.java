@@ -546,6 +546,11 @@ public class RelayController {
         }
     }
 
+    @GetMapping("/v3/contents/generations/tasks/callback/result")
+    public void getMuxVideoTaskCallbackResult(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+
+    }
+
     /**
      * 下载 MUX 视频任务结果
      * GET /v3/contents/generations/tasks/{task_id}/result

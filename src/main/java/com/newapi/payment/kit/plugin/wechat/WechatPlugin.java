@@ -6,6 +6,7 @@ import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.newapi.payment.entity.Recharge;
 import com.newapi.payment.entity.RefundLog;
 import com.newapi.payment.entity.Setting;
 import com.newapi.payment.entity.enums.PaymentMethodEnum;
@@ -27,9 +28,12 @@ import com.newapi.payment.kit.plugin.wechat.enums.WechatApiEnum;
 import com.newapi.payment.kit.plugin.wechat.enums.WechatDomain;
 import com.newapi.payment.kit.plugin.wechat.model.*;
 import com.newapi.payment.service.PaymentService;
+import com.newapi.payment.service.RechargeService;
 import com.newapi.payment.service.RefundLogService;
 import com.newapi.payment.service.SettingService;
 import com.newapi.yzjs.common.Result;
+import com.newapi.yzjs.entity.User;
+import com.newapi.yzjs.service.IUserService;
 import com.newapi.yzjs.util.CurrencyUtil;
 import com.newapi.yzjs.util.SnowFlake;
 import com.newapi.yzjs.util.StringUtils;
@@ -40,9 +44,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.PublicKey;
 import java.util.Map;
+
+import static com.newapi.payment.entity.enums.PayStatusEnum.REFUND;
+import static com.newapi.payment.entity.enums.PayStatusEnum.REFUND_FAIL;
 
 /**
  * 微信支付
@@ -65,6 +73,9 @@ public class WechatPlugin implements Payment {
     @Autowired
     private PaymentService paymentService;
   ;
+
+    @Autowired
+    private RechargeService rechargeService;
     /**
      * 退款日志
      */
@@ -76,7 +87,8 @@ public class WechatPlugin implements Payment {
     @Autowired
     private SettingService settingService;
 
-
+    @Autowired
+    private IUserService userService;
 
 
     @Override
@@ -552,6 +564,14 @@ public class WechatPlugin implements Payment {
                     refundLog.setReceivableNo(refundId);
                     refundLogService.saveOrUpdate(refundLog);
                 }
+                LambdaQueryWrapper<Recharge> rechargeLambdaQueryWrapper = new LambdaQueryWrapper<>();
+                rechargeLambdaQueryWrapper.eq(Recharge::getReceivableNo, transactionId);
+                Recharge recharge  = rechargeService.getOne(rechargeLambdaQueryWrapper);
+                if (recharge != null) {
+                    recharge.setPayStatus(REFUND.name());
+                    rechargeService.updateById(recharge);
+                }
+
 
             } else {
                 log.info("退款失败 {}", plainText);
@@ -565,6 +585,17 @@ public class WechatPlugin implements Payment {
                     refundLog.setReceivableNo(refundId);
                     refundLog.setErrorMessage(ciphertext.getStr("summary"));
                     refundLogService.saveOrUpdate(refundLog);
+                }
+                LambdaQueryWrapper<Recharge> rechargeLambdaQueryWrapper = new LambdaQueryWrapper<>();
+                rechargeLambdaQueryWrapper.eq(Recharge::getReceivableNo, transactionId);
+                Recharge recharge  = rechargeService.getOne(rechargeLambdaQueryWrapper);
+                if (recharge != null) {
+                    recharge.setPayStatus(REFUND_FAIL.name());
+                    rechargeService.updateById(recharge);
+                    User user = userService.getById(recharge.getUserId());
+                    user.setQuota(user.getQuota().add(new BigDecimal(recharge.getRechargeMoney())));
+                    userService.updateById(user);
+
                 }
             }
         } catch (Exception e) {

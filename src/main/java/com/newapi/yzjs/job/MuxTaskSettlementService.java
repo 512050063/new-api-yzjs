@@ -118,7 +118,7 @@ public class MuxTaskSettlementService {
         }
 
         // 2. 构造请求 URL - 使用 MUX API 路径
-        String url = baseUrl + "/v3/contents/generations/tasks/" + taskId;
+        String url = baseUrl + "/api/v3/contents/generations/tasks/" + taskId;
 
         // 3. 发送 GET 请求查询任务状态
         Request request = new Request.Builder()

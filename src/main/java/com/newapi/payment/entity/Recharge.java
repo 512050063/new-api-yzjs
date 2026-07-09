@@ -60,6 +60,8 @@ public class Recharge extends BaseEntity {
     @TableField("pay_time")
     private Date payTime;
 
+    private String reason;
+
     public Recharge(String rechargeSn, String userId, String userName, Double money) {
         this.rechargeSn = rechargeSn;
         this.userId = userId;
