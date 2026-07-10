@@ -28,8 +28,6 @@ import java.util.stream.Collectors;
 @Service
 public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> implements IPricingService {
 
-    @Autowired
-    private IAbilityService abilityService;
 
     @Autowired
     private IOptionService optionService;

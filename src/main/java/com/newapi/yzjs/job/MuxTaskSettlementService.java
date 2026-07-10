@@ -188,14 +188,14 @@ public class MuxTaskSettlementService {
         try {
             // 提取 usage 信息
             JSONObject dataData = data.getJSONObject("data");
-            Long totalTokens = null;
+            Integer totalTokens = null;
 
             if (dataData != null) {
                 JSONObject metadata = dataData.getJSONObject("metadata");
                 if (metadata != null) {
                     JSONObject usage = metadata.getJSONObject("usage");
                     if (usage != null) {
-                        totalTokens = usage.getLong("total_tokens");
+                        totalTokens = usage.getInt("total_tokens");
                     }
                 }
             }
@@ -218,6 +218,7 @@ public class MuxTaskSettlementService {
             );
 
             // 更新日志记录
+            logEntry.setCompletionTokens(totalTokens);
             logEntry.setQuota(actualQuota);
             logEntry.setTask_status("1"); // 已执行
             logEntry.setContent("MUX 视频生成成功，实际 quota: " + actualQuota + ", 差额：" + delta);
@@ -293,7 +294,7 @@ public class MuxTaskSettlementService {
      * @param totalTokens 总 token 数（从 MUX API 响应中提取）
      * @return 实际 quota
      */
-    private BigDecimal calculateActualQuota(Log logEntry, Long totalTokens) {
+    private BigDecimal calculateActualQuota(Log logEntry, Integer totalTokens) {
         String other = logEntry.getOther();
 
         if (other == null || other.isEmpty()) {

@@ -333,6 +333,7 @@ public class RelayController {
 
             JSONObject requestJson = JSONUtil.parseObj(requestBody);
             String modelName = requestJson.getStr("model");
+            requestJson.set("request_id", requestId);
 
             if (modelName == null || modelName.isEmpty()) {
                 sendMuxError(response, HttpStatus.BAD_REQUEST, "model 参数不能为空");
@@ -352,6 +353,7 @@ public class RelayController {
                 return;
             }
 
+
             logRecord.setChannelId(channel.getId());
             logRecord.setChannelName(channel.getName());
 
@@ -359,8 +361,11 @@ public class RelayController {
                 requestId, request.getMethod(), request.getRequestURI(),
                 channel.getName(), modelName);
 
-            // 获取定价信息
             User user = userService.getById(userId);
+            if (user.getQuota().compareTo(BigDecimal.ZERO) <0) {
+                sendMuxError(response, HttpStatus.PAYMENT_REQUIRED, "账户余额不足");
+            }
+            // 获取定价信息
             Boolean unlimitedQuota = (Boolean) request.getAttribute("token_unlimited_quota");
 
             Pricing pricing = billingService.getPricing(modelName);
@@ -400,7 +405,7 @@ public class RelayController {
                     .url(baseUrl +"/api"+ path)
                     .addHeader("Authorization", "Bearer " + channel.getKey())
                     .addHeader("Content-Type", "application/json")
-                    .post(okhttp3.RequestBody.create(requestBody, okhttp3.MediaType.parse("application/json")))
+                    .post(okhttp3.RequestBody.create(JSONUtil.toJsonStr(requestJson), okhttp3.MediaType.parse("application/json")))
                     .build();
 
             String upstreamResponseBody = null;
@@ -950,6 +955,10 @@ public class RelayController {
                 channel.getName(), modelName);
 
             User user = userService.getById(userId);
+            if (user.getQuota().compareTo(BigDecimal.ZERO) <0) {
+                sendMuxError(response, HttpStatus.PAYMENT_REQUIRED, "账户余额不足");
+            }
+
             Boolean unlimitedQuota = (Boolean) request.getAttribute("token_unlimited_quota");
 
             // 获取定价信息

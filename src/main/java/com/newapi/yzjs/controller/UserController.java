@@ -19,10 +19,7 @@ import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
 
 import com.newapi.yzjs.security.SecurityUtils;
-import com.newapi.yzjs.service.IAbilityService;
-import com.newapi.yzjs.service.ILogService;
-import com.newapi.yzjs.service.IOptionService;
-import com.newapi.yzjs.service.IUserService;
+import com.newapi.yzjs.service.*;
 import com.newapi.yzjs.service.impl.CaptchaService;
 import com.newapi.yzjs.service.impl.EmailService;
 import com.newapi.yzjs.service.impl.EmailVerificationService;
@@ -48,12 +45,13 @@ public class UserController {
     private final IUserService userService;
 
     private final ILogService logService;
-    private final IAbilityService abilityService;
+
     private final IOptionService optionService;
-    private final com.newapi.yzjs.service.IChannelService channelService;
+    private final IChannelService channelService;
     private final CaptchaService captchaService;
     private final EmailVerificationService emailVerificationService;
     private final EmailService emailService;
+    private final IPricingService pricingService;
 
     @Operation(summary = "用户登录")
     @PostMapping("/login")
@@ -347,23 +345,7 @@ public class UserController {
     @GetMapping("/models")
     public Result<List<String>> getUserModels() {
         Long userId = SecurityUtils.getCurrentUserId();
-        
-        String userGroup = null;
-        if (userId != null) {
-            User user = userService.getById(userId);
-            if (user != null) {
-                userGroup = user.getGroup();
-            }
-        }
-
-        Map<String, String> userUsableGroups = getUserUsableGroups(userGroup);
         Set<String> models = new LinkedHashSet<>();
-
-        for (String group : userUsableGroups.keySet()) {
-            List<String> groupModels = abilityService.getEnabledModelsByGroup(group);
-            models.addAll(groupModels);
-        }
-
         // If no models from abilities, get models from enabled channels
         if (models.isEmpty()) {
             List<Channel> enabledChannels = channelService.getEnabledChannels();
@@ -378,7 +360,6 @@ public class UserController {
                 }
             }
         }
-
         return Result.ok(new ArrayList<>(models));
     }
 

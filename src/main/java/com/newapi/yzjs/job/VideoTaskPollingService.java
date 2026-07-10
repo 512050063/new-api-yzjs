@@ -199,7 +199,7 @@ public class VideoTaskPollingService {
 
             String videoUrl = dataData.getStr("url");
             JSONObject metadata = dataData.getJSONObject("metadata");
-            Long outToken = metadata != null ? data.getLong("quota") : null;
+            Integer outToken = metadata != null ? data.getInt("quota") : null;
 
             log.info("[VideoTaskPolling] 任务成功，taskId={}, videoUrl={}, quota={}",
                     taskId, videoUrl, outToken);
@@ -211,6 +211,7 @@ public class VideoTaskPollingService {
             boolean quotaDeducted = deductUserQuota(logEntry.getUserId(), quota);
 
             // 更新日志记录
+            logEntry.setCompletionTokens(outToken);
             logEntry.setQuota(quota);
             logEntry.setTask_status("1"); // 已执行
             logEntry.setContent("视频生成成功，URL: " + videoUrl);
@@ -321,7 +322,7 @@ public class VideoTaskPollingService {
      * @param outToken 输出日志
      * @return 计算后的quota
      */
-    private BigDecimal calculateQuota(Log logEntry, Long outToken) {
+    private BigDecimal calculateQuota(Log logEntry, Integer outToken) {
         String other = logEntry.getOther();
 
         if (other == null || other.isEmpty()) {
