@@ -70,7 +70,7 @@ public class PricingController {
 
     @Operation(summary = "获取定价列表（分页）")
     @PostMapping("/pricing/list")
-    public Result<Page<PricingVo>> getPricingList(PageEntity<PricingQo> pageEntity ){
+    public Result<Page<PricingVo>> getPricingList(@RequestBody PageEntity<PricingQo> pageEntity ){
         PricingQo pricingQo = pageEntity.getEntity();
 
         Page<PricingVo> pricingPage = pricingService.getPricingPage(pricingQo, pageEntity.getPageNum(), pageEntity.getPageSize());
