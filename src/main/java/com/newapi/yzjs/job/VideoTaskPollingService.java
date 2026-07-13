@@ -196,22 +196,27 @@ public class VideoTaskPollingService {
                 log.error("[VideoTaskPolling] data.data为空，taskId={}", taskId);
                 return false;
             }
-
+            Integer totalTokens = null;
             String videoUrl = dataData.getStr("url");
-            JSONObject metadata = dataData.getJSONObject("metadata");
-            Integer outToken = metadata != null ? data.getInt("quota") : null;
+
+            JSONObject usage = dataData.getJSONObject("usage");
+            if (usage != null) {
+                totalTokens = usage.getInt("total_tokens");
+            }
+
+
 
             log.info("[VideoTaskPolling] 任务成功，taskId={}, videoUrl={}, quota={}",
-                    taskId, videoUrl, outToken);
+                    taskId, videoUrl, totalTokens);
 
             // 计算quota
-            BigDecimal quota = calculateQuota(logEntry, outToken);
+            BigDecimal quota = calculateQuota(logEntry, totalTokens);
 
             // 扣减用户账户余额
             boolean quotaDeducted = deductUserQuota(logEntry.getUserId(), quota);
 
             // 更新日志记录
-            logEntry.setCompletionTokens(outToken);
+            logEntry.setCompletionTokens(totalTokens);
             logEntry.setQuota(quota);
             logEntry.setTask_status("1"); // 已执行
             logEntry.setContent("视频生成成功，URL: " + videoUrl);
