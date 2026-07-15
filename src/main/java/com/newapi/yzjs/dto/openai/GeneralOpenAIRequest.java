@@ -82,7 +82,7 @@ public class GeneralOpenAIRequest {
     }
 
     @JsonProperty("response_format")
-    private ResponseFormat responseFormat;
+    private String responseFormat;
 
     @JsonProperty("seed")
     private Double seed;

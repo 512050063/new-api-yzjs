@@ -121,7 +121,7 @@ public class BillingServiceImpl implements IBillingService {
             summary.setCacheCreationRatio(pricing.getCreateCacheRatio() != null ? pricing.getCreateCacheRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
             summary.setImageRatio(pricing.getImageRatio() != null ? pricing.getImageRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
             summary.setAudioRatio(pricing.getAudioRatio() != null ? pricing.getAudioRatio().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
-            summary.setModelPrice(pricing.getModelPrice() != null ? pricing.getModelPrice().divide(BigDecimal.valueOf(1000*1000)) : BigDecimal.ONE);
+            summary.setModelPrice(pricing.getModelPrice() != null ? pricing.getModelPrice() : BigDecimal.ONE);
         } else {
             summary.setModelRatio(BigDecimal.ONE);
             summary.setCompletionRatio(BigDecimal.ONE);
@@ -155,7 +155,7 @@ public class BillingServiceImpl implements IBillingService {
         boolean isPerCallMode = false;
         boolean isPerUsageMode = false;
         boolean useLegacyMode = false;
-        
+
         if (pricing != null && pricing.getBillingMode() != null) {
             if ("per_call".equals(pricing.getBillingMode())) {
                 isPerCallMode = true;

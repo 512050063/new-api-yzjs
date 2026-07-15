@@ -972,11 +972,11 @@ public class RelayController {
             }
             
             // 计算预扣费配额
-            TextQuotaSummary estimatedSummary = billingService.calculateTextQuotaSummary(pricing, estimatedUsage, BigDecimal.ONE);
-            preConsumedQuota = estimatedSummary.getQuota();
-
+            preConsumedQuota = BigDecimal.ZERO;
             // 预扣费
             if (!Boolean.TRUE.equals(unlimitedQuota)) {
+                TextQuotaSummary estimatedSummary = billingService.calculateTextQuotaSummary(pricing, estimatedUsage, BigDecimal.ONE);
+                preConsumedQuota = estimatedSummary.getQuota();
                 if (!billingService.checkUserAndTokenQuota(userId, tokenId, preConsumedQuota)) {
                     sendError(response, HttpStatus.PAYMENT_REQUIRED, "账户配额不足");
                     logRecord.setQuota(BigDecimal.valueOf(-1));

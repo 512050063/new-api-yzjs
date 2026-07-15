@@ -9,9 +9,11 @@ import com.newapi.yzjs.relay.constant.ApiType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.BufferedReader;
@@ -27,11 +29,19 @@ import java.util.Map;
 
 @Slf4j
 public abstract class BaseChannelAdaptor implements ChannelAdaptor {
-    protected static final RestTemplate restTemplate = new RestTemplate();
+    protected  static RestTemplate restTemplate;
     protected static final HttpClient httpClient = HttpClient.newBuilder().build();
 
     protected RelayInfo relayInfo;
     protected Channel channel;
+
+
+    static {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(600*1000); // 连接超时（毫秒）
+        factory.setReadTimeout(500*1000);
+        restTemplate = new RestTemplate(factory);
+    }
 
     @Override
     public void init(RelayInfo info) {
@@ -130,6 +140,7 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
         } else {
             requestEntity = new HttpEntity(JsonUtil.toJson(body), headers);
         }
+
         return restTemplate.exchange(url, org.springframework.http.HttpMethod.POST, requestEntity, String.class);
     }
 

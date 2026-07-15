@@ -230,6 +230,7 @@
         WHERE task_id IS NOT NULL
           AND task_id != ''
           AND task_status = '0'
+          AND task_id LIKE 'task_%'
         ORDER BY id ASC
     </select>
 
@@ -239,6 +240,7 @@
           AND task_id != ''
           AND task_status = '0'
           AND model_name LIKE 'doubao-seedance%'
+          AND task_id LIKE 'task_%'
         ORDER BY id ASC
     </select>
 </mapper>
