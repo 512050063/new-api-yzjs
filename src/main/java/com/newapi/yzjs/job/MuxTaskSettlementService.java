@@ -8,6 +8,7 @@ import com.newapi.yzjs.entity.Pricing;
 import com.newapi.yzjs.service.IBillingService;
 import com.newapi.yzjs.service.IChannelService;
 import com.newapi.yzjs.service.ILogService;
+import com.newapi.yzjs.relay.common.MuxApiUrl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;
@@ -118,7 +119,7 @@ public class MuxTaskSettlementService {
         }
 
         // 2. 构造请求 URL - 使用 MUX API 路径
-        String url = baseUrl + "/api/v3/contents/generations/tasks/" + taskId;
+        String url = MuxApiUrl.build(baseUrl, "/v3/contents/generations/tasks/" + taskId);
 
         // 3. 发送 GET 请求查询任务状态
         Request request = new Request.Builder()

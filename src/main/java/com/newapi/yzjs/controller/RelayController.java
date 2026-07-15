@@ -21,6 +21,7 @@ import com.newapi.yzjs.relay.channel.AdaptorFactory;
 import com.newapi.yzjs.relay.channel.ChannelAdaptor;
 import com.newapi.yzjs.relay.channel.ChannelSelector;
 import com.newapi.yzjs.relay.common.RelayInfo;
+import com.newapi.yzjs.relay.common.MuxApiUrl;
 import com.newapi.yzjs.relay.constant.ApiType;
 import com.newapi.yzjs.relay.constant.RelayMode;
 import com.newapi.yzjs.service.IBillingService;
@@ -402,7 +403,7 @@ public class RelayController {
 
             OkHttpClient client = new OkHttpClient();
             okhttp3.Request upstreamRequest = new okhttp3.Request.Builder()
-                    .url(baseUrl +"/api"+ path)
+                    .url(MuxApiUrl.build(baseUrl, path))
                     .addHeader("Authorization", "Bearer " + channel.getKey())
                     .addHeader("Content-Type", "application/json")
                     .post(okhttp3.RequestBody.create(JSONUtil.toJsonStr(requestJson), okhttp3.MediaType.parse("application/json")))
@@ -523,7 +524,7 @@ public class RelayController {
             String baseUrl = channel.getBaseUrl();
             
             okhttp3.Request upstreamRequest = new okhttp3.Request.Builder()
-                    .url(baseUrl +"/api" +path)
+                    .url(MuxApiUrl.build(baseUrl, path))
                     .addHeader("Authorization", "Bearer " + channel.getKey())
                     .get()
                     .build();
@@ -587,7 +588,7 @@ public class RelayController {
             String baseUrl = channel.getBaseUrl();
 
             okhttp3.Request upstreamRequest = new okhttp3.Request.Builder()
-                    .url(baseUrl +"/api" +path)
+                    .url(MuxApiUrl.build(baseUrl, path))
                     .addHeader("Authorization", "Bearer " + channel.getKey())
                     .get()
                     .build();
