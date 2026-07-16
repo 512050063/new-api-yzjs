@@ -136,12 +136,28 @@ public class ChannelSelector {
             return modelName;
         }
 
-        String modelMapping = channel.getModelMapping();
-        String[] mappings = modelMapping.split(",");
+        String[] mappings = channel.getModelMapping().split("[,\\r\\n]+");
         for (String mapping : mappings) {
-            String[] parts = mapping.split("=");
-            if (parts.length == 2 && parts[0].trim().equals(modelName)) {
-                return parts[1].trim();
+            String normalizedMapping = mapping.trim();
+            if (normalizedMapping.isEmpty()) {
+                continue;
+            }
+
+            int separatorIndex = normalizedMapping.indexOf('=');
+            int separatorLength = 1;
+            if (separatorIndex < 0) {
+                separatorIndex = normalizedMapping.indexOf("->");
+                separatorLength = 2;
+            }
+
+            if (separatorIndex <= 0) {
+                continue;
+            }
+
+            String publicModelName = normalizedMapping.substring(0, separatorIndex).trim();
+            String upstreamModelName = normalizedMapping.substring(separatorIndex + separatorLength).trim();
+            if (publicModelName.equals(modelName) && StringUtils.hasText(upstreamModelName)) {
+                return upstreamModelName;
             }
         }
 
