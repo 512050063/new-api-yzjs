@@ -96,6 +96,9 @@ public class TokenController {
     @PostMapping("/list")
     public Result<Page<TokenVo>> getCurrentUserTokenList(@RequestBody PageEntity<TokenQo> page) {
         TokenQo tokenQo = page.getEntity();
+        if (tokenQo == null) {
+            tokenQo = new TokenQo();
+        }
         Long userId = SecurityUtils.getCurrentUserId();
         
         LambdaQueryWrapper<Token> wrapper = new LambdaQueryWrapper<>();
