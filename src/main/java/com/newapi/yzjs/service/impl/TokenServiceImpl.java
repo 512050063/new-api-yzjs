@@ -21,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -48,13 +50,15 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
             token.setStatus(Constants.TOKEN_STATUS_ENABLED);
         }
         if (token.getCreatedTime() == null) {
-            token.setCreatedTime(System.currentTimeMillis() / 1000);
+            token.setCreatedTime(new Date());
         }
         if (token.getAccessedTime() == null) {
-            token.setAccessedTime(System.currentTimeMillis() / 1000);
+            token.setAccessedTime(new Date());
         }
         if (token.getExpiredTime() == null) {
-            token.setExpiredTime(-1L);
+            Calendar calendar = Calendar.getInstance();
+            calendar.add(Calendar.DATE, 9999);
+            token.setExpiredTime(calendar.getTime());
         }
         if (token.getRemainQuota() == null) {
             token.setRemainQuota(0L);
@@ -135,7 +139,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
         Token token = getTokenByIdAndCheckPermission(tokenDto.getId());
 
         if (tokenDto.getStatus() == Constants.TOKEN_STATUS_ENABLED) {
-            if (token.getStatus() == Constants.TOKEN_STATUS_EXPIRED && token.getExpiredTime() != -1L && token.getExpiredTime() < System.currentTimeMillis() / 1000) {
+            if (token.getStatus() == Constants.TOKEN_STATUS_EXPIRED  && token.getExpiredTime().before(new Date()) ) {
                 throw new BusinessException("令牌已过期，无法启用");
             }
             if (token.getStatus() == Constants.TOKEN_STATUS_EXHAUSTED && !token.getUnlimitedQuota() && token.getRemainQuota() <= 0) {
@@ -306,7 +310,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
             token.setRemainQuota(token.getRemainQuota() - quota);
         }
         token.setUsedQuota(token.getUsedQuota() + quota);
-        token.setAccessedTime(System.currentTimeMillis() / 1000);
+        token.setAccessedTime(new Date());
         return this.updateById(token);
     }
 
@@ -327,7 +331,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
     public void updateAccessedTime(Long id) {
         Token token = this.getById(id);
         if (token != null) {
-            token.setAccessedTime(System.currentTimeMillis() / 1000);
+            token.setAccessedTime(new Date());
             this.updateById(token);
         }
     }
@@ -347,7 +351,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
             throw new BusinessException("令牌状态无效");
         }
 
-        if (token.getExpiredTime() != -1L && token.getExpiredTime() < System.currentTimeMillis() / 1000) {
+        if ( token.getExpiredTime().before(new Date()) ) {
             throw new BusinessException("令牌已过期");
         }
 

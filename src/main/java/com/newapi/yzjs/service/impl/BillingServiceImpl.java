@@ -25,6 +25,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -255,7 +256,7 @@ public class BillingServiceImpl implements IBillingService {
 
         if (logRecord != null) {
             logRecord.setQuota(quota);
-            logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
+            logRecord.setCreatedAt(new Date());
             logRecord.setType(Constants.LOG_TYPE_CONSUME);
             logService.recordConsumeLog(logRecord);
         }
@@ -299,7 +300,7 @@ public class BillingServiceImpl implements IBillingService {
         logRecord.setUsername(user.getUsername());
         logRecord.setQuota(quota);
         logRecord.setContent(reason);
-        logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
+        logRecord.setCreatedAt(new Date());
         logRecord.setType(Constants.LOG_TYPE_TOP_UP);
         logMapper.insert(logRecord);
 
@@ -376,7 +377,7 @@ public class BillingServiceImpl implements IBillingService {
 
         if (log != null) {
             log.setQuota(quota);
-            log.setCreatedAt(System.currentTimeMillis() / 1000);
+            log.setCreatedAt(new Date());
             log.setType(Constants.LOG_TYPE_CONSUME);
             log.setContent("预扣费");
             logMapper.insert(log);
@@ -413,7 +414,7 @@ public class BillingServiceImpl implements IBillingService {
 
             if (log != null) {
                 log.setQuota(delta);
-                log.setCreatedAt(System.currentTimeMillis() / 1000);
+                log.setCreatedAt(new Date());
                 log.setType(Constants.LOG_TYPE_CONSUME);
                 log.setContent("结算补扣");
                 logMapper.insert(log);
@@ -441,7 +442,7 @@ public class BillingServiceImpl implements IBillingService {
 
             if (log != null) {
                 log.setQuota(delta);
-                log.setCreatedAt(System.currentTimeMillis() / 1000);
+                log.setCreatedAt(new Date());
                 log.setType(Constants.LOG_TYPE_REFUND);
                 log.setContent("结算返还");
                 logMapper.insert(log);
@@ -480,7 +481,7 @@ public class BillingServiceImpl implements IBillingService {
 
         if (log != null) {
             log.setQuota(quota.negate());
-            log.setCreatedAt(System.currentTimeMillis() / 1000);
+            log.setCreatedAt(new Date());
             log.setType(Constants.LOG_TYPE_REFUND);
             logMapper.insert(log);
         }

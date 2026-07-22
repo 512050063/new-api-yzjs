@@ -9,6 +9,7 @@ import lombok.experimental.Accessors;
 import lombok.experimental.SuperBuilder;
 
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @SuperBuilder
@@ -28,7 +29,7 @@ public class LogVo implements Serializable {
     private Integer userId;
 
     @Schema(description = "创建时间")
-    private Long createdAt;
+    private Date createdAt;
 
     @Schema(description = "日志类型")
     private Integer type;

@@ -1,5 +1,6 @@
 package com.newapi.yzjs.service.impl;
 
+import cn.hutool.core.date.DateUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.newapi.yzjs.entity.DashboardUsageStats;
 import com.newapi.yzjs.entity.QuotaData;
@@ -24,10 +25,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -106,9 +104,9 @@ public class DashboardUsageStatsServiceImpl
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     @Override
-    public Map<String, Object> getOverviewData(Long userId, Long startTime, Long endTime) {
-        String startDate = epochSecondToDateStr(startTime);
-        String endDate = epochSecondToDateStr(endTime);
+    public Map<String, Object> getOverviewData(Long userId, Date startTime, Date endTime) {
+        String startDate = DateUtil.formatDate(startTime);
+        String endDate = DateUtil.formatDate(endTime);
 
         // 1. 从 dashboard_usage_stats 查询历史趋势，并用 quota_data 覆盖今天的实时数据。
         List<QuotaData> realtimeData = selectRealtimeData(userId, startTime, endTime);
@@ -147,10 +145,10 @@ public class DashboardUsageStatsServiceImpl
     }
 
     @Override
-    public Map<String, Object> getModelAnalysis(Long userId, Long startTime, Long endTime,
+    public Map<String, Object> getModelAnalysis(Long userId, Date startTime, Date endTime,
                                                   String modelName, Integer page, Integer size) {
-        String startDate = epochSecondToDateStr(startTime);
-        String endDate = epochSecondToDateStr(endTime);
+        String startDate = DateUtil.formatDate(startTime);
+        String endDate = DateUtil.formatDate(endTime);
         int pageNum = (page != null && page > 0) ? page : 1;
         int pageSize = (size != null && size > 0) ? size : 20;
         int offset = (pageNum - 1) * pageSize;
@@ -205,9 +203,9 @@ public class DashboardUsageStatsServiceImpl
     }
 
     @Override
-    public Map<String, Object> getUserAnalysis(Long userId, Long startTime, Long endTime) {
-        String startDate = epochSecondToDateStr(startTime);
-        String endDate = epochSecondToDateStr(endTime);
+    public Map<String, Object> getUserAnalysis(Long userId, Date startTime, Date endTime) {
+        String startDate = DateUtil.formatDate(startTime);
+        String endDate = DateUtil.formatDate(endTime);
 
         // 1. 从 quota_data 查询今日实时数据，用于覆盖聚合表里的今天数据。
         List<QuotaData> realtimeData = selectRealtimeData(userId, startTime, endTime);
@@ -259,7 +257,7 @@ public class DashboardUsageStatsServiceImpl
                 : BigDecimal.ZERO;
 
         // 7. 生成行为摘要（基于合并后的数据）
-        long days = (endTime - startTime) / SECONDS_PER_DAY;
+        long days = DateUtil.betweenDay  (endTime ,startTime,false);
         List<String> insights = new ArrayList<>();
         if (totalRequests > 0) {
             insights.add("近 " + days + " 天您共调用 " + formatNumber(totalRequests) + " 次，消耗 "
@@ -313,37 +311,13 @@ public class DashboardUsageStatsServiceImpl
 
     // ==================== 内部辅助方法 ====================
 
-    /**
-     * 将纪元秒时间戳转换为 yyyy-MM-dd 格式日期字符串
-     */
-    private String epochSecondToDateStr(Long epochSecond) {
-        if (epochSecond == null) {
-            return null;
-        }
-        return Instant.ofEpochSecond(epochSecond)
-                .atZone(DEFAULT_ZONE)
-                .toLocalDate()
-                .format(DATE_FMT);
-    }
 
-    /**
-     * 获取今天 00:00:00 的纪元秒
-     */
-    private long getTodayStartEpochSecond() {
-        return LocalDate.now(DEFAULT_ZONE)
-                .atStartOfDay(DEFAULT_ZONE)
-                .toEpochSecond();
-    }
 
-    private List<QuotaData> selectRealtimeData(Long userId, Long startTime, Long endTime) {
-        long todayStart = getTodayStartEpochSecond();
-        long todayEnd = todayStart + SECONDS_PER_DAY;
-        if (endTime == null || endTime < todayStart || startTime == null || startTime >= todayEnd) {
-            return List.of();
-        }
-        long queryStart = Math.max(startTime, todayStart);
-        long queryEnd = Math.min(endTime, todayEnd - 1);
-        return quotaDataMapper.selectQuotaDataByUserId(userId, queryStart, queryEnd);
+
+
+    private List<QuotaData> selectRealtimeData(Long userId, Date startTime, Date endTime) {
+
+        return quotaDataMapper.selectQuotaDataByUserId(userId, startTime, endTime);
     }
 
     private List<Map<String, Object>> buildModelTrend(Long userId, String startDate, String endDate,
@@ -364,7 +338,7 @@ public class DashboardUsageStatsServiceImpl
 
         Map<String, QuotaAggregate> realtimeModelMap = groupRealtimeByModel(realtimeData, modelName);
         if (!realtimeModelMap.isEmpty()) {
-            String todayStr = epochSecondToDateStr(getTodayStartEpochSecond());
+            String todayStr = DateUtil.formatDate(new Date());
             for (Map.Entry<String, QuotaAggregate> entry : realtimeModelMap.entrySet()) {
                 Map<String, Object> todayItem = findTrendItem(trend, todayStr, entry.getKey());
                 if (todayItem == null) {
@@ -441,15 +415,15 @@ public class DashboardUsageStatsServiceImpl
         return realtimeModelMap;
     }
 
-    private List<Map<String, Object>> buildRecentUsage(Long userId, Long startTime, Long endTime) {
+    private List<Map<String, Object>> buildRecentUsage(Long userId, Date startTime, Date endTime) {
         List<QuotaData> usageData = quotaDataMapper.selectQuotaDataByUserId(userId, startTime, endTime);
         return usageData.stream()
                 .limit(10)
                 .map(item -> {
                     Map<String, Object> row = new LinkedHashMap<>();
-                    row.put("id", item.getId());
+                    row.put("id", item.getId());item.getCreatedAt();
                     row.put("modelName", item.getModelName());
-                    row.put("createdAt", formatEpochSecond(item.getCreatedAt()));
+                    row.put("createdAt", DateUtil.formatDateTime(item.getCreatedAt()));
                     row.put("quota", getBigDecimalValue(item.getQuota()));
                     row.put("tokenUsed", getIntValue(item.getTokenUsed()));
                     return row;

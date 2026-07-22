@@ -7,6 +7,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.Date;
 
 @Data
 @TableName("logs")
@@ -24,7 +25,7 @@ public class Log implements Serializable {
 
     @TableField("created_at")
     @Schema(description = "创建时间")
-    private Long createdAt;
+    private Date createdAt;
 
     @TableField("type")
     @Schema(description = "类型")

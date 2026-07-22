@@ -26,7 +26,7 @@ public class DashboardAdminUsageServiceImpl implements DashboardAdminUsageServic
 
     @Override
     public Map<String, Object> getOverview(DashboardAdminQuery query) {
-        query.validateTimeRange();
+        
         DashboardAdminRows.AggregateRow aggregate = firstOrEmpty(
                 mapper.selectAdminAggregate(query.startDate(), query.endDate(), query.todayDate())
         );
@@ -55,7 +55,7 @@ public class DashboardAdminUsageServiceImpl implements DashboardAdminUsageServic
 
     @Override
     public Map<String, Object> getModels(DashboardAdminQuery query) {
-        query.validateTimeRange();
+        
         DashboardAdminRows.AggregateRow aggregate = firstOrEmpty(
                 mapper.selectAdminAggregate(query.startDate(), query.endDate(), query.todayDate())
         );
@@ -78,7 +78,7 @@ public class DashboardAdminUsageServiceImpl implements DashboardAdminUsageServic
 
     @Override
     public Map<String, Object> getUsers(DashboardAdminQuery query) {
-        query.validateTimeRange();
+        
         DashboardAdminRows.AggregateRow aggregate = firstOrEmpty(
                 mapper.selectAdminAggregate(query.startDate(), query.endDate(), query.todayDate())
         );
@@ -101,7 +101,7 @@ public class DashboardAdminUsageServiceImpl implements DashboardAdminUsageServic
 
     @Override
     public DashboardPageResult<?> getRecentCalls(DashboardAdminQuery query) {
-        query.validateTimeRange();
+        
         List<DashboardAdminRows.RecentCallRow> items = mapper.selectAdminRecentCalls(
                 query.getStartTime(), query.getEndTime(), query.offset(), query.getSize()
         );
@@ -112,7 +112,7 @@ public class DashboardAdminUsageServiceImpl implements DashboardAdminUsageServic
 
     @Override
     public DashboardPageResult<?> getTopModels(DashboardAdminQuery query) {
-        query.validateTimeRange();
+        
         List<DashboardAdminRows.ModelRow> items = mapper.selectAdminTopModels(
                 query.startDate(), query.endDate(), query.todayDate(), query.getMetric(), query.offset(), query.getSize()
         );
@@ -128,7 +128,7 @@ public class DashboardAdminUsageServiceImpl implements DashboardAdminUsageServic
 
     @Override
     public DashboardPageResult<?> getModelDetails(DashboardAdminQuery query) {
-        query.validateTimeRange();
+        
         List<DashboardAdminRows.ModelRow> items = mapper.selectAdminModelDetails(
                 query.startDate(), query.endDate(), query.todayDate(),
                 query.getModelName(), query.getUsername(), query.getMetric(), query.offset(), query.getSize()
@@ -151,7 +151,7 @@ public class DashboardAdminUsageServiceImpl implements DashboardAdminUsageServic
     }
 
     private DashboardPageResult<?> getUserPage(DashboardAdminQuery query) {
-        query.validateTimeRange();
+        
         List<DashboardAdminRows.UserRow> items = mapper.selectAdminTopUsers(
                 query.startDate(), query.endDate(), query.todayDate(),
                 query.getUsername(), query.getRole(), query.getStatus(), query.getMetric(), query.offset(), query.getSize()

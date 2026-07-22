@@ -10,6 +10,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @SuperBuilder
@@ -63,9 +64,9 @@ public class UserSubscriptionVo implements Serializable {
     private String prevUserGroup;
 
     @Schema(description = "创建时间")
-    private Long createdAt;
+    private Date createdAt;
 
     @Schema(description = "更新时间")
-    private Long updatedAt;
+    private Date updatedAt;
 
 }

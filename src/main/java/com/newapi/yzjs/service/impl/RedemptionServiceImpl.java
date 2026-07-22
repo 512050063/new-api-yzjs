@@ -135,7 +135,7 @@ public class RedemptionServiceImpl extends ServiceImpl<RedemptionMapper, Redempt
         }
         
         List<String> keys = new ArrayList<>();
-        long now = System.currentTimeMillis() / 1000;
+        Date now = new Date();
         
         for (int i = 0; i < count; i++) {
             String key = UUID.randomUUID().toString().replace("-", "");
@@ -217,7 +217,7 @@ public class RedemptionServiceImpl extends ServiceImpl<RedemptionMapper, Redempt
         }
         
         if (redemption.getExpiredTime() != null
-                && normalizeEpochSeconds(redemption.getExpiredTime()) < System.currentTimeMillis() / 1000) {
+                && redemption.getExpiredTime().after(new Date())) {
             throw new BusinessException("兑换码已过期");
         }
         
@@ -233,7 +233,7 @@ public class RedemptionServiceImpl extends ServiceImpl<RedemptionMapper, Redempt
         // 更新兑换码状态
         redemption.setStatus(Constants.REDEMPTION_STATUS_USED);
         redemption.setUsedUserId(userId);
-        long now = System.currentTimeMillis() / 1000;
+        Date now = new Date();
         redemption.setRedeemedTime(now);
         this.updateById(redemption);
         Recharge recharge = new Recharge();
@@ -263,7 +263,7 @@ public class RedemptionServiceImpl extends ServiceImpl<RedemptionMapper, Redempt
     public int deleteInvalidRedemptions() {
         LambdaQueryWrapper<Redemption> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Redemption::getStatus, Constants.REDEMPTION_STATUS_USED)
-               .or(w -> w.lt(Redemption::getExpiredTime, System.currentTimeMillis() / 1000));
+               .or(w -> w.lt(Redemption::getExpiredTime, new Date()));
         
         List<Redemption> invalidList = this.list(wrapper);
         if (invalidList.isEmpty()) {

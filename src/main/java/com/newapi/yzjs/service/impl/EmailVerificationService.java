@@ -9,6 +9,7 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
@@ -66,7 +67,7 @@ public class EmailVerificationService {
 
             Map<String, Object> payload = new HashMap<>();
             payload.put("code", code);
-            payload.put("expireAt", System.currentTimeMillis() / 1000 + CODE_TTL_SEC);
+            payload.put("expireAt", System.currentTimeMillis()/1000+ CODE_TTL_SEC);
             stringRedisTemplate.opsForValue().set(key, JSON.toJSONString(payload), CODE_TTL_SEC, TimeUnit.SECONDS);
             stringRedisTemplate.opsForValue().set(recentKey, "1", RECENT_COOL_SEC, TimeUnit.SECONDS);
 

@@ -9,6 +9,7 @@ import lombok.experimental.Accessors;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @NoArgsConstructor
@@ -34,7 +35,7 @@ public class TokenDto implements Serializable {
     private Integer status;
 
     @Schema(description = "过期时间")
-    private Long expiredTime;
+    private Date expiredTime;
 
     @Schema(description = "剩余配额")
     private Long remainQuota;

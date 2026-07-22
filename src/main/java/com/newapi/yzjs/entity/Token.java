@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -34,15 +35,15 @@ public class Token extends BaseEntity implements Serializable {
 
     @TableField("created_time")
     @Schema(description = "创建时间")
-    private Long createdTime;
+    private Date createdTime;
 
     @TableField("accessed_time")
     @Schema(description = "访问时间")
-    private Long accessedTime;
+    private Date accessedTime;
 
     @TableField("expired_time")
     @Schema(description = "过期时间")
-    private Long expiredTime;
+    private Date expiredTime;
 
     @TableField("remain_quota")
     @Schema(description = "剩余配额")

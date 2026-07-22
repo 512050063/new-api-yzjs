@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Date;
 import java.util.Map;
 
 @RestController
@@ -22,8 +23,8 @@ public class DashboardAdminController {
 
     @GetMapping("/overview")
     public Result<Map<String, Object>> overview(
-            @RequestParam(required = false) Long startTime,
-            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Date startTime,
+            @RequestParam(required = false) Date endTime,
             @RequestParam(required = false, defaultValue = "quota") String metric
     ) {
         Result<Map<String, Object>> denied = denyUnlessRoot();
@@ -36,8 +37,8 @@ public class DashboardAdminController {
 
     @GetMapping("/models")
     public Result<Map<String, Object>> models(
-            @RequestParam(required = false) Long startTime,
-            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Date startTime,
+            @RequestParam(required = false) Date endTime,
             @RequestParam(required = false) String modelName,
             @RequestParam(required = false) String username,
             @RequestParam(required = false, defaultValue = "quota") String metric
@@ -54,8 +55,8 @@ public class DashboardAdminController {
 
     @GetMapping("/users")
     public Result<Map<String, Object>> users(
-            @RequestParam(required = false) Long startTime,
-            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Date startTime,
+            @RequestParam(required = false) Date endTime,
             @RequestParam(required = false) String username,
             @RequestParam(required = false) Integer role,
             @RequestParam(required = false) Integer status,
@@ -126,12 +127,11 @@ public class DashboardAdminController {
         return execute(() -> dashboardAdminUsageService.getUserRanking(query));
     }
 
-    private DashboardAdminQuery baseQuery(Long startTime, Long endTime, String metric) {
+    private DashboardAdminQuery baseQuery(Date startTime, Date endTime, String metric) {
         DashboardAdminQuery query = new DashboardAdminQuery();
         query.setStartTime(startTime);
         query.setEndTime(endTime);
         query.setMetric(metric);
-        query.validateTimeRange();
         return query;
     }
 

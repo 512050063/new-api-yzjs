@@ -77,7 +77,7 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         }
 
         // 设置时间戳
-        long now = System.currentTimeMillis() / 1000;
+        Date now = new Date();
         pricing.setCreatedAt(now);
         pricing.setUpdatedAt(now);
 
@@ -111,7 +111,7 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         org.springframework.beans.BeanUtils.copyProperties(pricingDto, pricing, "id", "createdAt", "updatedAt");
         
         // 更新时间戳
-        pricing.setUpdatedAt(System.currentTimeMillis() / 1000);
+        pricing.setUpdatedAt(new Date());
         
         this.updateById(pricing);
 

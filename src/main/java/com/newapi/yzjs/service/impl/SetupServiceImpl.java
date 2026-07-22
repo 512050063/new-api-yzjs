@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -130,7 +131,7 @@ public class SetupServiceImpl extends ServiceImpl<SetupMapper, Setup> implements
         // 创建设置记录
         Setup setup = new Setup();
         setup.setVersion("1.0.0");
-        setup.setInitializedAt(System.currentTimeMillis() / 1000);
+        setup.setInitializedAt(new Date());
         this.save(setup);
         
         // 更新内存标志

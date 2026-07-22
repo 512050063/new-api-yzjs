@@ -11,6 +11,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @SuperBuilder
@@ -55,12 +56,12 @@ public class TaskLogVo implements Serializable {
     private Integer progress;
 
     @Schema(description = "开始时间戳")
-    private Long startTimestamp;
+    private Date startTimestamp;
 
     @Schema(description = "结束时间戳")
-    private Long endTimestamp;
+    private Date endTimestamp;
 
-    @Schema(description = "创建时间戳")
-    private Long createdAt;
+    @Schema(description = "创建时间")
+    private Date createdAt;
 }
 

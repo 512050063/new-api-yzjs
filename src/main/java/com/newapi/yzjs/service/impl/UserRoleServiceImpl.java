@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -27,14 +28,14 @@ public class UserRoleServiceImpl extends ServiceImpl<UserRoleMapper, UserRole> i
         baseMapper.deleteByUserId(userId);
         
         if (roleIds != null && !roleIds.isEmpty()) {
-            long now = System.currentTimeMillis() / 1000;
+
             List<UserRole> userRoles = roleIds.stream()
                     .map(roleId -> {
                         UserRole userRole = new UserRole();
                         userRole.setUserId(userId);
                         userRole.setRoleId(roleId);
-                        userRole.setCreatedAt(now);
-                        userRole.setUpdatedAt(now);
+                        userRole.setCreatedAt(new Date());
+                        userRole.setUpdatedAt(new Date());
                         userRole.setDeleted(0);
                         return userRole;
                     })

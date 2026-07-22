@@ -80,7 +80,7 @@ public class RechargeCashier implements CashierExecute {
                 cashierParam.setTitle("多用户商城，在线充值");
             }
             cashierParam.setDetail("余额充值");
-            cashierParam.setCreateTime(new Date(recharge.getCreatedAt()));
+            cashierParam.setCreateTime(recharge.getCreatedAt());
             return cashierParam;
         }
 

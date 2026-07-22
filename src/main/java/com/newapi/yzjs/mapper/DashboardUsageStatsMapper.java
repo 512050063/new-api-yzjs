@@ -6,6 +6,7 @@ import com.newapi.yzjs.entity.DashboardUsageStats;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Date;
 import java.util.List;
 
 @Mapper
@@ -105,13 +106,13 @@ public interface DashboardUsageStatsMapper extends BaseMapper<DashboardUsageStat
                                 @Param("modelName") String modelName,
                                 @Param("username") String username);
 
-    List<DashboardAdminRows.RecentCallRow> selectAdminRecentCalls(@Param("startTime") Long startTime,
-                                                                  @Param("endTime") Long endTime,
+    List<DashboardAdminRows.RecentCallRow> selectAdminRecentCalls(@Param("startTime") Date startTime,
+                                                                  @Param("endTime") Date endTime,
                                                                   @Param("offset") Integer offset,
                                                                   @Param("limit") Integer limit);
 
-    Long countAdminRecentCalls(@Param("startTime") Long startTime,
-                               @Param("endTime") Long endTime);
+    Long countAdminRecentCalls(@Param("startTime") Date startTime,
+                               @Param("endTime") Date endTime);
 
     Long countAdminTotalUsers();
 
@@ -127,8 +128,8 @@ public interface DashboardUsageStatsMapper extends BaseMapper<DashboardUsageStat
                                   @Param("endDate") String endDate,
                                   @Param("todayDate") String todayDate);
 
-    Long countAdminNewUsers(@Param("startTime") Long startTime,
-                            @Param("endTime") Long endTime);
+    Long countAdminNewUsers(@Param("startTime") Date startTime,
+                            @Param("endTime") Date endTime);
 
     Long countAdminUsedModels(@Param("startDate") String startDate,
                               @Param("endDate") String endDate,

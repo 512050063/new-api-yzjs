@@ -7,6 +7,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.Date;
 
 @Data
 @TableName("quota_data")
@@ -32,7 +33,7 @@ public class QuotaData implements Serializable {
 
     @TableField("created_at")
     @Schema(description = "创建时间")
-    private Long createdAt;
+    private Date createdAt;
 
     @TableField("token_used")
     @Schema(description = "已使用Token")

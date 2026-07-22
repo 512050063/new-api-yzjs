@@ -11,6 +11,7 @@ import lombok.experimental.SuperBuilder;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.Date;
 
 @Data
 @SuperBuilder
@@ -100,10 +101,10 @@ public class UserVo implements Serializable {
     private Boolean twoFaEnabled;
 
     @Schema(description = "创建时间")
-    private Long createdAt;
+    private Date createdAt;
 
     @Schema(description = "更新时间")
-    private Long updatedAt;
+    private Date updatedAt;
 
     @Schema(description = "访问令牌")
     private String token;

@@ -3,6 +3,7 @@ package com.newapi.yzjs.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.newapi.yzjs.entity.DashboardUsageStats;
 
+import java.util.Date;
 import java.util.Map;
 
 public interface IDashboardUsageStatsService extends IService<DashboardUsageStats> {
@@ -15,7 +16,7 @@ public interface IDashboardUsageStatsService extends IService<DashboardUsageStat
      * @param endTime   结束时间戳（秒）
      * @return 概览数据Map
      */
-    Map<String, Object> getOverviewData(Long userId, Long startTime, Long endTime);
+    Map<String, Object> getOverviewData(Long userId, Date startTime, Date endTime);
 
     /**
      * 获取模型分析数据
@@ -28,7 +29,7 @@ public interface IDashboardUsageStatsService extends IService<DashboardUsageStat
      * @param size      每页大小
      * @return 模型分析数据Map
      */
-    Map<String, Object> getModelAnalysis(Long userId, Long startTime, Long endTime,
+    Map<String, Object> getModelAnalysis(Long userId, Date startTime, Date endTime,
                                           String modelName, Integer page, Integer size);
 
     /**
@@ -39,7 +40,7 @@ public interface IDashboardUsageStatsService extends IService<DashboardUsageStat
      * @param endTime   结束时间戳（秒）
      * @return 用户分析数据Map
      */
-    Map<String, Object> getUserAnalysis(Long userId, Long startTime, Long endTime);
+    Map<String, Object> getUserAnalysis(Long userId, Date startTime, Date endTime);
 
     /**
      * 聚合指定日期的 quota_data 数据到 dashboard_usage_stats

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newapi.yzjs.util.StringUtil;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Date;
 import java.util.Map;
 
 /**
@@ -114,7 +115,7 @@ public class CommonUtil {
      * 获取当前时间戳（秒）
      */
     public static long getTimestamp() {
-        return System.currentTimeMillis() / 1000;
+        return System.currentTimeMillis()/1000;
     }
 
     /**

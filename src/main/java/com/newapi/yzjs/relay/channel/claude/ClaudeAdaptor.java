@@ -21,6 +21,7 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -123,7 +124,7 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
         
         oaiResp.setId(claudeResp.getId() != null ? claudeResp.getId() : "chatcmpl-" + System.currentTimeMillis());
         oaiResp.setObject("chat.completion");
-        oaiResp.setCreated(System.currentTimeMillis() / 1000);
+        oaiResp.setCreated(new Date());
         oaiResp.setModel(claudeResp.getModel() != null ? claudeResp.getModel() : oaiReq.getModel());
 
         OpenAITextResponseChoice choice = new OpenAITextResponseChoice();

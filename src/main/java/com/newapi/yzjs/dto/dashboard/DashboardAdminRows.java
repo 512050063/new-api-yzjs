@@ -4,6 +4,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.math.BigDecimal;
+import java.util.Date;
 
 public class DashboardAdminRows {
 
@@ -53,7 +54,7 @@ public class DashboardAdminRows {
     @Data
     public static class RecentCallRow {
         private Long id;
-        private Long createdAt;
+        private Date createdAt;
         private Long userId;
         private String username;
         private String modelName;

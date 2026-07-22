@@ -6,8 +6,10 @@ import com.newapi.yzjs.entity.dto.LogDto;
 import com.newapi.yzjs.entity.dto.RecordConsumeLogParams;
 import com.newapi.yzjs.entity.qo.LogQo;
 import com.newapi.yzjs.entity.vo.LogVo;
+import com.sun.jna.platform.win32.OaIdl;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -36,7 +38,7 @@ public interface ILogService extends IService<Log> {
     boolean recordTopupLog(Long userId, String content, String callerIp, String paymentMethod,
                           String callbackPaymentMethod);
 
-    int deleteOldLogs(Long targetTimestamp, int limit);
+    int deleteOldLogs(Date targetTimestamp, int limit);
 
     String exportLogs(LogQo qo, Integer pageNum, Integer pageSize);
 

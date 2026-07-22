@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -41,9 +42,8 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean createRole(Role role) {
-        long now = System.currentTimeMillis() / 1000;
-        role.setCreatedAt(now);
-        role.setUpdatedAt(now);
+        role.setCreatedAt(new Date());
+        role.setUpdatedAt(new Date());
         role.setDeleted(0);
         return this.save(role);
     }
@@ -51,7 +51,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateRole(Role role) {
-        role.setUpdatedAt(System.currentTimeMillis() / 1000);
+        role.setUpdatedAt(new Date());
         return this.updateById(role);
     }
 
@@ -61,7 +61,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
         Role role = this.getById(id);
         if (role != null) {
             role.setDeleted(1);
-            role.setUpdatedAt(System.currentTimeMillis() / 1000);
+            role.setUpdatedAt(new Date());
             this.updateById(role);
             
             roleMenuMapper.deleteByRoleId(id);
@@ -76,14 +76,13 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements IR
         roleMenuMapper.deleteByRoleId(roleId);
         
         if (menuIds != null && !menuIds.isEmpty()) {
-            long now = System.currentTimeMillis() / 1000;
             List<RoleMenu> roleMenus = menuIds.stream()
                     .map(menuId -> {
                         RoleMenu roleMenu = new RoleMenu();
                         roleMenu.setRoleId(roleId);
                         roleMenu.setMenuId(menuId);
-                        roleMenu.setCreatedAt(now);
-                        roleMenu.setUpdatedAt(now);
+                        roleMenu.setCreatedAt(new Date());
+                        roleMenu.setUpdatedAt(new Date());
                         roleMenu.setDeleted(0);
                         return roleMenu;
                     })

@@ -30,10 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -701,7 +698,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     public void updateLastLoginAt(Long id) {
         User user = this.getById(id);
         if (user != null) {
-            user.setLastLoginAt(System.currentTimeMillis() / 1000);
+            user.setLastLoginAt(new Date());
             this.updateById(user);
         }
     }

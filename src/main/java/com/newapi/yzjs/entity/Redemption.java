@@ -1,5 +1,6 @@
 package com.newapi.yzjs.entity;
 
+import cn.hutool.db.DaoTemplate;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -8,6 +9,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -39,11 +41,11 @@ public class Redemption extends BaseEntity implements Serializable {
 
     @TableField("created_time")
     @Schema(description = "创建时间")
-    private Long createdTime;
+    private Date createdTime;
 
     @TableField("redeemed_time")
     @Schema(description = "兑换时间")
-    private Long redeemedTime;
+    private Date redeemedTime;
 
     @TableField("used_user_id")
     @Schema(description = "使用用户ID")
@@ -51,5 +53,5 @@ public class Redemption extends BaseEntity implements Serializable {
 
     @TableField("expired_time")
     @Schema(description = "过期时间")
-    private Long expiredTime;
+    private Date expiredTime;
 }

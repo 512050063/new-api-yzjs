@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.Date;
 
 @Service
 public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> implements RechargeService {
@@ -33,7 +34,7 @@ public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> i
 
         UserPrincipal authUser = SecurityUtils.getCurrentUser();
         String sn = "Y" + SnowFlake.getId();
-        long now = System.currentTimeMillis() / 1000;
+        Date now = new Date();
 
         Recharge recharge = new Recharge(sn, String.valueOf(authUser.getId()), authUser.getUsername(), price);
         recharge.setCreateTime(new DateTime());
@@ -53,7 +54,7 @@ public class RechargeServiceImpl extends ServiceImpl<RechargeMapper, Recharge> i
             recharge.setReceivableNo(receivableNo);
             recharge.setPayTime(new DateTime());
             recharge.setRechargeWay(paymentMethod);
-            recharge.setUpdatedAt(System.currentTimeMillis() / 1000);
+            recharge.setUpdatedAt(new Date());
             this.updateById(recharge);
 
             User user = userService.getById(recharge.getUserId());

@@ -130,7 +130,7 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
         checkin.setUserId(userId.intValue());
         checkin.setCheckinDate(todayStr);
         checkin.setQuotaAwarded(quotaAwarded);
-        checkin.setCreatedAt(System.currentTimeMillis() / 1000);
+        checkin.setCreatedAt(new Date());
         
         this.save(checkin);
         

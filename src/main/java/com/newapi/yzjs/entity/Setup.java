@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @TableName("setup")
@@ -23,5 +24,5 @@ public class Setup implements Serializable {
 
     @TableField("initialized_at")
     @Schema(description = "初始化时间")
-    private Long initializedAt;
+    private Date initializedAt;
 }

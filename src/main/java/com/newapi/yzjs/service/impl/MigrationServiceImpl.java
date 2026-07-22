@@ -352,8 +352,8 @@ public class MigrationServiceImpl implements IMigrationService {
         history.setErrorMessage(errorMessage);
         history.setDataHash(dataHash);
         history.setMigratedBy(migratedBy);
-        history.setCreatedAt(System.currentTimeMillis());
-        history.setUpdatedAt(System.currentTimeMillis());
+        history.setCreatedAt(new Date());
+        history.setUpdatedAt(new Date());
         migrationHistoryMapper.insert(history);
     }
 

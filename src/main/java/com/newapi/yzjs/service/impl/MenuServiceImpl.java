@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 @Slf4j
@@ -61,7 +62,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean createMenu(Menu menu) {
-        long now = System.currentTimeMillis() / 1000;
+        Date now = new Date();
         menu.setCreatedAt(now);
         menu.setUpdatedAt(now);
         menu.setDeleted(0);
@@ -71,7 +72,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateMenu(Menu menu) {
-        menu.setUpdatedAt(System.currentTimeMillis() / 1000);
+        menu.setUpdatedAt(new Date());
         return this.updateById(menu);
     }
 
@@ -81,7 +82,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
         Menu menu = this.getById(id);
         if (menu != null) {
             menu.setDeleted(1);
-            menu.setUpdatedAt(System.currentTimeMillis() / 1000);
+            menu.setUpdatedAt(new Date());
             this.updateById(menu);
             
             roleMenuMapper.deleteByMenuId(id);

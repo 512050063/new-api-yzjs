@@ -23,11 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
-import java.util.ArrayList;
 
 import static java.util.stream.Collectors.joining;
 
@@ -59,8 +56,8 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         if (qo == null) {
             qo = new LogQo();
         }
-        Long startTimestamp = resolveStartTimestamp(qo);
-        Long endTimestamp = resolveEndTimestamp(qo);
+        Date startTimestamp = qo.getStartTime();
+        Date endTimestamp = qo.getEndTime();
         Integer channelId = resolveChannelId(qo);
 
         BigDecimal usedQuota = logMapper.sumUsedQuota(
@@ -144,7 +141,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         log.setUserId(userId != null ? userId.intValue() : null);
         log.setType(type);
         log.setContent(content);
-        log.setCreatedAt(System.currentTimeMillis() / 1000);
+        log.setCreatedAt(new Date());
         
         if (userId != null) {
             User user = userService.getById(userId);
@@ -163,7 +160,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         log.setUserId(userId != null ? userId.intValue() : null);
         log.setType(type);
         log.setContent(content);
-        log.setCreatedAt(System.currentTimeMillis() / 1000);
+        log.setCreatedAt(new Date());
         
         if (userId != null) {
             User user = userService.getById(userId);
@@ -188,7 +185,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         logInfo.setUserId(userId != null ? userId.intValue() : null);
         logInfo.setType(LogType.CONSUME);
         logInfo.setContent(params.getContent());
-        logInfo.setCreatedAt(System.currentTimeMillis() / 1000);
+        logInfo.setCreatedAt(new Date());
         logInfo.setPromptTokens(params.getPromptTokens());
         logInfo.setCompletionTokens(params.getCompletionTokens());
         logInfo.setTokenName(params.getTokenName());
@@ -249,7 +246,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
             return false;
         }
         if (consumeLog.getCreatedAt() == null) {
-            consumeLog.setCreatedAt(System.currentTimeMillis() / 1000);
+            consumeLog.setCreatedAt(new Date());
         }
         consumeLog.setType(LogType.CONSUME);
 
@@ -299,7 +296,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         log.setUserId(userId != null ? userId.intValue() : null);
         log.setType(LogType.ERROR);
         log.setContent(content);
-        log.setCreatedAt(System.currentTimeMillis() / 1000);
+        log.setCreatedAt(new Date());
         log.setPromptTokens(0);
         log.setCompletionTokens(0);
         log.setTokenName(tokenName);
@@ -338,7 +335,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         log.setUserId(userId != null ? userId.intValue() : null);
         log.setType(LogType.TOPUP);
         log.setContent(content);
-        log.setCreatedAt(System.currentTimeMillis() / 1000);
+        log.setCreatedAt(new Date());
         log.setIp(callerIp);
         
         if (userId != null) {
@@ -387,14 +384,14 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
     @Transactional(rollbackFor = Exception.class)
     public boolean recordLog(Log log) {
         if (log.getCreatedAt() == null) {
-            log.setCreatedAt(System.currentTimeMillis() / 1000);
+            log.setCreatedAt(new Date());
         }
         return this.save(log);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int deleteOldLogs(Long targetTimestamp, int limit) {
+    public int deleteOldLogs(Date targetTimestamp, int limit) {
         return logMapper.deleteOldLogs(targetTimestamp, limit);
     }
 
@@ -435,11 +432,11 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
             if (StringUtils.hasText(qo.getModelName())) {
                 wrapper.like(Log::getModelName, qo.getModelName());
             }
-            Long startTs = resolveStartTimestamp(qo);
+            Date startTs = qo.getStartTime();
             if (startTs != null) {
                 wrapper.ge(Log::getCreatedAt, startTs);
             }
-            Long endTs = resolveEndTimestamp(qo);
+            Date endTs = qo.getEndTime();
             if (endTs != null) {
                 wrapper.le(Log::getCreatedAt, endTs);
             }
@@ -462,19 +459,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         return wrapper;
     }
 
-    private Long resolveStartTimestamp(LogQo qo) {
-        if (qo == null) {
-            return null;
-        }
-        return qo.getStartTimestamp() != null ? qo.getStartTimestamp() : qo.getStartTime();
-    }
 
-    private Long resolveEndTimestamp(LogQo qo) {
-        if (qo == null) {
-            return null;
-        }
-        return qo.getEndTimestamp() != null ? qo.getEndTimestamp() : qo.getEndTime();
-    }
 
     private Integer resolveChannelId(LogQo qo) {
         if (qo == null) {

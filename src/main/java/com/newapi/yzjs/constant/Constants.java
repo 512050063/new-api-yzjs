@@ -2,6 +2,7 @@
 package com.newapi.yzjs.constant;
 
 import java.math.BigDecimal;
+import java.util.Date;
 
 public class Constants {
 
@@ -96,7 +97,7 @@ public class Constants {
     public static final String ROOT_DEFAULT_PASSWORD = "123456";
     public static final BigDecimal ROOT_DEFAULT_QUOTA = BigDecimal.valueOf(100000000 );
     public static final String REQUEST_ID_KEY = "X-Oneapi-Request-Id";
-    public static final long START_TIME = System.currentTimeMillis() / 1000;
+    public static final Date START_TIME = new Date();
     public static final String SYSTEM_NAME = "New API";
     public static final String VERSION = "v0.0.0";
 

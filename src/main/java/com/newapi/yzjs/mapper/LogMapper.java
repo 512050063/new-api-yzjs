@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.math.BigDecimal;
+import java.util.Date;
 import java.util.List;
 
 @Mapper
@@ -54,8 +55,8 @@ public interface LogMapper extends BaseMapper<Log> {
                        @Param("requestId") String requestId);
 
     BigDecimal sumUsedQuota(@Param("type") Integer type,
-                            @Param("startTimestamp") Long startTimestamp,
-                            @Param("endTimestamp") Long endTimestamp,
+                            @Param("startTimestamp") Date startTimestamp,
+                            @Param("endTimestamp") Date endTimestamp,
                             @Param("modelName") String modelName,
                             @Param("username") String username,
                             @Param("tokenName") String tokenName,
@@ -63,8 +64,8 @@ public interface LogMapper extends BaseMapper<Log> {
                             @Param("group") String group);
 
     Integer countRpm(@Param("type") Integer type,
-                     @Param("startTimestamp") Long startTimestamp,
-                     @Param("endTimestamp") Long endTimestamp,
+                     @Param("startTimestamp") Date startTimestamp,
+                     @Param("endTimestamp") Date endTimestamp,
                      @Param("modelName") String modelName,
                      @Param("username") String username,
                      @Param("tokenName") String tokenName,
@@ -72,8 +73,8 @@ public interface LogMapper extends BaseMapper<Log> {
                      @Param("group") String group);
 
     Integer sumTpm(@Param("type") Integer type,
-                   @Param("startTimestamp") Long startTimestamp,
-                   @Param("endTimestamp") Long endTimestamp,
+                   @Param("startTimestamp") Date startTimestamp,
+                   @Param("endTimestamp") Date endTimestamp,
                    @Param("modelName") String modelName,
                    @Param("username") String username,
                    @Param("tokenName") String tokenName,
@@ -82,7 +83,7 @@ public interface LogMapper extends BaseMapper<Log> {
 
     List<Log> selectLogsByTokenId(@Param("tokenId") Integer tokenId);
 
-    int deleteOldLogs(@Param("targetTimestamp") Long targetTimestamp,
+    int deleteOldLogs(@Param("targetTimestamp") Date targetTimestamp,
                       @Param("limit") int limit);
 
     List<Log> selectPendingVideoTasks();

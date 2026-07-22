@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @NoArgsConstructor
@@ -53,16 +54,16 @@ public class LogQo implements Serializable {
     private String upstreamRequestId;
 
     @Schema(description = "开始时间")
-    private Long startTime;
+    private Date startTime;
 
     @Schema(description = "结束时间")
-    private Long endTime;
+    private Date endTime;
 
     @Schema(description = "开始时间戳")
-    private Long startTimestamp;
+    private Date startTimestamp;
 
     @Schema(description = "结束时间戳")
-    private Long endTimestamp;
+    private Date endTimestamp;
 
     @Schema(description = "渠道")
     private String channel;

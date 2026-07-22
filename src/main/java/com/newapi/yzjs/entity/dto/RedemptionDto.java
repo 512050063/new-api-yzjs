@@ -9,6 +9,7 @@ import lombok.experimental.Accessors;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @NoArgsConstructor
@@ -37,7 +38,7 @@ public class RedemptionDto implements Serializable {
     private Long quota;
 
     @Schema(description = "过期时间")
-    private Long expiredTime;
+    private Date expiredTime;
 
     private Integer count;
 

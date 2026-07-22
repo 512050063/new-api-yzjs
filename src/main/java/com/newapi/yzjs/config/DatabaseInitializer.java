@@ -13,6 +13,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.Date;
 
 @Slf4j
 @Component
@@ -71,7 +72,7 @@ public class DatabaseInitializer implements CommandLineRunner {
     private void markAsInitialized() {
         Setup setup = new Setup();
         setup.setVersion("1.0.0");
-        setup.setInitializedAt(Instant.now().getEpochSecond());
+        setup.setInitializedAt(new Date());
         setupMapper.insert(setup);
     }
 }

@@ -1,10 +1,15 @@
 package com.newapi.yzjs.dto.dashboard;
 
+
+
+import com.alibaba.fastjson2.util.DateUtils;
 import lombok.Data;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.Set;
 
 @Data
@@ -18,8 +23,8 @@ public class DashboardAdminQuery {
     public static final int MAX_RANGE_DAYS = 90;
     public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
-    private Long startTime;
-    private Long endTime;
+    private Date startTime;
+    private Date endTime;
     private String metric = "quota";
     private String modelName;
     private String username;
@@ -31,12 +36,15 @@ public class DashboardAdminQuery {
     private String sortOrder = "desc";
 
     public void normalize() {
-        long now = System.currentTimeMillis() / 1000;
+        Date now = new Date();
         if (endTime == null) {
             endTime = now;
         }
         if (startTime == null) {
-            startTime = endTime - 7L * 86400L;
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTime(startTime);
+            calendar.add(Calendar.DATE, -7);
+            startTime = calendar.getTime();
         }
         if (page == null || page < 1) {
             page = DEFAULT_PAGE;
@@ -57,25 +65,14 @@ public class DashboardAdminQuery {
         }
     }
 
-    public void validateTimeRange() {
-        normalize();
-        if (endTime < startTime) {
-            throw new IllegalArgumentException("结束时间不能早于开始时间");
-        }
-        long days = Math.max(1, (endTime - startTime + 86399L) / 86400L);
-        if (days > MAX_RANGE_DAYS) {
-            throw new IllegalArgumentException("查询范围不能超过 90 天");
-        }
-    }
+
 
     public String startDate() {
-        validateTimeRange();
-        return Instant.ofEpochSecond(startTime).atZone(ZONE).toLocalDate().toString();
+        return DateUtils.format(startTime);
     }
 
     public String endDate() {
-        validateTimeRange();
-        return Instant.ofEpochSecond(endTime).atZone(ZONE).toLocalDate().toString();
+        return DateUtils.format(endTime);
     }
 
     public String todayDate() {

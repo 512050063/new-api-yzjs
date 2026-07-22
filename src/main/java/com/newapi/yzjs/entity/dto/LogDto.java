@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @NoArgsConstructor
@@ -26,7 +27,7 @@ public class LogDto implements Serializable {
     private Integer userId;
 
     @Schema(description = "创建时间")
-    private Long createdAt;
+    private Date createdAt;
 
     @Schema(description = "日志类型")
     private Integer type;

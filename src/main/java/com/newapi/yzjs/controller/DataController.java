@@ -1,6 +1,7 @@
 
 package com.newapi.yzjs.controller;
 
+import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.QuotaData;
@@ -13,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,8 +31,8 @@ public class DataController {
     @Operation(summary = "获取所有配额数据（管理员）")
     @GetMapping("")
     public Result<Map<String, Object>> getAllQuotaData(
-            @RequestParam(required = false) Long startTimestamp,
-            @RequestParam(required = false) Long endTimestamp,
+            @RequestParam(required = false) Date startTimestamp,
+            @RequestParam(required = false) Date endTimestamp,
             @RequestParam(required = false) String username
     ) {
         List<QuotaData> quotaDataList = quotaDataService.getAllQuotaData(startTimestamp, endTimestamp, username);
@@ -46,8 +48,8 @@ public class DataController {
     @Operation(summary = "获取按用户分组的配额数据（管理员）")
     @GetMapping("/users")
     public Result<Map<String, Object>> getQuotaDataByUser(
-            @RequestParam(required = false) Long startTimestamp,
-            @RequestParam(required = false) Long endTimestamp
+            @RequestParam(required = false) Date startTimestamp,
+            @RequestParam(required = false) Date endTimestamp
     ) {
         List<QuotaData> quotaDataList = quotaDataService.getQuotaDataByUser(startTimestamp, endTimestamp);
         
@@ -62,13 +64,13 @@ public class DataController {
     @Operation(summary = "获取当前用户配额数据")
     @GetMapping("/self")
     public Result<Map<String, Object>> getUserQuotaData(
-            @RequestParam(required = false) Long startTimestamp,
-            @RequestParam(required = false) Long endTimestamp
+            @RequestParam(required = false) Date startTimestamp,
+            @RequestParam(required = false) Date endTimestamp
     ) {
         Long userId = SecurityUtils.getCurrentUserId();
         
         // 检查时间跨度是否超过 1 个月 (30 * 24 * 3600 = 2592000 秒)
-        if (startTimestamp != null && endTimestamp != null && (endTimestamp - startTimestamp) > 2592000) {
+        if (startTimestamp != null && endTimestamp != null && DateUtil.betweenDay(startTimestamp,endTimestamp,false)>30) {
             Map<String, Object> errorResult = new HashMap<>();
             errorResult.put("success", false);
             errorResult.put("message", "时间跨度不能超过 1 个月");

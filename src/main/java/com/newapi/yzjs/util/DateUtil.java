@@ -300,7 +300,7 @@ public class DateUtil {
      * @return 时间戳
      */
     public static long getDateline() {
-        return System.currentTimeMillis() / 1000;
+        return System.currentTimeMillis()/1000;
     }
 
     /**

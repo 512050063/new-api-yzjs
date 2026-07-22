@@ -7,6 +7,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.Date;
 
 @Data
 @TableName("dashboard_usage_stats")
@@ -85,9 +86,9 @@ public class DashboardUsageStats implements Serializable {
 
     @TableField("created_at")
     @Schema(description = "创建时间")
-    private Long createdAt;
+    private Date createdAt;
 
     @TableField("updated_at")
     @Schema(description = "更新时间")
-    private Long updatedAt;
+    private Date updatedAt;
 }

@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -41,7 +42,7 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         BeanUtils.copyProperties(channelDto, channel);
 
         if (channel.getCreatedTime() == null) {
-            channel.setCreatedTime(System.currentTimeMillis() / 1000);
+            channel.setCreatedTime(new Date());
         }
         if (channel.getStatus() == null) {
             channel.setStatus(Constants.CHANNEL_STATUS_ENABLED);
@@ -248,7 +249,7 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         Channel channel = this.getById(id);
         if (channel != null) {
             channel.setResponseTime(responseTime);
-            channel.setTestTime(System.currentTimeMillis() / 1000);
+            channel.setTestTime(new Date());
             this.updateById(channel);
         }
     }
@@ -259,7 +260,7 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         Channel channel = this.getById(id);
         if (channel != null) {
             channel.setBalance(balance);
-            channel.setBalanceUpdatedTime(System.currentTimeMillis() / 1000);
+            channel.setBalanceUpdatedTime(new Date());
             this.updateById(channel);
         }
     }
@@ -499,8 +500,8 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         Channel copy = new Channel();
         BeanUtils.copyProperties(original, copy, "id", "createdAt", "updatedAt");
         copy.setName(original.getName() + suffix);
-        copy.setCreatedTime(System.currentTimeMillis() / 1000);
-        copy.setTestTime(0L);
+        copy.setCreatedTime(new Date());
+        copy.setTestTime(null);
         copy.setResponseTime(0);
         
         if (resetBalance) {
@@ -534,7 +535,7 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         // 简化实现
         Channel channel = getById(id);
         if (channel != null) {
-            channel.setBalanceUpdatedTime(System.currentTimeMillis() / 1000);
+            channel.setBalanceUpdatedTime(new Date());
             updateById(channel);
         }
     }
@@ -702,7 +703,7 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         }
 
         statusList.put(idx, 2); // 2 = manual disabled
-        disabledTimes.put(idx, System.currentTimeMillis() / 1000);
+        disabledTimes.put(idx, System.currentTimeMillis()/1000);
         disabledReasons.put(idx, "手动禁用");
 
         channel.setChannelInfo(JsonUtil.toJson(channelInfo));
@@ -770,7 +771,7 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         for (int i = 0; i < size; i++) {
             if (statusList.get(i) == null || statusList.get(i) == 1) {
                 statusList.put(i, 2);
-                disabledTimes.put(i, System.currentTimeMillis() / 1000);
+                disabledTimes.put(i, System.currentTimeMillis()/1000);
                 disabledReasons.put(i, "手动禁用");
                 disabledCount++;
             }

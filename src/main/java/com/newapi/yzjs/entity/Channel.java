@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.util.Date;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -46,11 +47,11 @@ public class Channel extends BaseEntity implements Serializable {
 
     @TableField("created_time")
     @Schema(description = "创建时间")
-    private Long createdTime;
+    private Date createdTime;
 
     @TableField("test_time")
     @Schema(description = "测试时间")
-    private Long testTime;
+    private Date testTime;
 
     @TableField("response_time")
     @Schema(description = "响应时间")
@@ -70,7 +71,7 @@ public class Channel extends BaseEntity implements Serializable {
 
     @TableField("balance_updated_time")
     @Schema(description = "余额更新时间")
-    private Long balanceUpdatedTime;
+    private Date balanceUpdatedTime;
 
     @TableField("models")
     @Schema(description = "支持的模型")

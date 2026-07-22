@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.Date;
 
 @Slf4j
 @RestController
@@ -151,7 +152,7 @@ public class TaskLogController {
         return 0;
     }
 
-    private Long resolveTaskEndTimestamp(Log log) {
+    private Date resolveTaskEndTimestamp(Log log) {
         String status = resolveTaskStatus(log);
         if ("SUCCESS".equals(status) || "FAILURE".equals(status)) {
             return log.getCreatedAt();

@@ -1,8 +1,10 @@
 
 package com.newapi.yzjs.controller;
 
+import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.alibaba.fastjson2.util.DateUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newapi.yzjs.common.PageEntity;
@@ -21,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletResponse;
@@ -71,8 +74,8 @@ public class LogController {
             wrapper.eq(Log::getUserId, userId.intValue());
         }
 
-        Long startTimestamp = resolveStartTimestamp(logQo);
-        Long endTimestamp = resolveEndTimestamp(logQo);
+        Date startTimestamp = logQo.getStartTimestamp();
+        Date endTimestamp = logQo.getEndTimestamp();
 
         wrapper.eq(ObjectUtil.isNotNull(logQo.getType()), Log::getType, logQo.getType());
         wrapper.eq(StrUtil.isNotBlank(logQo.getTokenName()), Log::getTokenName, logQo.getTokenName());
@@ -91,13 +94,6 @@ public class LogController {
         return wrapper;
     }
 
-    private Long resolveStartTimestamp(LogQo logQo) {
-        return logQo.getStartTimestamp() != null ? logQo.getStartTimestamp() : logQo.getStartTime();
-    }
-
-    private Long resolveEndTimestamp(LogQo logQo) {
-        return logQo.getEndTimestamp() != null ? logQo.getEndTimestamp() : logQo.getEndTime();
-    }
 
     @Operation(summary = "根据令牌ID获取日志")
     @GetMapping("/token/{tokenId}")
@@ -134,7 +130,7 @@ public class LogController {
     @Operation(summary = "删除旧日志（管理员）")
     @DeleteMapping("/old")
     public Result<Integer> deleteOldLogs(@RequestBody Map<String, Object> params) {
-        Long targetTimestamp = Long.valueOf(params.get("targetTimestamp").toString());
+        Date targetTimestamp = DateUtils.parseDate(params.get("targetTimestamp").toString());
         int limit = params.get("limit") != null ? (Integer) params.get("limit") : 1000;
         int deleted = logService.deleteOldLogs(targetTimestamp, limit);
         return Result.ok(deleted);
@@ -147,8 +143,8 @@ public class LogController {
             @RequestParam(required = false, defaultValue = "100") Integer pageSize,
             @RequestParam(required = false) String tokenName,
             @RequestParam(required = false) String modelName,
-            @RequestParam(required = false) Long startTimestamp,
-            @RequestParam(required = false) Long endTimestamp,
+            @RequestParam(required = false) Date startTimestamp,
+            @RequestParam(required = false) Date endTimestamp,
             @RequestParam(required = false) String username,
             @RequestParam(required = false) String channel,
             HttpServletResponse response
@@ -179,8 +175,8 @@ public class LogController {
             @RequestParam(required = false, defaultValue = "100") Integer pageSize,
             @RequestParam(required = false) String tokenName,
             @RequestParam(required = false) String modelName,
-            @RequestParam(required = false) Long startTimestamp,
-            @RequestParam(required = false) Long endTimestamp,
+            @RequestParam(required = false) Date startTimestamp,
+            @RequestParam(required = false) Date endTimestamp,
             @RequestParam(required = false) String channel,
             HttpServletResponse response
     ) {

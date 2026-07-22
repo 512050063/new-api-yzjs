@@ -10,6 +10,7 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.Date;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -122,7 +123,7 @@ public class User extends BaseEntity implements Serializable {
 
     @TableField("last_login_at")
     @Schema(description = "最后登录时间")
-    private Long lastLoginAt;
+    private Date lastLoginAt;
 
     @TableField("two_fa_enabled")
     @Schema(description = "是否启用2FA")

@@ -44,10 +44,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.Enumeration;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Slf4j
 @RestController
@@ -301,7 +298,7 @@ public class RelayController {
         Log logRecord = new Log();
         logRecord.setRequestId(requestId);
         logRecord.setType(Constants.LOG_TYPE_CONSUME);
-        logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
+        logRecord.setCreatedAt(new Date());
 
         BigDecimal preConsumedQuota = BigDecimal.ZERO;
 
@@ -882,7 +879,7 @@ public class RelayController {
         Log logRecord = new Log();
         logRecord.setRequestId(requestId);
         logRecord.setType(Constants.LOG_TYPE_CONSUME);
-        logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
+        logRecord.setCreatedAt(new Date());
 
         BigDecimal preConsumedQuota = BigDecimal.ONE;
         Usage estimatedUsage = new Usage();
@@ -1081,7 +1078,7 @@ public class RelayController {
         Log logRecord = new Log();
         logRecord.setRequestId(requestId);
         logRecord.setType(Constants.LOG_TYPE_CONSUME);
-        logRecord.setCreatedAt(System.currentTimeMillis() / 1000);
+        logRecord.setCreatedAt(new Date());
 
         try {
             Long userId = (Long) request.getAttribute("user_id");
