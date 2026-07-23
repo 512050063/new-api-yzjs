@@ -387,27 +387,34 @@ public class UserController {
             }
         }
 
+        Map<String, List<PricingVo>> pricingsByModel = pricingService.getAllEnabledPricings().stream()
+                .collect(Collectors.groupingBy(PricingVo::getModelName));
         List<CreationModelVo> result = new ArrayList<>();
         for (Map.Entry<String, Boolean> entry : muxVideoByModel.entrySet()) {
             String model = entry.getKey();
-            try {
-                PricingVo pricing = pricingService.getPricingByModelName(model);
-                if (pricing == null || !StringUtils.hasText(pricing.getTagName())) {
-                    continue;
-                }
-                String tagName = pricing.getTagName().trim();
-                if (!CREATION_MODEL_TAGS.contains(tagName)) {
-                    continue;
-                }
-                result.add(CreationModelVo.builder()
-                            .model(model)
-                            .tagName(tagName)
-                            .hasPricing(true)
-                            .supportedEndpointTypes(creationEndpointsForTag(tagName, entry.getValue()))
-                            .build());
-            } catch (RuntimeException ignored) {
-                log.warn("Skipping creation model because its pricing lookup failed: model={}", model);
+            List<PricingVo> pricings = pricingsByModel.getOrDefault(model, List.of());
+            if (pricings.isEmpty()) {
+                continue;
             }
+            if (pricings.size() > 1) {
+                log.warn("Skipping creation model with duplicate pricing rows: model={}, count={}",
+                        model, pricings.size());
+                continue;
+            }
+            PricingVo pricing = pricings.get(0);
+            if (!StringUtils.hasText(pricing.getTagName())) {
+                continue;
+            }
+            String tagName = pricing.getTagName();
+            if (!CREATION_MODEL_TAGS.contains(tagName)) {
+                continue;
+            }
+            result.add(CreationModelVo.builder()
+                    .model(model)
+                    .tagName(tagName)
+                    .hasPricing(true)
+                    .supportedEndpointTypes(creationEndpointsForTag(tagName, entry.getValue()))
+                    .build());
         }
         return Result.ok(result);
     }
