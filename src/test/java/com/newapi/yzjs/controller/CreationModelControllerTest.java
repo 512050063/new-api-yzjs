@@ -12,6 +12,7 @@ import com.newapi.yzjs.service.IUserService;
 import com.newapi.yzjs.service.impl.CaptchaService;
 import com.newapi.yzjs.service.impl.EmailService;
 import com.newapi.yzjs.service.impl.EmailVerificationService;
+import org.apache.ibatis.exceptions.TooManyResultsException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -55,8 +56,10 @@ class CreationModelControllerTest {
                 );
         assertThat(result.getData().get(0).getSupportedEndpointTypes())
                 .containsExactly("chat/completions");
+        assertThat(result.getData().get(1).getSupportedEndpointTypes()).isEmpty();
         assertThat(result.getData().get(2).getSupportedEndpointTypes())
                 .containsExactly("images/generations");
+        assertThat(result.getData().get(3).getSupportedEndpointTypes()).isEmpty();
         assertThat(result.getData().get(4).getSupportedEndpointTypes())
                 .containsExactly("chat/completions");
     }
@@ -78,11 +81,12 @@ class CreationModelControllerTest {
         when(pricingService.getPricingByModelName("unknown-tag-model"))
                 .thenReturn(new PricingVo().setTagName("其它"));
 
-        List<CreationModelVo> models = controller(channelService, pricingService).getCreationModels().getData();
+        Result<List<CreationModelVo>> result = controller(channelService, pricingService).getCreationModels();
 
-        assertThat(models).extracting(CreationModelVo::getModel)
+        assertThat(result.getSuccess()).isTrue();
+        assertThat(result.getData()).extracting(CreationModelVo::getModel)
                 .containsExactly("kept-model");
-        assertThat(models).extracting(CreationModelVo::getTagName)
+        assertThat(result.getData()).extracting(CreationModelVo::getTagName)
                 .containsExactly("文本");
     }
 
@@ -90,27 +94,28 @@ class CreationModelControllerTest {
     void deduplicatesModelsAndDoesNotUseMuxHostAsTheCategory() {
         IChannelService channelService = mock(IChannelService.class);
         IPricingService pricingService = mock(IPricingService.class);
+        Channel regular = new Channel();
+        regular.setModels("shared-video-model");
         Channel mux = new Channel();
         mux.setBaseUrl("https://www.muxtech.cc");
-        mux.setModels("shared-text-model,mux-video-model,shared-text-model");
-        Channel regular = new Channel();
-        regular.setModels("shared-text-model");
-        when(channelService.getEnabledChannels()).thenReturn(List.of(mux, regular));
+        mux.setModels("shared-video-model,shared-text-model,shared-video-model");
+        when(channelService.getEnabledChannels()).thenReturn(List.of(regular, mux));
+        when(pricingService.getPricingByModelName("shared-video-model"))
+                .thenReturn(new PricingVo().setTagName("视频"));
         when(pricingService.getPricingByModelName("shared-text-model"))
                 .thenReturn(new PricingVo().setTagName("文本"));
-        when(pricingService.getPricingByModelName("mux-video-model"))
-                .thenReturn(new PricingVo().setTagName("视频"));
 
-        List<CreationModelVo> models = controller(channelService, pricingService).getCreationModels().getData();
+        Result<List<CreationModelVo>> result = controller(channelService, pricingService).getCreationModels();
 
-        assertThat(models).extracting(CreationModelVo::getModel)
-                .containsExactly("shared-text-model", "mux-video-model");
-        assertThat(models).extracting(CreationModelVo::getTagName)
-                .containsExactly("文本", "视频");
-        assertThat(models.get(0).getSupportedEndpointTypes())
-                .containsExactly("chat/completions");
-        assertThat(models.get(1).getSupportedEndpointTypes())
+        assertThat(result.getSuccess()).isTrue();
+        assertThat(result.getData()).extracting(CreationModelVo::getModel)
+                .containsExactly("shared-video-model", "shared-text-model");
+        assertThat(result.getData()).extracting(CreationModelVo::getTagName)
+                .containsExactly("视频", "文本");
+        assertThat(result.getData().get(0).getSupportedEndpointTypes())
                 .containsExactly("contents/generations/tasks");
+        assertThat(result.getData().get(1).getSupportedEndpointTypes())
+                .containsExactly("chat/completions");
     }
 
     @Test
@@ -123,7 +128,7 @@ class CreationModelControllerTest {
         when(pricingService.getPricingByModelName("healthy-text-model"))
                 .thenReturn(new PricingVo().setTagName("文本"));
         when(pricingService.getPricingByModelName("ambiguous-pricing-model"))
-                .thenThrow(new IllegalStateException("ambiguous pricing lookup"));
+                .thenThrow(new TooManyResultsException("ambiguous pricing lookup"));
         when(pricingService.getPricingByModelName("healthy-image-model"))
                 .thenReturn(new PricingVo().setTagName("图片"));
 
@@ -141,10 +146,19 @@ class CreationModelControllerTest {
     @Test
     void returnsNoModelsWhenNoEnabledChannelDeclaresModels() {
         IChannelService channelService = mock(IChannelService.class);
-        when(channelService.getEnabledChannels()).thenReturn(List.of());
+        Channel nullModels = new Channel();
+        Channel blankModels = new Channel();
+        blankModels.setModels("   ");
+        Channel commaOnlyModels = new Channel();
+        commaOnlyModels.setModels(" , , ");
+        when(channelService.getEnabledChannels())
+                .thenReturn(List.of(nullModels, blankModels, commaOnlyModels));
 
-        assertThat(controller(channelService, mock(IPricingService.class))
-                .getCreationModels().getData()).isEmpty();
+        Result<List<CreationModelVo>> result = controller(channelService, mock(IPricingService.class))
+                .getCreationModels();
+
+        assertThat(result.getSuccess()).isTrue();
+        assertThat(result.getData()).isEmpty();
     }
 
     private static UserController controller(IChannelService channelService, IPricingService pricingService) {
