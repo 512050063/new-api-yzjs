@@ -280,8 +280,6 @@ public class MigrationServiceImpl implements IMigrationService {
         pricing.setAudioCompletionRatio(audioCompletionRatioMap.getOrDefault(modelName, BigDecimal.ONE));
 
         pricing.setBillingMode(optionService.getOptionValue("BillingMode"));
-        pricing.setBillingExpr(optionService.getOptionValue("BillingExpr"));
-
         return pricing;
     }
 
@@ -310,7 +308,6 @@ public class MigrationServiceImpl implements IMigrationService {
         sb.append(pricing.getAudioRatio()).append("|");
         sb.append(pricing.getAudioCompletionRatio()).append("|");
         sb.append(pricing.getBillingMode()).append("|");
-        sb.append(pricing.getBillingExpr());
         return DigestUtils.md5DigestAsHex(sb.toString().getBytes(StandardCharsets.UTF_8));
     }
 

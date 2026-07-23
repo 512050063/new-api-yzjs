@@ -113,8 +113,8 @@
             IFNULL(SUM(q.count), 0) AS request_count,
             IFNULL(SUM(q.quota), 0) AS quota_used,
             IFNULL(SUM(q.token_used), 0) AS token_used,
-            UNIX_TIMESTAMP() AS created_at,
-            UNIX_TIMESTAMP() AS updated_at
+            SYSDATE() AS created_at,
+            SYSDATE() AS updated_at
         FROM quota_data q
         <where>
             q.user_id IS NOT NULL
@@ -126,7 +126,7 @@
             request_count = VALUES(request_count),
             quota_used = VALUES(quota_used),
             token_used = VALUES(token_used),
-            updated_at = UNIX_TIMESTAMP()
+            updated_at = SYSDATE()
     </insert>
 
     <sql id="AdminUsageUnion">

@@ -38,8 +38,8 @@ CREATE TABLE `model_tags` (
 
 -- 添加模型参数配置菜单
 INSERT INTO `menu` (`id`, `pid`, `name`, `url`, `authority`, `type`, `open_style`, `icon`, `sort`, `created_at`, `updated_at`, `deleted`) 
-VALUES (29, 12, '模型参数配置', '/app/model-params-config', '', 0, 0, 'PriceTag', 5, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+VALUES (29, 12, '模型参数配置', '/app/model-params-config', '', 0, 0, 'PriceTag', 5, SYSDATE(), SYSDATE(), 0);
 
 -- 给超级管理员分配模型参数配置菜单
 INSERT INTO `role_menu` (`role_id`, `menu_id`, `created_at`, `updated_at`, `deleted`) 
-VALUES (1, 29, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 0);
+VALUES (1, 29, SYSDATE(), SYSDATE(), 0);

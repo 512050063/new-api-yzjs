@@ -32,6 +32,9 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
     @Autowired
     private IOptionService optionService;
 
+    @Autowired
+    private ISuppliersPricingService suppliersPricingService;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PricingVo createPricing(PricingDto pricingDto) {
@@ -271,9 +274,6 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
             if (pricingQo.getQuotaType() != null) {
                 wrapper.eq(Pricing::getQuotaType, pricingQo.getQuotaType());
             }
-            if (StringUtils.hasText(pricingQo.getOwnerBy())) {
-                wrapper.eq(Pricing::getOwnerBy, pricingQo.getOwnerBy());
-            }
             if (StringUtils.hasText(pricingQo.getBillingMode())) {
                 wrapper.eq(Pricing::getBillingMode, pricingQo.getBillingMode());
             }
@@ -293,6 +293,36 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         Page<PricingVo> resultPage = new Page<>(pricingPage.getCurrent(), pricingPage.getSize(), pricingPage.getTotal());
         resultPage.setRecords(pricingPage.getRecords().stream().map(this::convertToVo).collect(Collectors.toList()));
         return resultPage;
+    }
+
+    @Override
+    public PricingCompareVo comparePricing(Long id) {
+        Pricing pricing = this.getById(id);
+        if (pricing == null) {
+            throw new BusinessException("定价不存在");
+        }
+
+        PricingVo pricingVo = convertToVo(pricing);
+
+        LambdaQueryWrapper<SuppliersPricing> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SuppliersPricing::getModelName, pricing.getModelName());
+        List<SuppliersPricing> suppliersPricingList = suppliersPricingService.list(wrapper);
+
+        List<SuppliersPricingVo> suppliersPricingVoList = suppliersPricingList.stream()
+                .map(this::convertToSuppliersPricingVo)
+                .collect(Collectors.toList());
+
+        PricingCompareVo compareVo = new PricingCompareVo();
+        compareVo.setPricing(pricingVo);
+        compareVo.setSuppliersPricingList(suppliersPricingVoList);
+
+        return compareVo;
+    }
+
+    private SuppliersPricingVo convertToSuppliersPricingVo(SuppliersPricing suppliersPricing) {
+        SuppliersPricingVo vo = new SuppliersPricingVo();
+        org.springframework.beans.BeanUtils.copyProperties(suppliersPricing, vo);
+        return vo;
     }
 
     private PricingVo convertToVo(Pricing pricing) {

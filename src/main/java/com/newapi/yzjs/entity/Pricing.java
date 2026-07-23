@@ -37,6 +37,9 @@ public class Pricing extends BaseEntity implements Serializable {
     @Schema(description = "厂商名称")
     private String suppliersName;
 
+//    @TableField("suppliers_mode_id")
+//    @Schema(description = "供应商定价ID")
+//    private Long suppliersModeId;
 
     @TableField("groups")
     @Schema(description = "启用的分组")
@@ -53,10 +56,6 @@ public class Pricing extends BaseEntity implements Serializable {
     @TableField("model_price")
     @Schema(description = "模型单价")
     private BigDecimal modelPrice;
-
-    @TableField("owner_by")
-    @Schema(description = "所有者")
-    private String ownerBy;
 
     @TableField("completion_ratio")
     @Schema(description = "完成倍率（输出价格/M）")
@@ -86,7 +85,4 @@ public class Pricing extends BaseEntity implements Serializable {
     @Schema(description = "收费模式(按量计费/按次计费)")
     private String billingMode;
 
-    @TableField("billing_expr")
-    @Schema(description = "计费表达式")
-    private String billingExpr;
 }

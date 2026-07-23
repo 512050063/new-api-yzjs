@@ -8,12 +8,12 @@
     </select>
 
     <update id="deleteByRoleId">
-        UPDATE role_menu SET deleted = 1, updated_at = UNIX_TIMESTAMP()
+        UPDATE role_menu SET deleted = 1, updated_at = SYSDATE()
         WHERE role_id = #{roleId}
     </update>
 
     <update id="deleteByMenuId">
-        UPDATE role_menu SET deleted = 1, updated_at = UNIX_TIMESTAMP()
+        UPDATE role_menu SET deleted = 1, updated_at = SYSDATE()
         WHERE menu_id = #{menuId}
     </update>
 

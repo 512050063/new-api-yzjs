@@ -87,12 +87,12 @@ public class DashboardUsageStatsServiceImpl
                     + "  MONTH(FROM_UNIXTIME(q.created_at)),"
                     + "  DAY(FROM_UNIXTIME(q.created_at)),"
                     + "  'day', SUM(q.count), SUM(q.quota), SUM(q.token_used),"
-                    + "  UNIX_TIMESTAMP(), UNIX_TIMESTAMP()"
+                    + "  SYSDATE(), SYSDATE()"
                     + " FROM quota_data q WHERE q.user_id IS NOT NULL"
                     + " GROUP BY q.user_id, q.model_name, DATE_FORMAT(FROM_UNIXTIME(q.created_at), '%Y-%m-%d')"
                     + " ON DUPLICATE KEY UPDATE"
                     + "  request_count = VALUES(request_count), quota_used = VALUES(quota_used),"
-                    + "  token_used = VALUES(token_used), updated_at = UNIX_TIMESTAMP()");
+                    + "  token_used = VALUES(token_used), updated_at = SYSDATE()");
             log.info("[Dashboard] Backfilled {} rows of historical data", rows);
         } catch (Exception e) {
             log.warn("[Dashboard] Could not backfill historical data: {}", e.getMessage());

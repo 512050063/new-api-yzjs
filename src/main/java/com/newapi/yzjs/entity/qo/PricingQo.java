@@ -39,9 +39,6 @@ public class PricingQo  implements Serializable {
     @Schema(description = "配额类型")
     private Integer quotaType;
 
-    @Schema(description = "所有者")
-    private String ownerBy;
-
     @Schema(description = "计费模式")
     private String billingMode;
 

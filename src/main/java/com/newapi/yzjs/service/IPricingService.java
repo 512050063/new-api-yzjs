@@ -39,7 +39,6 @@ public interface IPricingService extends IService<Pricing> {
 
     Map<String, Double> getGroupRatio(String userGroup);
 
-
-
+    PricingCompareVo comparePricing(Long id);
 
 }

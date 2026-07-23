@@ -8,12 +8,12 @@
     </select>
 
     <update id="deleteByUserId">
-        UPDATE user_role SET deleted = 1, updated_at = UNIX_TIMESTAMP()
+        UPDATE user_role SET deleted = 1, updated_at = SYSDATE()
         WHERE user_id = #{userId}
     </update>
 
     <update id="deleteByRoleId">
-        UPDATE user_role SET deleted = 1, updated_at = UNIX_TIMESTAMP()
+        UPDATE user_role SET deleted = 1, updated_at = SYSDATE()
         WHERE role_id = #{roleId}
     </update>
 

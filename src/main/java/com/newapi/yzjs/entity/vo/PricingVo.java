@@ -55,6 +55,9 @@ public class PricingVo implements Serializable {
     @Schema(description = "供应商名称")
     private String suppliersName;
 
+    @Schema(description = "供应商定价ID")
+    private Long suppliersModeId;
+
     @Schema(description = "分组")
     private String groups;
 
@@ -66,9 +69,6 @@ public class PricingVo implements Serializable {
 
     @Schema(description = "模型单价")
     private BigDecimal modelPrice;
-
-    @Schema(description = "所有者")
-    private String ownerBy;
 
     @Schema(description = "完成倍率（输出价格/M）")
     private BigDecimal completionRatio;
@@ -90,9 +90,6 @@ public class PricingVo implements Serializable {
 
     @Schema(description = "收费模式(按量计费/按次计费)")
     private String billingMode;
-
-    @Schema(description = "计费表达式")
-    private String billingExpr;
 
     @Schema(description = "创建时间")
     private Date createdAt;

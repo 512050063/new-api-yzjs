@@ -7,6 +7,7 @@ import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.User;
 import com.newapi.yzjs.entity.dto.PricingDto;
 import com.newapi.yzjs.entity.qo.PricingQo;
+import com.newapi.yzjs.entity.vo.PricingCompareVo;
 import com.newapi.yzjs.entity.vo.PricingResponse;
 import com.newapi.yzjs.entity.vo.PricingVo;
 import com.newapi.yzjs.service.IMigrationService;
@@ -52,6 +53,13 @@ public class PricingController {
     public Result<PricingVo> getPricingById(@PathVariable Long id) {
         PricingVo pricingVo = pricingService.getPricingById(id);
         return Result.ok(pricingVo);
+    }
+
+    @Operation(summary = "定价价格比较")
+    @GetMapping("/pricing/{id}/compare")
+    public Result<PricingCompareVo> comparePricing(@PathVariable Long id) {
+        PricingCompareVo compareVo = pricingService.comparePricing(id);
+        return Result.ok(compareVo);
     }
 
     @Operation(summary = "删除定价")
