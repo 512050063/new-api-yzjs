@@ -4,6 +4,7 @@ import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.entity.vo.CreationModelVo;
 import com.newapi.yzjs.entity.vo.PricingVo;
+import com.newapi.yzjs.entity.vo.UserVo;
 import com.newapi.yzjs.service.IChannelService;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.IOptionService;
@@ -180,6 +181,29 @@ class CreationModelControllerTest {
     }
 
     @Test
+    void onlyReturnsModelsReachableByTheCurrentUsersChannelGroup() {
+        IChannelService channelService = mock(IChannelService.class);
+        IPricingService pricingService = mock(IPricingService.class);
+        Channel defaultChannel = new Channel();
+        defaultChannel.setGroup("default, shared");
+        defaultChannel.setModels("default-image-model");
+        Channel premiumChannel = new Channel();
+        premiumChannel.setGroup("premium");
+        premiumChannel.setModels("premium-video-model");
+        when(channelService.getEnabledChannels()).thenReturn(List.of(defaultChannel, premiumChannel));
+        when(pricingService.getAllEnabledPricings()).thenReturn(List.of(
+                pricing("default-image-model", "图片"),
+                pricing("premium-video-model", "视频")
+        ));
+
+        Result<List<CreationModelVo>> result = controller(channelService, pricingService, "default")
+                .getCreationModels();
+
+        assertThat(result.getData()).extracting(CreationModelVo::getModel)
+                .containsExactly("default-image-model");
+    }
+
+    @Test
     void propagatesUnexpectedBatchPricingFailure() {
         IChannelService channelService = mock(IChannelService.class);
         IPricingService pricingService = mock(IPricingService.class);
@@ -200,8 +224,14 @@ class CreationModelControllerTest {
     }
 
     private static UserController controller(IChannelService channelService, IPricingService pricingService) {
+        return controller(channelService, pricingService, "default");
+    }
+
+    private static UserController controller(IChannelService channelService, IPricingService pricingService, String group) {
+        IUserService userService = mock(IUserService.class);
+        when(userService.getCurrentUser()).thenReturn(new UserVo().setGroup(group));
         return new UserController(
-                mock(IUserService.class),
+                userService,
                 mock(ILogService.class),
                 mock(IOptionService.class),
                 channelService,

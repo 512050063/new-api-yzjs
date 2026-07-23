@@ -374,8 +374,10 @@ public class UserController {
     @GetMapping("/creation-models")
     public Result<List<CreationModelVo>> getCreationModels() {
         Map<String, Boolean> muxVideoByModel = new LinkedHashMap<>();
+        UserVo currentUser = userService.getCurrentUser();
+        String userGroup = currentUser == null ? null : currentUser.getGroup();
         for (Channel channel : channelService.getEnabledChannels()) {
-            if (!StringUtils.hasText(channel.getModels())) {
+            if (!channelAllowsUserGroup(channel, userGroup) || !StringUtils.hasText(channel.getModels())) {
                 continue;
             }
             boolean muxVideoChannel = isMuxVideoChannel(channel);
@@ -417,6 +419,16 @@ public class UserController {
                     .build());
         }
         return Result.ok(result);
+    }
+
+    static boolean channelAllowsUserGroup(Channel channel, String userGroup) {
+        if (channel == null || !StringUtils.hasText(userGroup) || "auto".equals(userGroup)
+                || !StringUtils.hasText(channel.getGroup())) {
+            return true;
+        }
+        return Arrays.stream(channel.getGroup().split(","))
+                .map(String::trim)
+                .anyMatch(userGroup::equals);
     }
 
     static List<String> creationEndpointsForTag(String tagName, boolean muxVideoChannel) {
