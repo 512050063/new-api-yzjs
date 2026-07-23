@@ -48,6 +48,7 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Arrays;
 
 @Slf4j
 @RestController
@@ -152,7 +153,20 @@ public class RelayController {
         LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
         logQueryWrapper.eq(Log::getTaskId, task_id);
         Log resultLog = logService.getOne(logQueryWrapper);
-        ChannelVo channel = channelService.getChannelById(resultLog.getChannelId());
+        Long currentUserId = (Long) httpRequest.getAttribute("user_id");
+        if (currentUserId == null) {
+            sendError(httpResponse, HttpStatus.UNAUTHORIZED, "未授权");
+            return;
+        }
+        if (!isTaskOwnedByUser(resultLog, currentUserId)) {
+            sendError(httpResponse, HttpStatus.NOT_FOUND, "任务不存在");
+            return;
+        }
+        Channel channel = channelService.getChannelByIdWithKey(resultLog.getChannelId());
+        if (channel == null) {
+            sendError(httpResponse, HttpStatus.INTERNAL_SERVER_ERROR, "渠道不存在");
+            return;
+        }
         OkHttpClient client = new OkHttpClient();
         // 设置响应头：JSON格式 + UTF-8编码
         httpResponse.setContentType("application/json;charset=UTF-8");
@@ -340,6 +354,13 @@ public class RelayController {
                 sendMuxError(response, HttpStatus.BAD_REQUEST, "model 参数不能为空");
                 return;
             }
+            if (!isModelAllowedByToken(
+                    (Boolean) request.getAttribute("token_model_limit_enabled"),
+                    (String) request.getAttribute("token_model_limit"),
+                    modelName)) {
+                sendMuxError(response, HttpStatus.FORBIDDEN, "当前令牌不允许使用模型: " + modelName);
+                return;
+            }
 
             logRecord.setModelName(modelName);
             logRecord.setIsStream(false);
@@ -505,8 +526,12 @@ public class RelayController {
             LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
             logQueryWrapper.eq(Log::getTaskId, task_id);
             Log resultLog = logService.getOne(logQueryWrapper);
-            
-            if (resultLog == null) {
+            Long currentUserId = (Long) httpRequest.getAttribute("user_id");
+            if (currentUserId == null) {
+                sendMuxError(httpResponse, HttpStatus.UNAUTHORIZED, "未授权");
+                return;
+            }
+            if (!isTaskOwnedByUser(resultLog, currentUserId)) {
                 sendMuxError(httpResponse, HttpStatus.NOT_FOUND, "任务不存在");
                 return;
             }
@@ -569,8 +594,12 @@ public class RelayController {
             LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
             logQueryWrapper.eq(Log::getTaskId, task_id);
             Log resultLog = logService.getOne(logQueryWrapper);
-            
-            if (resultLog == null) {
+            Long currentUserId = (Long) httpRequest.getAttribute("user_id");
+            if (currentUserId == null) {
+                sendMuxError(httpResponse, HttpStatus.UNAUTHORIZED, "未授权");
+                return;
+            }
+            if (!isTaskOwnedByUser(resultLog, currentUserId)) {
                 sendMuxError(httpResponse, HttpStatus.NOT_FOUND, "任务不存在");
                 return;
             }
@@ -926,6 +955,14 @@ public class RelayController {
             logRecord.setModelName(modelName);
             logRecord.setIsStream(isStream);
 
+            if (!isModelAllowedByToken(
+                    (Boolean) request.getAttribute("token_model_limit_enabled"),
+                    (String) request.getAttribute("token_model_limit"),
+                    modelName)) {
+                sendError(response, HttpStatus.FORBIDDEN, "当前令牌不允许使用模型: " + modelName);
+                return;
+            }
+
             Channel channel = channelSelector.selectChannel(modelName, tokenGroup);
             if (channel == null) {
                 sendError(response, HttpStatus.NOT_FOUND, "没有找到适合模型的渠道: " + modelName);
@@ -1070,6 +1107,25 @@ public class RelayController {
                 log.error("Failed to save log or refund: {}", ex.getMessage());
             }
         }
+    }
+
+    static boolean isModelAllowedByToken(Boolean limitsEnabled, String modelLimits, String modelName) {
+        if (!Boolean.TRUE.equals(limitsEnabled)) {
+            return true;
+        }
+        if (modelName == null || modelName.isBlank() || modelLimits == null || modelLimits.isBlank()) {
+            return false;
+        }
+        return Arrays.stream(modelLimits.split(","))
+                .map(String::trim)
+                .anyMatch(limit -> limit.equals(modelName) || limit.equals("*"));
+    }
+
+    static boolean isTaskOwnedByUser(Log taskLog, Long currentUserId) {
+        return taskLog != null
+                && currentUserId != null
+                && taskLog.getUserId() != null
+                && currentUserId.equals(taskLog.getUserId().longValue());
     }
 
     /**
