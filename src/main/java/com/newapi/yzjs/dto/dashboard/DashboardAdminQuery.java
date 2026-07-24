@@ -42,7 +42,7 @@ public class DashboardAdminQuery {
         }
         if (startTime == null) {
             Calendar calendar = Calendar.getInstance();
-            calendar.setTime(startTime);
+            calendar.setTime(now);
             calendar.add(Calendar.DATE, -7);
             startTime = calendar.getTime();
         }

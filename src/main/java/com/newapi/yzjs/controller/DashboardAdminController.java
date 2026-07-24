@@ -6,11 +6,15 @@ import com.newapi.yzjs.dto.dashboard.DashboardPageResult;
 import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.DashboardAdminUsageService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.beans.PropertyEditorSupport;
 import java.util.Date;
 import java.util.Map;
 
@@ -20,6 +24,24 @@ import java.util.Map;
 public class DashboardAdminController {
 
     private final DashboardAdminUsageService dashboardAdminUsageService;
+
+    @InitBinder
+    public void initDashboardDateBinder(WebDataBinder binder) {
+        binder.registerCustomEditor(Date.class, new PropertyEditorSupport() {
+            @Override
+            public void setAsText(String text) {
+                if (!StringUtils.hasText(text)) {
+                    setValue(null);
+                    return;
+                }
+                try {
+                    setValue(new Date(Long.parseLong(text.trim())));
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Dashboard timestamps must use epoch milliseconds", e);
+                }
+            }
+        });
+    }
 
     @GetMapping("/overview")
     public Result<Map<String, Object>> overview(

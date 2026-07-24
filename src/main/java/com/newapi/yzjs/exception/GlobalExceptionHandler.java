@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import com.newapi.exception.BusinessException;
 
 import java.io.PrintWriter;
@@ -61,6 +62,24 @@ public class GlobalExceptionHandler {
             ? e.getFieldError().getDefaultMessage() 
             : "Bind failed";
         log.error("BindException: {}", message, e);
+        ErrorDetail errorDetail = buildErrorDetail(e, request, true);
+        errorDetail.setMessage(message);
+        return Result.error(400, message, errorDetail);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<ErrorDetail> handleMethodArgumentTypeMismatch(
+            MethodArgumentTypeMismatchException e,
+            WebRequest request
+    ) {
+        String requiredType = e.getRequiredType() == null
+                ? "the expected type"
+                : e.getRequiredType().getSimpleName();
+        String message = "Invalid value for request parameter '" + e.getName()
+                + "', expected " + requiredType;
+        log.warn("Request parameter type mismatch: parameter={}, expectedType={}",
+                e.getName(), requiredType);
         ErrorDetail errorDetail = buildErrorDetail(e, request, true);
         errorDetail.setMessage(message);
         return Result.error(400, message, errorDetail);
