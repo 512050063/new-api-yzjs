@@ -37,9 +37,7 @@ public class Pricing extends BaseEntity implements Serializable {
     @Schema(description = "厂商名称")
     private String suppliersName;
 
-//    @TableField("suppliers_mode_id")
-//    @Schema(description = "供应商定价ID")
-//    private Long suppliersModeId;
+
 
     @TableField("groups")
     @Schema(description = "启用的分组")

@@ -159,7 +159,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
 
         // OpenAI compatible types (most types)
         if (path.contains("/chat/completions")) {
-            return baseUrl + "chat/completions";
+            return baseUrl + "/chat/completions";
         }
 
         if (path.contains("v3/contents/generations/tasks") && apiType == ApiType.SEEDANCE) {

@@ -3,6 +3,7 @@ package com.newapi.yzjs.service.impl;
 
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -57,24 +58,6 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
         if (pricing.getModelRatio() == null) {
             pricing.setModelRatio(BigDecimal.ONE);
         }
-        if (pricing.getCompletionRatio() == null) {
-            pricing.setCompletionRatio(BigDecimal.ONE);
-        }
-        if (pricing.getCacheRatio() == null) {
-            pricing.setCacheRatio(BigDecimal.ONE);
-        }
-        if (pricing.getCreateCacheRatio() == null) {
-            pricing.setCreateCacheRatio(BigDecimal.ONE);
-        }
-        if (pricing.getImageRatio() == null) {
-            pricing.setImageRatio(BigDecimal.ONE);
-        }
-        if (pricing.getAudioRatio() == null) {
-            pricing.setAudioRatio(BigDecimal.ONE);
-        }
-        if (pricing.getAudioCompletionRatio() == null) {
-            pricing.setAudioCompletionRatio(BigDecimal.ONE);
-        }
         if (pricing.getQuotaType() == null) {
             pricing.setQuotaType(0);
         }
@@ -111,14 +94,50 @@ public class PricingServiceImpl extends ServiceImpl<PricingMapper, Pricing> impl
             }
         }
 
-        org.springframework.beans.BeanUtils.copyProperties(pricingDto, pricing, "id", "createdAt", "updatedAt");
-        
-        // 更新时间戳
-        pricing.setUpdatedAt(new Date());
-        
-        this.updateById(pricing);
+        LambdaUpdateWrapper<Pricing> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.eq(Pricing::getId, pricingDto.getId());
 
-        return convertToVo(pricing);
+        if (pricingDto.getModelName() != null) {
+            updateWrapper.set(Pricing::getModelName, pricingDto.getModelName());
+        }
+        if (pricingDto.getDescription() != null) {
+            updateWrapper.set(Pricing::getDescription, pricingDto.getDescription());
+        }
+        if (pricingDto.getIcon() != null) {
+            updateWrapper.set(Pricing::getIcon, pricingDto.getIcon());
+        }
+        if (pricingDto.getTagName() != null) {
+            updateWrapper.set(Pricing::getTagName, pricingDto.getTagName());
+        }
+        if (pricingDto.getSuppliersName() != null) {
+            updateWrapper.set(Pricing::getSuppliersName, pricingDto.getSuppliersName());
+        }
+        if (pricingDto.getQuotaType() != null) {
+            updateWrapper.set(Pricing::getQuotaType, pricingDto.getQuotaType());
+        }
+        if (pricingDto.getModelRatio() != null) {
+            updateWrapper.set(Pricing::getModelRatio, pricingDto.getModelRatio());
+        }
+        if (pricingDto.getModelPrice() != null) {
+            updateWrapper.set(Pricing::getModelPrice, pricingDto.getModelPrice());
+        }
+        if (pricingDto.getBillingMode() != null) {
+            updateWrapper.set(Pricing::getBillingMode, pricingDto.getBillingMode());
+        }
+
+        updateWrapper.set(Pricing::getCompletionRatio, pricingDto.getCompletionRatio());
+        updateWrapper.set(Pricing::getCacheRatio, pricingDto.getCacheRatio());
+        updateWrapper.set(Pricing::getCreateCacheRatio, pricingDto.getCreateCacheRatio());
+        updateWrapper.set(Pricing::getImageRatio, pricingDto.getImageRatio());
+        updateWrapper.set(Pricing::getAudioRatio, pricingDto.getAudioRatio());
+        updateWrapper.set(Pricing::getAudioCompletionRatio, pricingDto.getAudioCompletionRatio());
+
+        updateWrapper.set(Pricing::getUpdatedAt, new Date());
+
+        this.update(updateWrapper);
+
+        Pricing updatedPricing = this.getById(pricingDto.getId());
+        return convertToVo(updatedPricing);
     }
 
     @Override
