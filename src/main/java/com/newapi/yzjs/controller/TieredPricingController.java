@@ -1,0 +1,80 @@
+
+package com.newapi.yzjs.controller;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newapi.yzjs.common.PageEntity;
+import com.newapi.yzjs.common.Result;
+import com.newapi.yzjs.entity.dto.TieredPricingDto;
+import com.newapi.yzjs.entity.qo.TieredPricingQo;
+import com.newapi.yzjs.entity.vo.TieredPricingHistoryVo;
+import com.newapi.yzjs.entity.vo.TieredPricingVo;
+import com.newapi.yzjs.service.ITieredPricingService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@Slf4j
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api")
+@Tag(name = "阶梯定价管理", description = "阶梯定价管理接口")
+public class TieredPricingController {
+
+    private final ITieredPricingService tieredPricingService;
+
+    @Operation(summary = "创建阶梯定价")
+    @PostMapping("/tiered-pricing")
+    public Result<TieredPricingVo> createPricing(@RequestBody TieredPricingDto dto) {
+        TieredPricingVo vo = tieredPricingService.createPricing(dto);
+        return Result.ok(vo);
+    }
+
+    @Operation(summary = "更新阶梯定价")
+    @PutMapping("/tiered-pricing/{id}")
+    public Result<TieredPricingVo> updatePricing(@PathVariable Long id, @RequestBody TieredPricingDto dto) {
+        dto.setId(id);
+        TieredPricingVo vo = tieredPricingService.updatePricing(dto);
+        return Result.ok(vo);
+    }
+
+    @Operation(summary = "获取阶梯定价详情")
+    @GetMapping("/tiered-pricing/{id}")
+    public Result<TieredPricingVo> getPricingById(@PathVariable Long id) {
+        TieredPricingVo vo = tieredPricingService.getPricingById(id);
+        return Result.ok(vo);
+    }
+
+    @Operation(summary = "删除阶梯定价")
+    @DeleteMapping("/tiered-pricing/{id}")
+    public Result<Boolean> deletePricing(@PathVariable Long id) {
+        boolean success = tieredPricingService.deletePricing(id);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "获取阶梯定价列表（分页）")
+    @PostMapping("/tiered-pricing/list")
+    public Result<Page<TieredPricingVo>> getPricingList(@RequestBody PageEntity<TieredPricingQo> pageEntity) {
+        TieredPricingQo qo = pageEntity.getEntity();
+        Page<TieredPricingVo> page = tieredPricingService.getPricingPage(qo, pageEntity.getPageNum(), pageEntity.getPageSize());
+        return Result.ok(page);
+    }
+
+    @Operation(summary = "切换定价状态")
+    @PutMapping("/tiered-pricing/{id}/status")
+    public Result<Boolean> toggleStatus(@PathVariable Long id, @RequestParam Integer status) {
+        boolean success = tieredPricingService.toggleStatus(id, status);
+        return Result.ok(success);
+    }
+
+    @Operation(summary = "获取定价历史版本")
+    @GetMapping("/tiered-pricing/{id}/history")
+    public Result<List<TieredPricingHistoryVo>> getPricingHistory(@PathVariable Long id) {
+        List<TieredPricingHistoryVo> historyList = tieredPricingService.getPricingHistory(id);
+        return Result.ok(historyList);
+    }
+
+}

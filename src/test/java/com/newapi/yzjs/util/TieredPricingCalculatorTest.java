@@ -1,0 +1,595 @@
+package com.newapi.yzjs.util;
+
+import com.newapi.yzjs.entity.TieredPricingDuration;
+import com.newapi.yzjs.entity.TieredPricingResolution;
+import com.newapi.yzjs.entity.TieredPricingTier;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 阶梯计费工具类单元测试
+ * <p>
+ * 覆盖分段累进、全额阶梯两种计费模式，以及Token计费、时长计费、分辨率溢价、
+ * 五类模型完整计费公式、各种边界场景的测试验证。
+ * </p>
+ *
+ * @author New API Team
+ */
+class TieredPricingCalculatorTest {
+
+    /**
+     * 构建三档Token阶梯配置（用于核心算法测试）
+     * <p>
+     * 阶梯配置：
+     * <ul>
+     *   <li>0~1000: 0.5元/千Token</li>
+     *   <li>1000~10000: 0.4元/千Token</li>
+     *   <li>10000以上: 0.3元/千Token（无上限）</li>
+     * </ul>
+     * </p>
+     *
+     * @return Token阶梯列表
+     */
+    private List<TieredPricingTier> buildTokenTiers() {
+        TieredPricingTier tier1 = new TieredPricingTier();
+        tier1.setMinTokens(0L);
+        tier1.setMaxTokens(1000L);
+        tier1.setUnitPrice(new BigDecimal("0.5"));
+
+        TieredPricingTier tier2 = new TieredPricingTier();
+        tier2.setMinTokens(1000L);
+        tier2.setMaxTokens(10000L);
+        tier2.setUnitPrice(new BigDecimal("0.4"));
+
+        TieredPricingTier tier3 = new TieredPricingTier();
+        tier3.setMinTokens(10000L);
+        tier3.setMaxTokens(-1L);
+        tier3.setUnitPrice(new BigDecimal("0.3"));
+
+        return Arrays.asList(tier1, tier2, tier3);
+    }
+
+    /**
+     * 构建单档无上限Token阶梯（用于输出端测试）
+     * <p>
+     * 配置：0以上 0.6元/千Token（单一单价）
+     * </p>
+     *
+     * @return 单档Token阶梯列表
+     */
+    private List<TieredPricingTier> buildSingleTier() {
+        TieredPricingTier tier = new TieredPricingTier();
+        tier.setMinTokens(0L);
+        tier.setMaxTokens(-1L);
+        tier.setUnitPrice(new BigDecimal("0.6"));
+        return Collections.singletonList(tier);
+    }
+
+    /**
+     * 构建三档时长溢价阶梯（用于视频时长系数测试）
+     * <p>
+     * 阶梯配置：
+     * <ul>
+     *   <li>0~10秒: 1.5倍溢价</li>
+     *   <li>10~60秒: 1.2倍溢价</li>
+     *   <li>60秒以上: 1.0倍溢价（原价）</li>
+     * </ul>
+     * </p>
+     *
+     * @return 时长阶梯列表
+     */
+    private List<TieredPricingDuration> buildDurationTiers() {
+        TieredPricingDuration d1 = new TieredPricingDuration();
+        d1.setMinSeconds(0);
+        d1.setMaxSeconds(10);
+        d1.setPriceMultiplier(new BigDecimal("1.5"));
+
+        TieredPricingDuration d2 = new TieredPricingDuration();
+        d2.setMinSeconds(10);
+        d2.setMaxSeconds(60);
+        d2.setPriceMultiplier(new BigDecimal("1.2"));
+
+        TieredPricingDuration d3 = new TieredPricingDuration();
+        d3.setMinSeconds(60);
+        d3.setMaxSeconds(-1);
+        d3.setPriceMultiplier(new BigDecimal("1.0"));
+
+        return Arrays.asList(d1, d2, d3);
+    }
+
+    /**
+     * 构建语音输出时长阶梯（用于TTS语音计费测试）
+     * <p>
+     * 阶梯配置：
+     * <ul>
+     *   <li>0~10秒: 0.1元/秒</li>
+     *   <li>10~60秒: 0.08元/秒</li>
+     *   <li>60秒以上: 0.05元/秒</li>
+     * </ul>
+     * </p>
+     *
+     * @return 语音输出时长阶梯列表
+     */
+    private List<TieredPricingTier> buildVoiceOutputTiers() {
+        TieredPricingTier tier1 = new TieredPricingTier();
+        tier1.setMinTokens(0L);
+        tier1.setMaxTokens(10L);
+        tier1.setUnitPrice(new BigDecimal("0.1"));
+
+        TieredPricingTier tier2 = new TieredPricingTier();
+        tier2.setMinTokens(10L);
+        tier2.setMaxTokens(60L);
+        tier2.setUnitPrice(new BigDecimal("0.08"));
+
+        TieredPricingTier tier3 = new TieredPricingTier();
+        tier3.setMinTokens(60L);
+        tier3.setMaxTokens(-1L);
+        tier3.setUnitPrice(new BigDecimal("0.05"));
+
+        return Arrays.asList(tier1, tier2, tier3);
+    }
+
+    /**
+     * 构建三档分辨率溢价配置（用于图片/视频分辨率测试）
+     * <p>
+     * 档位配置：
+     * <ul>
+     *   <li>512×512: 1.0倍（原价）</li>
+     *   <li>1024×1024: 1.3倍</li>
+     *   <li>2048×2048: 1.8倍（2K）</li>
+     * </ul>
+     * </p>
+     *
+     * @return 分辨率档位列表
+     */
+    private List<TieredPricingResolution> buildResolutionTiers() {
+        TieredPricingResolution r1 = new TieredPricingResolution();
+        r1.setWidth(512);
+        r1.setHeight(512);
+        r1.setPriceMultiplier(new BigDecimal("1.0"));
+
+        TieredPricingResolution r2 = new TieredPricingResolution();
+        r2.setWidth(1024);
+        r2.setHeight(1024);
+        r2.setPriceMultiplier(new BigDecimal("1.3"));
+
+        TieredPricingResolution r3 = new TieredPricingResolution();
+        r3.setWidth(2048);
+        r3.setHeight(2048);
+        r3.setPriceMultiplier(new BigDecimal("1.8"));
+
+        return Arrays.asList(r1, r2, r3);
+    }
+
+    // ==================== 分段累进Token计费测试 ====================
+
+    /**
+     * 测试：分段累进模式 - 三档阶梯 - 12000 tokens
+     * <p>
+     * 验证计费规则文档中的核心示例：
+     * 1000*0.5/1000 + 9000*0.4/1000 + 2000*0.3/1000 = 0.5+3.6+0.6 = 4.7元
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_threeTiers_12000Tokens_correctResult() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(12000, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("4.700000"));
+    }
+
+    /**
+     * 测试：分段累进模式 - Token数量为0
+     * <p>
+     * 边界场景：输入为空时，费用应为0。
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_zeroTokens_returnsZero() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(0, tiers);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    /**
+     * 测试：分段累进模式 - Token数量为负数
+     * <p>
+     * 异常场景：传入负数值时，安全返回0。
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_negativeTokens_returnsZero() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(-100, tiers);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    /**
+     * 测试：分段累进模式 - 空阶梯列表
+     * <p>
+     * 边界场景：未配置任何阶梯时，返回0。
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_emptyTiers_returnsZero() {
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(1000, Collections.emptyList());
+        assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    /**
+     * 测试：分段累进模式 - null阶梯列表
+     * <p>
+     * 防御式编程：传入null时不抛异常，安全返回0。
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_nullTiers_returnsZero() {
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(1000, null);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    /**
+     * 测试：分段累进模式 - 单档无上限阶梯
+     * <p>
+     * 场景：只有一个无上限档位时，累进和全额结果应一致。
+     * 5000 tokens × 0.6元/k = 3.0元
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_singleUnlimitedTier_correctResult() {
+        List<TieredPricingTier> tiers = buildSingleTier();
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(5000, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("3.000000"));
+    }
+
+    /**
+     * 测试：分段累进模式 - 边界值1000（刚好第一档上限）
+     * <p>
+     * 验证区间为左闭右开 [min, max)，1000 仍属于第一档。
+     * 1000 × 0.5 / 1000 = 0.5元
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_exactBoundary_firstTier() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(1000, tiers);
+        BigDecimal expected = new BigDecimal("0.500000");
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    /**
+     * 测试：分段累进模式 - 小金额仅使用第一档
+     * <p>
+     * 场景：500 tokens 只落在第一档，验证单档计算正确。
+     * 500 × 0.5 / 1000 = 0.25元
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_smallAmount_firstTierOnly() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(500, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.250000"));
+    }
+
+    // ==================== 全额阶梯Token计费测试 ====================
+
+    /**
+     * 测试：全额阶梯模式 - 三档阶梯 - 12000 tokens
+     * <p>
+     * 验证全额阶梯计费：12000落在第三档（10000以上），全额按0.3元/k计算。
+     * 12000 × 0.3 / 1000 = 3.6元
+     * </p>
+     */
+    @Test
+    void calcFlatTier_threeTiers_12000Tokens_correctResult() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(12000, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("3.600000"));
+    }
+
+    /**
+     * 测试：全额阶梯模式 - 单档无上限阶梯
+     * <p>
+     * 场景：只有一个无上限档位时，累进和全额结果应一致。
+     * </p>
+     */
+    @Test
+    void calcFlatTier_singleUnlimitedTier_correctResult() {
+        List<TieredPricingTier> tiers = buildSingleTier();
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(5000, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("3.000000"));
+    }
+
+    /**
+     * 测试：全额阶梯模式 - 边界值1000（落在第二档）
+     * <p>
+     * 验证区间为左闭右开 [min, max)，1000 属于第二档 [1000, 10000)。
+     * 1000 × 0.4 / 1000 = 0.4元
+     * </p>
+     */
+    @Test
+    void calcFlatTier_exactBoundary_secondTier() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(1000, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.400000"));
+    }
+
+    /**
+     * 测试：全额阶梯模式 - 边界值10000（落在第三档）
+     * <p>
+     * 验证区间为左闭右开 [min, max)，10000 属于第三档 [10000, ∞)。
+     * 10000 × 0.3 / 1000 = 3.0元
+     * </p>
+     */
+    @Test
+    void calcFlatTier_boundaryAt10000_matchesThirdTier() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(10000, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("3.000000"));
+    }
+
+    // ==================== 时长阶梯计费测试 ====================
+
+    /**
+     * 测试：时长分段累进计费 - 65秒
+     * <p>
+     * 验证时长累进计费：
+     * 10秒×0.1 + 50秒×0.08 + 5秒×0.05 = 1 + 4 + 0.25 = 5.25元
+     * </p>
+     */
+    @Test
+    void calcProgressiveTier_duration_65seconds_correctResult() {
+        List<TieredPricingTier> tiers = buildVoiceOutputTiers();
+        BigDecimal result = TieredPricingCalculator.calcProgressiveTier(65, tiers, false);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("5.250000"));
+    }
+
+    // ==================== 时长溢价系数测试 ====================
+
+    /**
+     * 测试：时长全额阶梯溢价系数 - 120秒落在第三档
+     * <p>
+     * 120秒 >= 60秒，属于第三档，溢价系数 = 1.0
+     * </p>
+     */
+    @Test
+    void calcDurationFlat_matchesThirdTier_correctMultiplier() {
+        List<TieredPricingDuration> durations = buildDurationTiers();
+        BigDecimal result = TieredPricingCalculator.calcDurationFlat(120, durations);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.0"));
+    }
+
+    /**
+     * 测试：时长全额阶梯溢价系数 - 0秒返回1.0
+     * <p>
+     * 边界场景：时长为0时，返回默认系数1.0（不溢价）。
+     * </p>
+     */
+    @Test
+    void calcDurationFlat_zeroSeconds_returnsOne() {
+        List<TieredPricingDuration> durations = buildDurationTiers();
+        BigDecimal result = TieredPricingCalculator.calcDurationFlat(0, durations);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    /**
+     * 测试：时长分段累进溢价系数 - 65秒加权平均
+     * <p>
+     * 验证加权平均算法：
+     * (10×1.5 + 50×1.2 + 5×1.0) / 65 = (15 + 60 + 5) / 65 = 80/65 ≈ 1.230769
+     * </p>
+     */
+    @Test
+    void calcDurationProgressive_65seconds_weightedAverage() {
+        List<TieredPricingDuration> durations = buildDurationTiers();
+        BigDecimal result = TieredPricingCalculator.calcDurationProgressive(65, durations);
+        BigDecimal expected = new BigDecimal("10")
+                .multiply(new BigDecimal("1.5"))
+                .add(new BigDecimal("50").multiply(new BigDecimal("1.2")))
+                .add(new BigDecimal("5").multiply(new BigDecimal("1.0")))
+                .divide(new BigDecimal("65"), 6, java.math.RoundingMode.HALF_UP);
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    /**
+     * 测试：时长分段累进溢价系数 - 空列表返回1.0
+     * <p>
+     * 边界场景：未配置时长阶梯时，返回默认系数1.0。
+     * </p>
+     */
+    @Test
+    void calcDurationProgressive_emptyList_returnsOne() {
+        BigDecimal result = TieredPricingCalculator.calcDurationProgressive(100, Collections.emptyList());
+        assertThat(result).isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    // ==================== 分辨率溢价测试 ====================
+
+    /**
+     * 测试：分辨率溢价系数 - 精确匹配
+     * <p>
+     * 1024×1024 精确匹配第二档，系数 = 1.3
+     * </p>
+     */
+    @Test
+    void findResolutionMultiplier_exactMatch_returnsMultiplier() {
+        List<TieredPricingResolution> resolutions = buildResolutionTiers();
+        BigDecimal result = TieredPricingCalculator.findResolutionMultiplier(1024, 1024, resolutions);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.3"));
+    }
+
+    /**
+     * 测试：分辨率溢价系数 - 无匹配返回1.0
+     * <p>
+     * 800×600 不在配置中，返回默认系数1.0（原价）。
+     * </p>
+     */
+    @Test
+    void findResolutionMultiplier_noMatch_returnsOne() {
+        List<TieredPricingResolution> resolutions = buildResolutionTiers();
+        BigDecimal result = TieredPricingCalculator.findResolutionMultiplier(800, 600, resolutions);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    /**
+     * 测试：分辨率溢价系数 - 空列表返回1.0
+     * <p>
+     * 边界场景：未配置分辨率档位时，返回默认系数1.0。
+     * </p>
+     */
+    @Test
+    void findResolutionMultiplier_emptyList_returnsOne() {
+        BigDecimal result = TieredPricingCalculator.findResolutionMultiplier(1024, 1024, Collections.emptyList());
+        assertThat(result).isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    // ==================== 五类模型完整计费测试 ====================
+
+    /**
+     * 测试：文本LLM模型计费 - 分段累进模式
+     * <p>
+     * 公式：总费用 = 输入Token费 + 输出Token费
+     * 输入12000tokens = 4.7元，输出8000tokens = 4.8元，总计 = 9.5元
+     * </p>
+     */
+    @Test
+    void calcTextModelCost_progressive_correctTotal() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> outputTiers = buildSingleTier();
+
+        BigDecimal result = TieredPricingCalculator.calcTextModelCost(12000, 8000, inputTiers, outputTiers, true);
+
+        BigDecimal inputCost = new BigDecimal("4.700000");
+        BigDecimal outputCost = new BigDecimal("4.800000");
+        BigDecimal expected = inputCost.add(outputCost);
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    /**
+     * 测试：语音模型计费 - 分段累进模式
+     * <p>
+     * 公式：总费用 = 输入Token费 + 输出时长费
+     * 输入2000tokens + 输出65秒（5.25元）
+     * </p>
+     */
+    @Test
+    void calcVoiceModelCost_progressive_correctTotal() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> voiceOutputTiers = buildVoiceOutputTiers();
+
+        BigDecimal result = TieredPricingCalculator.calcVoiceModelCost(2000, 65, inputTiers, voiceOutputTiers, true);
+
+        BigDecimal inputCost = TieredPricingCalculator.calcTokenProgressive(2000, inputTiers);
+        BigDecimal outputCost = new BigDecimal("5.250000");
+        BigDecimal expected = inputCost.add(outputCost);
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    /**
+     * 测试：图片生成模型计费 - 文档示例验证
+     * <p>
+     * 验证计费规则文档中的完整示例：
+     * 输入12000tokens = 4.7元
+     * 输出8000tokens × 0.6元/k = 4.8元（基础价）
+     * 叠加2K分辨率系数1.8：4.8 × 1.8 = 8.64元
+     * 总计：4.7 + 8.64 = 13.34元
+     * </p>
+     */
+    @Test
+    void calcImageModelCost_progressive_matchesDocumentExample() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> outputTiers = buildSingleTier();
+        BigDecimal resolutionMultiplier = new BigDecimal("1.8");
+
+        BigDecimal result = TieredPricingCalculator.calcImageModelCost(12000, 8000, inputTiers, outputTiers, resolutionMultiplier, true);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("13.340000"));
+    }
+
+    /**
+     * 测试：图片生成模型计费 - null分辨率系数默认1.0
+     * <p>
+     * 防御式编程：分辨率系数为null时，默认按原价计算（×1.0）。
+     * </p>
+     */
+    @Test
+    void calcImageModelCost_nullMultiplier_defaultsToOne() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> outputTiers = buildSingleTier();
+
+        BigDecimal result = TieredPricingCalculator.calcImageModelCost(12000, 8000, inputTiers, outputTiers, null, true);
+
+        BigDecimal inputCost = new BigDecimal("4.700000");
+        BigDecimal outputCost = new BigDecimal("4.800000");
+        assertThat(result).isEqualByComparingTo(inputCost.add(outputCost));
+    }
+
+    /**
+     * 测试：视频生成模型计费 - 三重叠加（基础价×时长×分辨率）
+     * <p>
+     * 公式：总费用 = 输入Token费 + 输出Token基础价 × 时长系数 × 分辨率系数
+     * 验证乘法叠加逻辑的正确性。
+     * </p>
+     */
+    @Test
+    void calcVideoModelCost_progressive_threeMultipliers() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> outputTiers = buildSingleTier();
+        BigDecimal durationMultiplier = new BigDecimal("0.5");
+        BigDecimal resolutionMultiplier = new BigDecimal("2.0");
+
+        BigDecimal result = TieredPricingCalculator.calcVideoModelCost(5000, 3000, 120, inputTiers, outputTiers, durationMultiplier, resolutionMultiplier, true);
+
+        BigDecimal inputCost = TieredPricingCalculator.calcTokenProgressive(5000, inputTiers);
+        BigDecimal outputBase = TieredPricingCalculator.calcTokenProgressive(3000, outputTiers);
+        BigDecimal outputCost = outputBase.multiply(durationMultiplier).multiply(resolutionMultiplier);
+        BigDecimal expected = inputCost.add(outputCost);
+        assertThat(result).isEqualByComparingTo(expected.setScale(6, java.math.RoundingMode.HALF_UP));
+    }
+
+    /**
+     * 测试：向量模型计费 - 仅输入Token费
+     * <p>
+     * 向量模型无输出计费，总费用 = 输入Token费。
+     * </p>
+     */
+    @Test
+    void calcEmbeddingModelCost_progressive_onlyInputCost() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+
+        BigDecimal result = TieredPricingCalculator.calcEmbeddingModelCost(2000, inputTiers, true);
+
+        BigDecimal expected = TieredPricingCalculator.calcTokenProgressive(2000, inputTiers);
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    // ==================== 精度与格式测试 ====================
+
+    /**
+     * 测试：结果精度验证 - 保留6位小数，四舍五入
+     * <p>
+     * 验证BigDecimal精度处理：
+     * 1234 tokens × 0.001元/k = 0.001234元（6位小数）
+     * </p>
+     */
+    @Test
+    void result_scaleIsSix_halfUpRounding() {
+        TieredPricingTier tier = new TieredPricingTier();
+        tier.setMinTokens(0L);
+        tier.setMaxTokens(-1L);
+        tier.setUnitPrice(new BigDecimal("0.001"));
+
+        List<TieredPricingTier> tiers = Collections.singletonList(tier);
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(1234, tiers);
+
+        // 验证小数位数为6
+        assertThat(result.scale()).isEqualTo(6);
+        // 验证值正确：1234 × 0.001 / 1000 = 0.001234
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.001234"));
+    }
+}

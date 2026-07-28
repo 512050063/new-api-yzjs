@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newapi.yzjs.mapper.TieredPricingTierMapper">
+
+    <select id="selectByPricingIdAndType" resultType="com.newapi.yzjs.entity.TieredPricingTier">
+        SELECT *
+        FROM tiered_pricing_tier
+        WHERE pricing_id = #{pricingId} AND tier_type = #{tierType} AND deleted = 0
+        ORDER BY sort_order ASC
+    </select>
+
+    <update id="deleteByPricingId">
+        UPDATE tiered_pricing_tier SET deleted = 1
+        WHERE pricing_id = #{pricingId} AND deleted = 0
+    </update>
+
+</mapper>
