@@ -201,6 +201,24 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         if (dto.getRemark() != null) {
             updateWrapper.set(TieredPricing::getRemark, dto.getRemark());
         }
+        if (dto.getModelIcon() != null) {
+            updateWrapper.set(TieredPricing::getModelIcon, dto.getModelIcon());
+        }
+        if (dto.getContextLength() != null) {
+            updateWrapper.set(TieredPricing::getContextLength, dto.getContextLength());
+        }
+        if (dto.getInputModalities() != null) {
+            updateWrapper.set(TieredPricing::getInputModalities, dto.getInputModalities());
+        }
+        if (dto.getOutputModalities() != null) {
+            updateWrapper.set(TieredPricing::getOutputModalities, dto.getOutputModalities());
+        }
+        if (dto.getCapabilities() != null) {
+            updateWrapper.set(TieredPricing::getCapabilities, dto.getCapabilities());
+        }
+        if (dto.getBatchLimit() != null) {
+            updateWrapper.set(TieredPricing::getBatchLimit, dto.getBatchLimit());
+        }
 
         updateWrapper.set(TieredPricing::getUpdatedAt, new Date());
 

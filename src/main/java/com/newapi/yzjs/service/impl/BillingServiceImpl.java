@@ -498,7 +498,7 @@ public class BillingServiceImpl implements IBillingService {
             return false;
         }
 
-        if (token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
+        if (token.getUnlimitedQuota() != null && token.getUnlimitedQuota()) {
             return true;
         }
 

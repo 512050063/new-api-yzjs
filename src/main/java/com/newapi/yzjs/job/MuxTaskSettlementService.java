@@ -5,10 +5,13 @@ import cn.hutool.json.JSONUtil;
 import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.entity.Log;
 import com.newapi.yzjs.entity.Pricing;
+import com.newapi.yzjs.entity.dto.PricingContext;
 import com.newapi.yzjs.service.IBillingService;
 import com.newapi.yzjs.service.IChannelService;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.relay.common.MuxApiUrl;
+import com.newapi.yzjs.service.ITieredBillingService;
+import com.newapi.yzjs.util.TieredPricingCalculator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;
@@ -32,6 +35,7 @@ public class MuxTaskSettlementService {
 
     private final ILogService logService;
     private final IChannelService channelService;
+    private final ITieredBillingService tieredBillingService;
     private final IBillingService billingService;
 
     private final OkHttpClient httpClient = new OkHttpClient.Builder()
@@ -208,7 +212,6 @@ public class MuxTaskSettlementService {
 
             // 获取预扣费 quota
             BigDecimal preConsumedQuota = logEntry.getQuota() != null ? logEntry.getQuota() : BigDecimal.ZERO;
-
             // 使用 billingService.settle 进行结算（多退少补）
             BigDecimal delta = billingService.settle(
                     logEntry.getUserId().longValue(),
@@ -303,60 +306,9 @@ public class MuxTaskSettlementService {
             return BigDecimal.ZERO;
         }
 
-        try {
-            // 解析 other 字段为 Pricing 对象
-            Pricing pricing = JSONUtil.toBean(other, Pricing.class);
+        PricingContext actualContext = JSONUtil.toBean(other, PricingContext.class);
+        BigDecimal tieredActualCost = tieredBillingService.calculateActualCost(logEntry.getModelName(), actualContext);
 
-            if (pricing == null) {
-                log.warn("[MuxSettlement] Pricing 解析失败，使用默认 quota=0, logId={}", logEntry.getId());
-                return BigDecimal.ZERO;
-            }
-
-            String billingMode = pricing.getBillingMode();
-            log.info("[MuxSettlement] 计费模式：{}, logId={}", billingMode, logEntry.getId());
-
-            if ("per_usage".equals(billingMode)) {
-                // 按量计费：totalTokens * completionRatio / 1000000
-                if (totalTokens == null) {
-                    log.warn("[MuxSettlement] totalTokens 为空，无法按量计费，使用默认 quota=0, logId={}", logEntry.getId());
-                    return BigDecimal.ZERO;
-                }
-
-                BigDecimal completionRatio = pricing.getCompletionRatio();
-                if (completionRatio == null) {
-                    log.warn("[MuxSettlement] completionRatio 为空，使用默认 quota=0, logId={}", logEntry.getId());
-                    return BigDecimal.ZERO;
-                }
-
-                // quota = totalTokens * completionRatio / 1000000
-                BigDecimal quota = BigDecimal.valueOf(totalTokens)
-                        .multiply(completionRatio)
-                        .divide(BigDecimal.valueOf(1000000), 6, BigDecimal.ROUND_HALF_UP);
-
-                log.info("[MuxSettlement] 按量计费，totalTokens={}, completionRatio={}, quota={}",
-                        totalTokens, completionRatio, quota);
-                return quota;
-
-            } else if ("per_request".equals(billingMode)) {
-                // 按次计费：modelPrice
-                BigDecimal modelPrice = pricing.getModelPrice();
-                if (modelPrice == null) {
-                    log.warn("[MuxSettlement] modelPrice 为空，使用默认 quota=0, logId={}", logEntry.getId());
-                    return BigDecimal.ZERO;
-                }
-
-                log.info("[MuxSettlement] 按次计费，modelPrice={}, quota={}", modelPrice, modelPrice);
-                return modelPrice;
-
-            } else {
-                log.warn("[MuxSettlement] 未知计费模式：{}, 使用默认 quota=0, logId={}", billingMode, logEntry.getId());
-                return BigDecimal.ZERO;
-            }
-
-        } catch (Exception e) {
-            log.error("[MuxSettlement] Pricing 解析异常，使用默认 quota=0, logId={}: {}",
-                    logEntry.getId(), e.getMessage(), e);
-            return BigDecimal.ZERO;
-        }
+        return tieredActualCost;
     }
 }

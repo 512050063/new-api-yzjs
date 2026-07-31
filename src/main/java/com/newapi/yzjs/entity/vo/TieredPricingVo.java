@@ -66,6 +66,24 @@ public class TieredPricingVo implements Serializable {
     @Schema(description = "备注")
     private String remark;
 
+    @Schema(description = "模型Logo图片URL(MinIO路径)")
+    private String modelIcon;
+
+    @Schema(description = "最大上下文长度Token数")
+    private Long contextLength;
+
+    @Schema(description = "输入模态逗号分隔text/image/audio/video/file")
+    private String inputModalities;
+
+    @Schema(description = "输出模态逗号分隔")
+    private String outputModalities;
+
+    @Schema(description = "能力标签逗号分隔")
+    private String capabilities;
+
+    @Schema(description = "单次批量上限张次")
+    private Integer batchLimit;
+
     @Schema(description = "创建时间")
     private Date createdAt;
 

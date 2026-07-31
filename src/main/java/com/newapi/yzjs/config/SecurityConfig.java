@@ -43,7 +43,7 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         // 公开访问接口
-                        .requestMatchers("/v1/**","/v3/**").permitAll()
+                        .requestMatchers("/v1/**","/v3/**","/aa/**").permitAll()
                         .requestMatchers("/api/setup",
                                 "/api/status",
                                 "/api/uptime/status",

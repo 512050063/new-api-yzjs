@@ -49,6 +49,10 @@ public class TieredPricing extends BaseEntity implements Serializable {
     @Schema(description = "定价模式: single-单一单价, tiered-阶梯定价, per_call-按次收费")
     private String pricingMode;
 
+    @TableField("billing_mode")
+    @Schema(description = "计费模式: progressive-分段累进, flat-全额阶梯")
+    private String billingMode;
+
     @TableField("per_call_price")
     @Schema(description = "按次单价(元/次)")
     private java.math.BigDecimal perCallPrice;
@@ -64,5 +68,29 @@ public class TieredPricing extends BaseEntity implements Serializable {
     @TableField("remark")
     @Schema(description = "备注")
     private String remark;
+
+    @TableField("model_icon")
+    @Schema(description = "模型Logo图片URL(MinIO路径)")
+    private String modelIcon;
+
+    @TableField("context_length")
+    @Schema(description = "最大上下文长度Token数")
+    private Long contextLength;
+
+    @TableField("input_modalities")
+    @Schema(description = "输入模态逗号分隔text/image/audio/video/file")
+    private String inputModalities;
+
+    @TableField("output_modalities")
+    @Schema(description = "输出模态逗号分隔")
+    private String outputModalities;
+
+    @TableField("capabilities")
+    @Schema(description = "能力标签逗号分隔")
+    private String capabilities;
+
+    @TableField("batch_limit")
+    @Schema(description = "单次批量上限张次")
+    private Integer batchLimit;
 
 }

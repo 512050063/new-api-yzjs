@@ -9,12 +9,12 @@ class RelayAccessControlTest {
 
     @Test
     void enforcesCommaSeparatedTokenModelLimits() {
-        assertThat(RelayController.isModelAllowedByToken(false, null, "any-model")).isTrue();
-        assertThat(RelayController.isModelAllowedByToken(true, "deepseek-chat, image-model", "image-model")).isTrue();
-        assertThat(RelayController.isModelAllowedByToken(true, "*", "video-model")).isTrue();
-        assertThat(RelayController.isModelAllowedByToken(true, "deepseek-chat", "video-model")).isFalse();
-        assertThat(RelayController.isModelAllowedByToken(true, "", "deepseek-chat")).isFalse();
-        assertThat(RelayController.isModelAllowedByToken(true, "deepseek-chat", null)).isFalse();
+        assertThat(RelayNewController.isModelAllowedByToken(false, null, "any-model")).isTrue();
+        assertThat(RelayNewController.isModelAllowedByToken(true, "deepseek-chat, image-model", "image-model")).isTrue();
+        assertThat(RelayNewController.isModelAllowedByToken(true, "*", "video-model")).isTrue();
+        assertThat(RelayNewController.isModelAllowedByToken(true, "deepseek-chat", "video-model")).isFalse();
+        assertThat(RelayNewController.isModelAllowedByToken(true, "", "deepseek-chat")).isFalse();
+        assertThat(RelayNewController.isModelAllowedByToken(true, "deepseek-chat", null)).isFalse();
     }
 
     @Test
@@ -22,9 +22,9 @@ class RelayAccessControlTest {
         Log task = new Log();
         task.setUserId(7);
 
-        assertThat(RelayController.isTaskOwnedByUser(task, 7L)).isTrue();
-        assertThat(RelayController.isTaskOwnedByUser(task, 8L)).isFalse();
-        assertThat(RelayController.isTaskOwnedByUser(null, 7L)).isFalse();
-        assertThat(RelayController.isTaskOwnedByUser(task, null)).isFalse();
+        assertThat(RelayNewController.isTaskOwnedByUser(task, 7L)).isTrue();
+        assertThat(RelayNewController.isTaskOwnedByUser(task, 8L)).isFalse();
+        assertThat(RelayNewController.isTaskOwnedByUser(null, 7L)).isFalse();
+        assertThat(RelayNewController.isTaskOwnedByUser(task, null)).isFalse();
     }
 }

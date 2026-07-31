@@ -29,7 +29,10 @@ public enum RelayMode {
     VIDEOS_GENERATIONS_PLURAL(26, "videos_generations_plural"),
     JIMENG(27, "jimeng"),
     KLING(28, "kling"),
-    VIDEOS(29, "videos");
+    VIDEOS(29, "videos"),
+    MUX_CREATE(30, "mux_create"),
+    MUX_STATUS(31, "mux_status"),
+    MUX_RESULT(32, "mux_result");
 
     private final int code;
     private final String name;

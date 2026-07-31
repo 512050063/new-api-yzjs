@@ -25,7 +25,7 @@ import java.math.BigDecimal;
 @RequiredArgsConstructor
 public class PlaygroundController {
     private final Gson gson = new Gson();
-    private final com.newapi.yzjs.controller.RelayController relayController;
+    private final com.newapi.yzjs.controller.RelayNewController relayController;
     private final IUserService userService;
 
     private final ITokenService tokenService;

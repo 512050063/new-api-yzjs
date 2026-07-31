@@ -592,4 +592,163 @@ class TieredPricingCalculatorTest {
         // 验证值正确：1234 × 0.001 / 1000 = 0.001234
         assertThat(result).isEqualByComparingTo(new BigDecimal("0.001234"));
     }
+
+    // ==================== 追加测试（扩展覆盖率至39+） ====================
+
+    @Test
+    void calcProgressiveTier_exactBoundary10000_matchesThirdTierStart() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(10000, tiers);
+        BigDecimal expected = new BigDecimal("1000")
+                .multiply(new BigDecimal("0.5"))
+                .add(new BigDecimal("9000").multiply(new BigDecimal("0.4")))
+                .divide(new BigDecimal("1000"), 6, java.math.RoundingMode.HALF_UP);
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    @Test
+    void calcProgressiveTier_500Tokens_matchesFirstTier() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenProgressive(500, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.250000"));
+    }
+
+    @Test
+    void calcFlatTier_zeroTokens_returnsZero() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(0, tiers);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void calcFlatTier_negativeTokens_returnsZero() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(-500, tiers);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void calcFlatTier_nullTiers_returnsZero() {
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(1000, null);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void calcFlatTier_emptyTiers_returnsZero() {
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(1000, Collections.emptyList());
+        assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void calcFlatTier_smallAmount_firstTierBelowBoundary() {
+        List<TieredPricingTier> tiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcTokenFlat(999, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.499500"));
+    }
+
+    @Test
+    void calcDurationFlat_firstTierBoundary_10seconds() {
+        List<TieredPricingDuration> durations = buildDurationTiers();
+        BigDecimal result = TieredPricingCalculator.calcDurationFlat(10, durations);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.2"));
+    }
+
+    @Test
+    void calcDurationFlat_secondTierBoundary_60seconds() {
+        List<TieredPricingDuration> durations = buildDurationTiers();
+        BigDecimal result = TieredPricingCalculator.calcDurationFlat(60, durations);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.0"));
+    }
+
+    @Test
+    void calcDurationFlat_nullDurations_returnsOne() {
+        BigDecimal result = TieredPricingCalculator.calcDurationFlat(100, null);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    @Test
+    void calcDurationProgressive_nullDurations_returnsOne() {
+        BigDecimal result = TieredPricingCalculator.calcDurationProgressive(100, null);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    @Test
+    void findResolutionMultiplier_nullList_returnsOne() {
+        BigDecimal result = TieredPricingCalculator.findResolutionMultiplier(1024, 1024, null);
+        assertThat(result).isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    @Test
+    void findResolutionMultiplier_smallestResolution_512x512() {
+        List<TieredPricingResolution> resolutions = buildResolutionTiers();
+        BigDecimal result = TieredPricingCalculator.findResolutionMultiplier(512, 512, resolutions);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.0"));
+    }
+
+    @Test
+    void findResolutionMultiplier_largestResolution_2048x2048() {
+        List<TieredPricingResolution> resolutions = buildResolutionTiers();
+        BigDecimal result = TieredPricingCalculator.findResolutionMultiplier(2048, 2048, resolutions);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.8"));
+    }
+
+    @Test
+    void calcTextModelCost_flatMode_correctTotal() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> outputTiers = buildSingleTier();
+        BigDecimal result = TieredPricingCalculator.calcTextModelCost(12000, 8000, inputTiers, outputTiers, false);
+        BigDecimal inputCost = TieredPricingCalculator.calcTokenFlat(12000, inputTiers);
+        BigDecimal outputCost = TieredPricingCalculator.calcTokenFlat(8000, outputTiers);
+        assertThat(result).isEqualByComparingTo(inputCost.add(outputCost));
+    }
+
+    @Test
+    void calcEmbeddingModelCost_flatMode_onlyInputCost() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        BigDecimal result = TieredPricingCalculator.calcEmbeddingModelCost(2000, inputTiers, false);
+        BigDecimal expected = TieredPricingCalculator.calcTokenFlat(2000, inputTiers);
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    @Test
+    void calcVoiceModelCost_flatMode_correctTotal() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> voiceOutputTiers = buildVoiceOutputTiers();
+        BigDecimal result = TieredPricingCalculator.calcVoiceModelCost(2000, 65, inputTiers, voiceOutputTiers, false);
+        BigDecimal inputCost = TieredPricingCalculator.calcTokenFlat(2000, inputTiers);
+        BigDecimal outputCost = TieredPricingCalculator.calcFlatTier(65, voiceOutputTiers, false);
+        assertThat(result).isEqualByComparingTo(inputCost.add(outputCost));
+    }
+
+    @Test
+    void calcImageModelCost_flatMode_1024resolution() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> outputTiers = buildSingleTier();
+        BigDecimal multiplier = new BigDecimal("1.3");
+        BigDecimal result = TieredPricingCalculator.calcImageModelCost(12000, 8000, inputTiers, outputTiers, multiplier, false);
+        BigDecimal inputCost = TieredPricingCalculator.calcTokenFlat(12000, inputTiers);
+        BigDecimal outputBase = TieredPricingCalculator.calcTokenFlat(8000, outputTiers);
+        BigDecimal expected = inputCost.add(outputBase.multiply(multiplier));
+        assertThat(result).isEqualByComparingTo(expected.setScale(6, java.math.RoundingMode.HALF_UP));
+    }
+
+    @Test
+    void calcVideoModelCost_flatMode_basicMultipliers() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> outputTiers = buildSingleTier();
+        BigDecimal durMul = new BigDecimal("1.0");
+        BigDecimal resMul = new BigDecimal("1.0");
+        BigDecimal result = TieredPricingCalculator.calcVideoModelCost(5000, 3000, 120, inputTiers, outputTiers, durMul, resMul, false);
+        BigDecimal inputCost = TieredPricingCalculator.calcTokenFlat(5000, inputTiers);
+        BigDecimal outputBase = TieredPricingCalculator.calcTokenFlat(3000, outputTiers);
+        BigDecimal expected = inputCost.add(outputBase);
+        assertThat(result).isEqualByComparingTo(expected.setScale(6, java.math.RoundingMode.HALF_UP));
+    }
+
+    @Test
+    void calcProgressiveTier_duration_10seconds_exactFirstTier() {
+        List<TieredPricingTier> tiers = buildVoiceOutputTiers();
+        BigDecimal result = TieredPricingCalculator.calcProgressiveTier(10, tiers, false);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.000000"));
+    }
 }

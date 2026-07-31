@@ -1,0 +1,1061 @@
+package com.newapi.yzjs.controller;
+
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.newapi.util.JsonUtil;
+import com.newapi.util.TokenUtils;
+import com.newapi.yzjs.constant.Constants;
+import com.newapi.yzjs.dto.openai.GeneralOpenAIRequest;
+import com.newapi.yzjs.dto.openai.Usage;
+import com.newapi.yzjs.entity.Channel;
+import com.newapi.yzjs.entity.Log;
+import com.newapi.yzjs.entity.User;
+import com.newapi.yzjs.entity.dto.OpenAIModelsResponse;
+import com.newapi.yzjs.entity.dto.PricingContext;
+import com.newapi.yzjs.enums.ModelCategoryEnum;
+import com.newapi.yzjs.relay.channel.AdaptorFactory;
+import com.newapi.yzjs.relay.channel.ChannelAdaptor;
+import com.newapi.yzjs.relay.channel.ChannelSelector;
+import com.newapi.yzjs.relay.common.RelayInfo;
+import com.newapi.yzjs.relay.constant.ApiType;
+import com.newapi.yzjs.relay.constant.RelayMode;
+import com.newapi.yzjs.service.IBillingService;
+import com.newapi.yzjs.service.IChannelService;
+import com.newapi.yzjs.service.ILogService;
+import com.newapi.yzjs.service.ITieredBillingService;
+import com.newapi.yzjs.service.IUserService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.*;
+
+@Slf4j
+@RestController
+@RequestMapping()
+@RequiredArgsConstructor
+public class RelayNewController {
+
+    private final ChannelSelector channelSelector;
+    private final IChannelService channelService;
+    private final IUserService userService;
+    private final ITieredBillingService tieredBillingService;
+    private final IBillingService billingService;
+    private final ILogService logService;
+
+    // ==================== Chat APIs ====================
+
+    @PostMapping("/v1/chat/completions")
+    public void relayChatCompletions(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.CHAT_COMPLETIONS);
+    }
+
+    @PostMapping("/v1/completions")
+    public void relayCompletions(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.COMPLETIONS);
+    }
+
+    @PostMapping("/v1/messages")
+    public void relayClaudeMessages(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.CLAUDE_MESSAGES);
+    }
+
+    @PostMapping("/v1/responses")
+    public void relayResponses(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.RESPONSES);
+    }
+
+    @PostMapping("/v1beta/models/{model}:generateContent")
+    public void relayGeminiGenerateContent(HttpServletRequest request, HttpServletResponse response,
+                                            @PathVariable String model) {
+        handleRelay(request, response, RelayMode.GEMINI_RELAY);
+    }
+
+    @PostMapping("/v1beta/models/{model}:streamGenerateContent")
+    public void relayGeminiStreamGenerateContent(HttpServletRequest request, HttpServletResponse response,
+                                                  @PathVariable String model) {
+        handleRelay(request, response, RelayMode.GEMINI_RELAY);
+    }
+
+    // ==================== Embeddings APIs ====================
+
+    @PostMapping("/v1/embeddings")
+    public void relayEmbeddings(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.EMBEDDINGS);
+    }
+
+    @PostMapping("/v1beta/models/{model}:embedContent")
+    public void relayGeminiEmbedContent(HttpServletRequest request, HttpServletResponse response,
+                                        @PathVariable String model) {
+        handleRelay(request, response, RelayMode.GEMINI_EMBED);
+    }
+
+    // ==================== Images APIs ====================
+
+    @PostMapping("/v1/images/generations")
+    public void relayImagesGenerations(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.IMAGES_GENERATIONS);
+    }
+
+    @PostMapping("/v1/images/edits")
+    public void relayImagesEdits(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.IMAGES_EDITS);
+    }
+
+    @PostMapping("/v1beta/models/{model}:predict")
+    public void relayGeminiPredict(HttpServletRequest request, HttpServletResponse response,
+                                   @PathVariable String model) {
+        handleRelay(request, response, RelayMode.GEMINI_PREDICT);
+    }
+
+    // ==================== Audio APIs ====================
+
+    @PostMapping("/v1/audio/speech")
+    public void relayAudioSpeech(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.AUDIO_SPEECH);
+    }
+
+    @PostMapping("/v1/audio/transcriptions")
+    public void relayAudioTranscriptions(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.AUDIO_TRANSCRIPTIONS);
+    }
+
+    @PostMapping("/v1/audio/translations")
+    public void relayAudioTranslations(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.AUDIO_TRANSLATIONS);
+    }
+
+    // ==================== Video APIs ====================
+
+    @PostMapping("/v1/video/generations")
+    public void relayVideoGenerations(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.VIDEO_GENERATIONS);
+    }
+
+    @PostMapping("/v1/videos/generations")
+    public void relayVideosGenerations(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.VIDEOS_GENERATIONS_PLURAL);
+    }
+
+    @PostMapping("/v1/videos")
+    public void relayVideos(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.VIDEOS);
+    }
+
+    @GetMapping("/v1/video/generations/{task_id}")
+    public void getVideoGenerations(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+                                    @PathVariable String task_id) throws IOException {
+        LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
+        logQueryWrapper.eq(Log::getTaskId, task_id);
+        Log resultLog = logService.getOne(logQueryWrapper);
+        Long currentUserId = (Long) httpRequest.getAttribute("user_id");
+        if (currentUserId == null) {
+            sendError(httpResponse, HttpStatus.UNAUTHORIZED, "Unauthorized");
+            return;
+        }
+        if (!isTaskOwnedByUser(resultLog, currentUserId)) {
+            sendError(httpResponse, HttpStatus.NOT_FOUND, "Task not found");
+            return;
+        }
+        Channel channel = channelService.getChannelByIdWithKey(resultLog.getChannelId());
+        if (channel == null) {
+            sendError(httpResponse, HttpStatus.INTERNAL_SERVER_ERROR, "Channel not found");
+            return;
+        }
+        OkHttpClient client = new OkHttpClient();
+        httpResponse.setContentType("application/json;charset=UTF-8");
+        httpResponse.setCharacterEncoding("UTF-8");
+        String path = httpRequest.getRequestURI().replace("/token-api", "");
+        String baseUrl = channel.getBaseUrl();
+        Request req = new Request.Builder()
+                .url(baseUrl + path)
+                .addHeader("Authorization", "Bearer " + channel.getKey())
+                .build();
+        try (Response resp = client.newCall(req).execute()) {
+            httpResponse.getWriter().write(resp.body().string());
+        } catch (IOException e) {
+            httpResponse.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            httpResponse.getWriter().write("{\"error\":\"Upstream request failed: " + e.getMessage() + "\"}");
+            e.printStackTrace();
+        }
+    }
+
+    @PostMapping("/jimeng/")
+    public void relayJimeng(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.JIMENG);
+    }
+
+    @PostMapping("/kling/")
+    public void relayKling(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.KLING);
+    }
+
+    // ==================== MUX Multimodal Video APIs ====================
+
+    @PostMapping("/v3/contents/generations/tasks")
+    public void relayMuxCreateTask(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.MUX_CREATE);
+    }
+
+    @GetMapping("/v3/contents/generations/tasks/{task_id}")
+    public void getMuxTaskStatus(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+                                 @PathVariable String task_id) throws IOException {
+        LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
+        logQueryWrapper.eq(Log::getTaskId, task_id);
+        Log resultLog = logService.getOne(logQueryWrapper);
+        Long currentUserId = (Long) httpRequest.getAttribute("user_id");
+        if (currentUserId == null) {
+            sendError(httpResponse, HttpStatus.UNAUTHORIZED, "Unauthorized");
+            return;
+        }
+        if (!isTaskOwnedByUser(resultLog, currentUserId)) {
+            sendError(httpResponse, HttpStatus.NOT_FOUND, "Task not found");
+            return;
+        }
+        Channel channel = channelService.getChannelByIdWithKey(resultLog.getChannelId());
+        if (channel == null) {
+            sendError(httpResponse, HttpStatus.INTERNAL_SERVER_ERROR, "Channel not found");
+            return;
+        }
+        OkHttpClient client = new OkHttpClient();
+        httpResponse.setContentType("application/json;charset=UTF-8");
+        httpResponse.setCharacterEncoding("UTF-8");
+        String path = httpRequest.getRequestURI().replace("/token-api", "");
+        String baseUrl = channel.getBaseUrl();
+        String queryString = httpRequest.getQueryString();
+        String url = baseUrl + path + (queryString != null ? "?" + queryString : "");
+        Request req = new Request.Builder()
+                .url(url)
+                .addHeader("Authorization", "Bearer " + channel.getKey())
+                .build();
+        try (Response resp = client.newCall(req).execute()) {
+            httpResponse.getWriter().write(resp.body().string());
+        } catch (IOException e) {
+            httpResponse.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            httpResponse.getWriter().write("{\"error\":\"Upstream request failed: " + e.getMessage() + "\"}");
+            e.printStackTrace();
+        }
+    }
+
+    @GetMapping("/v3/contents/generations/tasks/{task_id}/result")
+    public void getMuxTaskResult(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+                                 @PathVariable String task_id) throws IOException {
+        LambdaQueryWrapper<Log> logQueryWrapper = new LambdaQueryWrapper<>();
+        logQueryWrapper.eq(Log::getTaskId, task_id);
+        Log resultLog = logService.getOne(logQueryWrapper);
+        Long currentUserId = (Long) httpRequest.getAttribute("user_id");
+        if (currentUserId == null) {
+            sendError(httpResponse, HttpStatus.UNAUTHORIZED, "Unauthorized");
+            return;
+        }
+        if (!isTaskOwnedByUser(resultLog, currentUserId)) {
+            sendError(httpResponse, HttpStatus.NOT_FOUND, "Task not found");
+            return;
+        }
+        Channel channel = channelService.getChannelByIdWithKey(resultLog.getChannelId());
+        if (channel == null) {
+            sendError(httpResponse, HttpStatus.INTERNAL_SERVER_ERROR, "Channel not found");
+            return;
+        }
+        OkHttpClient client = new OkHttpClient();
+        String path = httpRequest.getRequestURI().replace("/token-api", "");
+        String baseUrl = channel.getBaseUrl();
+        String queryString = httpRequest.getQueryString();
+        String url = baseUrl + path + (queryString != null ? "?" + queryString : "");
+        Request req = new Request.Builder()
+                .url(url)
+                .addHeader("Authorization", "Bearer " + channel.getKey())
+                .build();
+        try (Response resp = client.newCall(req).execute()) {
+            String ct = resp.header("Content-Type");
+            if (ct != null) {
+                httpResponse.setContentType(ct);
+            }
+            byte[] bytes = resp.body().bytes();
+            httpResponse.getOutputStream().write(bytes);
+        } catch (IOException e) {
+            httpResponse.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            httpResponse.setContentType("application/json;charset=UTF-8");
+            httpResponse.getWriter().write("{\"error\":\"Upstream request failed: " + e.getMessage() + "\"}");
+            e.printStackTrace();
+        }
+    }
+
+    // ==================== Models APIs ====================
+
+    @GetMapping("/v1/models")
+    public void listModels(HttpServletRequest request, HttpServletResponse response) {
+        try {
+            response.setStatus(HttpStatus.OK.value());
+            response.setContentType("application/json; charset=UTF-8");
+
+            List<String> enabledModels = channelService.getEnabledModels();
+            List<OpenAIModelsResponse.OpenAIModel> modelList = new ArrayList<>();
+
+            for (String modelName : enabledModels) {
+                modelList.add(OpenAIModelsResponse.OpenAIModel.builder()
+                        .id(modelName)
+                        .object("model")
+                        .created(1626777600L)
+                        .ownedBy("new-api")
+                        .build());
+            }
+
+            OpenAIModelsResponse modelsResponse = OpenAIModelsResponse.builder()
+                    .object("list")
+                    .data(modelList)
+                    .build();
+
+            response.getWriter().write(JsonUtil.toJson(modelsResponse));
+        } catch (Exception e) {
+            log.error("Failed to list models", e);
+            sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to list models");
+        }
+    }
+
+    @GetMapping("/v1/models/{model}")
+    public void retrieveModel(HttpServletRequest request, HttpServletResponse response, @PathVariable String model) {
+        try {
+            response.setStatus(HttpStatus.OK.value());
+            response.setContentType("application/json; charset=UTF-8");
+            OpenAIModelsResponse.OpenAIModel modelResponse = OpenAIModelsResponse.OpenAIModel.builder()
+                    .id(model)
+                    .object("model")
+                    .created(1626777600L)
+                    .ownedBy("new-api")
+                    .build();
+            response.getWriter().write(JsonUtil.toJson(modelResponse));
+        } catch (Exception e) {
+            log.error("Failed to retrieve model", e);
+            sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve model");
+        }
+    }
+
+    @GetMapping("/v1beta/models")
+    public void listGeminiModels(HttpServletRequest request, HttpServletResponse response) {
+        try {
+            response.setStatus(HttpStatus.OK.value());
+            response.setContentType("application/json; charset=UTF-8");
+
+            Map<String, Object> modelsResponse = new HashMap<>();
+            List<Map<String, Object>> models = new ArrayList<>();
+
+            List<String> enabledModels = channelService.getEnabledModels();
+            for (String modelName : enabledModels) {
+                Map<String, Object> model = new HashMap<>();
+                model.put("name", modelName);
+                model.put("version", "001");
+                model.put("displayName", modelName);
+                model.put("description", "AI Model");
+                model.put("inputTokenLimit", 30720);
+                model.put("outputTokenLimit", 2048);
+                model.put("supportedGenerationMethods", Arrays.asList("generateContent", "countTokens"));
+                models.add(model);
+            }
+
+            modelsResponse.put("models", models);
+            response.getWriter().write(JsonUtil.toJson(modelsResponse));
+        } catch (Exception e) {
+            log.error("Failed to list Gemini models", e);
+            sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to list models");
+        }
+    }
+
+    // ==================== Other APIs ====================
+
+    @PostMapping("/v1/moderations")
+    public void relayModerations(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.MODERATIONS);
+    }
+
+    @PostMapping("/v1/rerank")
+    public void relayRerank(HttpServletRequest request, HttpServletResponse response) {
+        handleRelay(request, response, RelayMode.RERANK);
+    }
+
+    // ==================== Realtime & Unimplemented Placeholder APIs ====================
+
+    @GetMapping("/v1/realtime")
+    public void realtimePlaceholder(HttpServletResponse response) {
+        sendNotImplemented(response, "Realtime API (WebSocket) is not implemented in this version.");
+    }
+
+    @GetMapping("/v1/files")
+    public void listFilesNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Files list API is not implemented.");
+    }
+    @PostMapping("/v1/files")
+    public void uploadFileNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "File upload API is not implemented.");
+    }
+    @GetMapping("/v1/files/{file_id}")
+    public void retrieveFileNotImpl(HttpServletResponse response, @PathVariable String file_id) {
+        sendNotImplemented(response, "File retrieve API is not implemented.");
+    }
+    @DeleteMapping("/v1/files/{file_id}")
+    public void deleteFileNotImpl(HttpServletResponse response, @PathVariable String file_id) {
+        sendNotImplemented(response, "File delete API is not implemented.");
+    }
+    @GetMapping("/v1/files/{file_id}/content")
+    public void fileContentNotImpl(HttpServletResponse response, @PathVariable String file_id) {
+        sendNotImplemented(response, "File content API is not implemented.");
+    }
+
+    @PostMapping("/v1/assistants")
+    public void createAssistantNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Assistants API is not implemented.");
+    }
+    @GetMapping("/v1/assistants")
+    public void listAssistantsNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Assistants list API is not implemented.");
+    }
+
+    @PostMapping("/v1/threads")
+    public void createThreadNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Threads create API is not implemented.");
+    }
+    @GetMapping("/v1/threads/{thread_id}")
+    public void retrieveThreadNotImpl(HttpServletResponse response, @PathVariable String thread_id) {
+        sendNotImplemented(response, "Thread retrieve API is not implemented.");
+    }
+
+    @PostMapping("/v1/batches")
+    public void createBatchNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Batches create API is not implemented.");
+    }
+    @GetMapping("/v1/batches")
+    public void listBatchesNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Batches list API is not implemented.");
+    }
+    @GetMapping("/v1/batches/{batch_id}")
+    public void retrieveBatchNotImpl(HttpServletResponse response, @PathVariable String batch_id) {
+        sendNotImplemented(response, "Batch retrieve API is not implemented.");
+    }
+    @PostMapping("/v1/batches/{batch_id}/cancel")
+    public void cancelBatchNotImpl(HttpServletResponse response, @PathVariable String batch_id) {
+        sendNotImplemented(response, "Batch cancel API is not implemented.");
+    }
+
+    @PostMapping("/v1/fine_tuning/jobs")
+    public void createFineTuningNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Fine-tuning jobs create API is not implemented.");
+    }
+    @GetMapping("/v1/fine_tuning/jobs")
+    public void listFineTuningNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Fine-tuning jobs list API is not implemented.");
+    }
+    @GetMapping("/v1/fine_tuning/jobs/{job_id}")
+    public void retrieveFineTuningNotImpl(HttpServletResponse response, @PathVariable String job_id) {
+        sendNotImplemented(response, "Fine-tuning job retrieve API is not implemented.");
+    }
+    @PostMapping("/v1/fine_tuning/jobs/{job_id}/cancel")
+    public void cancelFineTuningNotImpl(HttpServletResponse response, @PathVariable String job_id) {
+        sendNotImplemented(response, "Fine-tuning job cancel API is not implemented.");
+    }
+    @GetMapping("/v1/fine_tuning/jobs/{job_id}/events")
+    public void fineTuningEventsNotImpl(HttpServletResponse response, @PathVariable String job_id) {
+        sendNotImplemented(response, "Fine-tuning events list API is not implemented.");
+    }
+
+    @PostMapping("/v1/uploads")
+    public void createUploadNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Uploads create API is not implemented.");
+    }
+    @PostMapping("/v1/uploads/{upload_id}/parts")
+    public void addUploadPartNotImpl(HttpServletResponse response, @PathVariable String upload_id) {
+        sendNotImplemented(response, "Upload add-part API is not implemented.");
+    }
+    @PostMapping("/v1/uploads/{upload_id}/complete")
+    public void completeUploadNotImpl(HttpServletResponse response, @PathVariable String upload_id) {
+        sendNotImplemented(response, "Upload complete API is not implemented.");
+    }
+    @PostMapping("/v1/uploads/{upload_id}/cancel")
+    public void cancelUploadNotImpl(HttpServletResponse response, @PathVariable String upload_id) {
+        sendNotImplemented(response, "Upload cancel API is not implemented.");
+    }
+
+    @PostMapping("/v1/threads/{thread_id}/messages")
+    public void createMessageNotImpl(HttpServletResponse response, @PathVariable String thread_id) {
+        sendNotImplemented(response, "Messages create API is not implemented.");
+    }
+    @GetMapping("/v1/threads/{thread_id}/messages")
+    public void listMessagesNotImpl(HttpServletResponse response, @PathVariable String thread_id) {
+        sendNotImplemented(response, "Messages list API is not implemented.");
+    }
+    @GetMapping("/v1/threads/{thread_id}/messages/{message_id}")
+    public void retrieveMessageNotImpl(HttpServletResponse response,
+                                       @PathVariable String thread_id,
+                                       @PathVariable String message_id) {
+        sendNotImplemented(response, "Message retrieve API is not implemented.");
+    }
+    @PostMapping("/v1/threads/{thread_id}/messages/{message_id}")
+    public void modifyMessageNotImpl(HttpServletResponse response,
+                                     @PathVariable String thread_id,
+                                     @PathVariable String message_id) {
+        sendNotImplemented(response, "Message modify API is not implemented.");
+    }
+    @DeleteMapping("/v1/threads/{thread_id}/messages/{message_id}")
+    public void deleteMessageNotImpl(HttpServletResponse response,
+                                     @PathVariable String thread_id,
+                                     @PathVariable String message_id) {
+        sendNotImplemented(response, "Message delete API is not implemented.");
+    }
+
+    @PostMapping("/v1/threads/{thread_id}/runs")
+    public void createRunNotImpl(HttpServletResponse response, @PathVariable String thread_id) {
+        sendNotImplemented(response, "Runs create API is not implemented.");
+    }
+    @GetMapping("/v1/threads/{thread_id}/runs")
+    public void listRunsNotImpl(HttpServletResponse response, @PathVariable String thread_id) {
+        sendNotImplemented(response, "Runs list API is not implemented.");
+    }
+    @GetMapping("/v1/threads/{thread_id}/runs/{run_id}")
+    public void retrieveRunNotImpl(HttpServletResponse response,
+                                   @PathVariable String thread_id,
+                                   @PathVariable String run_id) {
+        sendNotImplemented(response, "Run retrieve API is not implemented.");
+    }
+    @PostMapping("/v1/threads/{thread_id}/runs/{run_id}")
+    public void modifyRunNotImpl(HttpServletResponse response,
+                                 @PathVariable String thread_id,
+                                 @PathVariable String run_id) {
+        sendNotImplemented(response, "Run modify API is not implemented.");
+    }
+    @PostMapping("/v1/threads/{thread_id}/runs/{run_id}/cancel")
+    public void cancelRunNotImpl(HttpServletResponse response,
+                                 @PathVariable String thread_id,
+                                 @PathVariable String run_id) {
+        sendNotImplemented(response, "Run cancel API is not implemented.");
+    }
+    @PostMapping("/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs")
+    public void submitToolOutputsRunNotImpl(HttpServletResponse response,
+                                            @PathVariable String thread_id,
+                                            @PathVariable String run_id) {
+        sendNotImplemented(response, "Run submit-tool-outputs API is not implemented.");
+    }
+
+    @PostMapping("/v1/vector_stores")
+    public void createVectorStoreNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Vector stores create API is not implemented.");
+    }
+    @GetMapping("/v1/vector_stores")
+    public void listVectorStoresNotImpl(HttpServletResponse response) {
+        sendNotImplemented(response, "Vector stores list API is not implemented.");
+    }
+    @GetMapping("/v1/vector_stores/{vector_store_id}")
+    public void retrieveVectorStoreNotImpl(HttpServletResponse response,
+                                           @PathVariable String vector_store_id) {
+        sendNotImplemented(response, "Vector store retrieve API is not implemented.");
+    }
+    @PostMapping("/v1/vector_stores/{vector_store_id}")
+    public void modifyVectorStoreNotImpl(HttpServletResponse response,
+                                         @PathVariable String vector_store_id) {
+        sendNotImplemented(response, "Vector store modify API is not implemented.");
+    }
+    @DeleteMapping("/v1/vector_stores/{vector_store_id}")
+    public void deleteVectorStoreNotImpl(HttpServletResponse response,
+                                         @PathVariable String vector_store_id) {
+        sendNotImplemented(response, "Vector store delete API is not implemented.");
+    }
+
+    // ==================== Core Handler ====================
+
+    protected void handleRelay(HttpServletRequest request, HttpServletResponse response, RelayMode relayMode) {
+        long startTime = System.currentTimeMillis();
+        String requestId = TokenUtils.generateRequestId();
+        Log logRecord = new Log();
+        logRecord.setRequestId(requestId);
+        logRecord.setType(Constants.LOG_TYPE_CONSUME);
+        logRecord.setCreatedAt(new Date());
+
+        BigDecimal preConsumedQuota = BigDecimal.ZERO;
+        Usage estimatedUsage = buildEstimatedUsage();
+
+        try {
+            Long userId = (Long) request.getAttribute("user_id");
+            Long tokenId = (Long) request.getAttribute("token_id");
+            String tokenName = (String) request.getAttribute("token_name");
+            String tokenGroup = (String) request.getAttribute("token_group");
+            String clientIp = TokenUtils.getClientIP(request);
+
+            if (userId == null) {
+                sendError(response, HttpStatus.UNAUTHORIZED, "Unauthorized");
+                return;
+            }
+
+            logRecord.setUserId(userId.intValue());
+            logRecord.setTokenId(tokenId);
+            logRecord.setTokenName(tokenName);
+            logRecord.setGroup(tokenGroup);
+            logRecord.setIp(clientIp);
+
+            request.setCharacterEncoding("UTF-8");
+            String requestBody = request.getReader().lines().reduce("", (acc, line) -> acc + line);
+            GeneralOpenAIRequest openAIRequest = null;
+            String modelName = null;
+            boolean isStream = false;
+
+            try {
+                openAIRequest = JsonUtil.toObject(requestBody, GeneralOpenAIRequest.class);
+                if (openAIRequest != null) {
+                    modelName = openAIRequest.getModel();
+                    isStream = openAIRequest.isStream();
+                }
+            } catch (Exception e) {
+                log.warn("[{}] Failed to parse request body: {}", requestId, e.getMessage());
+            }
+
+            String rawModel = extractStringField(requestBody, "model");
+            if ((modelName == null || modelName.isEmpty()) && rawModel != null && !rawModel.isEmpty()) {
+                modelName = rawModel;
+            }
+
+            if (isRawPassthroughMode(relayMode) && !isStream) {
+                Boolean rawStream = extractBooleanField(requestBody, "stream");
+                if (Boolean.TRUE.equals(rawStream)) {
+                    isStream = true;
+                }
+            }
+
+            if (modelName == null || modelName.isEmpty()) {
+                modelName = extractModelNameFromPath(request, relayMode);
+            }
+
+            logRecord.setModelName(modelName);
+            logRecord.setIsStream(isStream);
+
+            if (!isModelAllowedByToken(
+                    (Boolean) request.getAttribute("token_model_limit_enabled"),
+                    (String) request.getAttribute("token_model_limit"),
+                    modelName)) {
+                sendError(response, HttpStatus.FORBIDDEN, "该模型不适用于此令牌: " + modelName);
+                return;
+            }
+
+            Channel channel = channelSelector.selectChannel(modelName, tokenGroup);
+            if (channel == null) {
+                sendError(response, HttpStatus.NOT_FOUND, "未找到合适的渠道: " + modelName);
+                logRecord.setQuota(BigDecimal.valueOf(-1));
+                logRecord.setContent("未找到合适的渠道");
+                logService.recordLog(logRecord);
+                return;
+            }
+
+            logRecord.setChannelId(channel.getId());
+            logRecord.setChannelName(channel.getName());
+
+            String upstreamModelName = channelSelector.getUpstreamModelName(channel, modelName);
+
+            RelayInfo info = new RelayInfo();
+            info.setApiType(ApiType.fromCode(channel.getType() != null ? channel.getType() : 1));
+            info.setRelayMode(relayMode);
+            info.setChannel(channel);
+            info.setModelName(modelName);
+            info.setUpstreamModelName(upstreamModelName);
+            info.setRequestId(requestId);
+            info.setRequestUrl(request.getRequestURL().toString());
+            info.setRequestPath(request.getRequestURI());
+            info.setRequestBody(requestBody);
+            info.setStream(isStream);
+
+            log.info("[{}] Relay request: {} {} -> Channel: {}, Model: {}",
+                    requestId, request.getMethod(), request.getRequestURI(),
+                    channel.getName(), modelName);
+
+            User user = userService.getById(userId);
+            if (user.getQuota().compareTo(BigDecimal.ZERO) < 0) {
+                sendError(response, HttpStatus.PAYMENT_REQUIRED, "余额不足");
+                return;
+            }
+
+//            Boolean unlimitedQuota = (Boolean) request.getAttribute("token_unlimited_quota");
+            ModelCategoryEnum modelCategory = resolveModelCategory(relayMode);
+
+
+            PricingContext preEstimateContext = buildPreEstimateContext(estimatedUsage, modelCategory, openAIRequest);
+            // MUX_CREATE: inject duration/resolution from raw request body
+            if (RelayMode.MUX_CREATE == relayMode) {
+                Object[] muxParams = parseMuxBillingParams(requestBody);
+                Long duration = (Long) muxParams[0];
+                String resolution = (String) muxParams[1];
+                if (duration != null) {
+                    preEstimateContext.setVideoSeconds(duration);
+                }
+                if (resolution != null) {
+                    preEstimateContext.setResolution(resolution);
+                    int[] dims = parseResolutionDims(resolution);
+                    if (dims[0] > 0) preEstimateContext.setVideoWidth(dims[0]);
+                    if (dims[1] > 0) preEstimateContext.setVideoHeight(dims[1]);
+                }
+            }
+            BigDecimal tieredPreCost = tieredBillingService.calculatePreEstimateCost(modelName, preEstimateContext);
+
+            if (tieredPreCost == null) {
+                sendError(response, HttpStatus.PAYMENT_REQUIRED, "模型 " + modelName + " 未配置阶梯定价，请先在后台配置");
+                logRecord.setQuota(BigDecimal.valueOf(-1));
+                logRecord.setContent("模型未配置阶梯定价: " + modelName);
+                logService.recordLog(logRecord);
+                return;
+            }
+
+            preConsumedQuota = tieredPreCost;
+
+            if (!billingService.checkUserAndTokenQuota(userId, tokenId, preConsumedQuota)) {
+                sendError(response, HttpStatus.PAYMENT_REQUIRED, "配额不足");
+                logRecord.setQuota(BigDecimal.valueOf(-1));
+                logRecord.setContent("配额不足");
+                logService.recordLog(logRecord);
+                return;
+            }
+            preConsumedQuota = billingService.preConsume(userId, tokenId, preConsumedQuota, null);
+
+            ChannelAdaptor adaptor = AdaptorFactory.getAdaptor(channel);
+            adaptor.init(info);
+
+            Object thirdParam;
+            if (isRawPassthroughMode(relayMode)) {
+                String requestBodyToUse = requestBody;
+                if (upstreamModelName != null) {
+                    try {
+                        String originalModel = JSONUtil.parseObj(requestBody).getStr("model");
+                        if (!upstreamModelName.equals(originalModel)) {
+                            JSONObject jsonObj = JSONUtil.parseObj(requestBody);
+                            jsonObj.set("model", upstreamModelName);
+                            requestBodyToUse = jsonObj.toString();
+                        }
+                    } catch (Exception e) {
+                        log.warn("[{}] Failed to replace model in request body, using original: {}", requestId, e.getMessage());
+                    }
+                }
+                thirdParam = requestBodyToUse;
+            } else {
+                thirdParam = openAIRequest != null ? openAIRequest : requestBody;
+            }
+            Object convertedRequest = adaptor.convertOpenAIRequest(request, info, thirdParam);
+            Object upstreamResponse = adaptor.doRequest(request, response, info, convertedRequest);
+
+            log.info("[{}] doRequest completed, upstreamResponse: {}", requestId, upstreamResponse != null ? "not null" : "null");
+
+            if (upstreamResponse != null) {
+                String body = (String) adaptor.doResponse(request, response, info, upstreamResponse);
+                JSONObject jsonObject = JSONUtil.parseObj(body);
+                logRecord.setTaskId((String) jsonObject.get("task_id"));
+            }
+
+            long useTime = (System.currentTimeMillis() - startTime) / 1000;
+            logRecord.setUseTime((int) useTime);
+
+            Usage actualUsage = info.getUsage();
+            log.info("[{}] After stream, info.getUsage(): {}", requestId, actualUsage != null ?
+                    "prompt=" + actualUsage.getPromptTokens() + ", completion=" + actualUsage.getCompletionTokens() : "null");
+
+            if (actualUsage == null) {
+                actualUsage = estimatedUsage;
+                log.info("[{}] Using estimated usage: prompt={}, completion={}", requestId,
+                        estimatedUsage.getPromptTokens(), estimatedUsage.getCompletionTokens());
+            }
+            logRecord.setPromptTokens(actualUsage.getPromptTokens());
+            logRecord.setCompletionTokens(actualUsage.getCompletionTokens());
+            log.info("[{}] Set logRecord tokens: prompt={}, completion={}", requestId,
+                    logRecord.getPromptTokens(), logRecord.getCompletionTokens());
+
+            BigDecimal actualQuota = BigDecimal.ZERO;
+
+            PricingContext actualContext = buildActualContext(actualUsage, modelCategory);
+            if (RelayMode.MUX_CREATE == relayMode) {
+                Object[] muxParams = parseMuxBillingParams(requestBody);
+                Long duration = (Long) muxParams[0];
+                String resolution = (String) muxParams[1];
+                if (duration != null) {
+                    actualContext.setVideoSeconds(duration);
+                }
+                if (resolution != null) {
+                    actualContext.setResolution(resolution);
+                    int[] dims = parseResolutionDims(resolution);
+                    if (dims[0] > 0) actualContext.setVideoWidth(dims[0]);
+                    if (dims[1] > 0) actualContext.setVideoHeight(dims[1]);
+                }
+            }
+            BigDecimal tieredActualCost = tieredBillingService.calculateActualCost(modelName, actualContext);
+
+            if (tieredActualCost != null) {
+                actualQuota = tieredActualCost;
+            } else {
+                log.warn("[{}] Tiered billing actual calculate returned null, using pre-consumed quota as fallback: {}", requestId, modelName);
+                actualQuota = preConsumedQuota;
+            }
+
+            billingService.settle(userId, tokenId, actualQuota, preConsumedQuota, null);
+            // 生成 other 信息
+            String otherInfo = JsonUtil.toJson(actualContext);;
+            logRecord.setOther(otherInfo);
+            logRecord.setChannelId(channel.getId());
+            logRecord.setQuota(actualQuota);
+            logService.recordConsumeLog(logRecord);
+
+            log.info("[{}] Request completed in {}ms, Quota: {}", requestId, useTime, actualQuota);
+
+        } catch (Exception e) {
+            log.error("[{}] Relay error: {}", requestId, e.getMessage(), e);
+            if (!response.isCommitted()) {
+                sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
+            }
+            logRecord.setContent("Error: " + e.getMessage());
+            logRecord.setQuota(BigDecimal.ZERO);
+
+            if (logRecord.getPromptTokens() == null) {
+                logRecord.setPromptTokens(0);
+            }
+            if (logRecord.getCompletionTokens() == null) {
+                logRecord.setCompletionTokens(0);
+            }
+
+            try {
+                Long userId = (Long) request.getAttribute("user_id");
+                Long tokenId = (Long) request.getAttribute("token_id");
+                Boolean unlimitedQuota = (Boolean) request.getAttribute("token_unlimited_quota");
+
+                if (preConsumedQuota.compareTo(BigDecimal.ZERO) > 0) {
+                    billingService.refund(userId, tokenId, preConsumedQuota, null);
+                }
+
+                logService.recordLog(logRecord);
+            } catch (Exception ex) {
+                log.error("Failed to save log or refund: {}", ex.getMessage());
+            }
+        }
+    }
+
+    // ==================== Helper Methods ====================
+
+    private Usage buildEstimatedUsage() {
+        Usage usage = new Usage();
+        usage.setPromptTokens(100);
+        usage.setCompletionTokens(50);
+        usage.setTotalTokens(150);
+        return usage;
+    }
+
+    private String extractModelNameFromPath(HttpServletRequest request, RelayMode relayMode) {
+        String uri = request.getRequestURI();
+        if (uri.contains("/v1beta/models/")) {
+            int start = uri.indexOf("/v1beta/models/") + "/v1beta/models/".length();
+            int end = uri.indexOf(":");
+            if (end > start) {
+                return uri.substring(start, end);
+            }
+        }
+        return null;
+    }
+
+    private ModelCategoryEnum resolveModelCategory(RelayMode relayMode) {
+        if (relayMode == null) {
+            return ModelCategoryEnum.TEXT;
+        }
+        switch (relayMode) {
+            case CHAT_COMPLETIONS:
+            case COMPLETIONS:
+            case CLAUDE_MESSAGES:
+            case RESPONSES:
+            case GEMINI_RELAY:
+            case MODERATIONS:
+            case RERANK:
+                return ModelCategoryEnum.TEXT;
+            case EMBEDDINGS:
+            case GEMINI_EMBED:
+                return ModelCategoryEnum.EMBEDDING;
+            case IMAGES_GENERATIONS:
+            case IMAGES_EDITS:
+            case GEMINI_PREDICT:
+                return ModelCategoryEnum.VISION_IMAGE;
+            case AUDIO_SPEECH:
+            case AUDIO_TRANSCRIPTIONS:
+            case AUDIO_TRANSLATIONS:
+                return ModelCategoryEnum.VOICE;
+            case VIDEO_GENERATIONS:
+            case VIDEOS_GENERATIONS_PLURAL:
+            case VIDEOS:
+            case JIMENG:
+            case KLING:
+            case MUX_CREATE:
+            case MUX_STATUS:
+            case MUX_RESULT:
+                return ModelCategoryEnum.VISION_VIDEO;
+            default:
+                return ModelCategoryEnum.TEXT;
+        }
+    }
+
+    private PricingContext buildPreEstimateContext(Usage estimatedUsage, ModelCategoryEnum modelCategory, GeneralOpenAIRequest request) {
+        PricingContext.PricingContextBuilder builder = PricingContext.builder()
+                .modelCategory(modelCategory)
+                .isPreEstimate(true);
+
+        if (estimatedUsage != null) {
+            builder.inputTokens(estimatedUsage.getPromptTokens() != null ? estimatedUsage.getPromptTokens().longValue() : 100L);
+            builder.outputTokens(estimatedUsage.getCompletionTokens() != null ? estimatedUsage.getCompletionTokens().longValue() : 50L);
+        }
+
+        if (request != null && request.getEffectiveMaxTokens() != null) {
+            builder.maxOutputTokens(request.getEffectiveMaxTokens().longValue());
+        }
+
+        return builder.build();
+    }
+
+    private PricingContext buildActualContext(Usage actualUsage, ModelCategoryEnum modelCategory) {
+        PricingContext.PricingContextBuilder builder = PricingContext.builder()
+                .modelCategory(modelCategory)
+                .isPreEstimate(false);
+
+        if (actualUsage != null) {
+            builder.inputTokens(actualUsage.getPromptTokens() != null ? actualUsage.getPromptTokens().longValue() : 0L);
+            builder.outputTokens(actualUsage.getCompletionTokens() != null ? actualUsage.getCompletionTokens().longValue() : 0L);
+        }
+
+        return builder.build();
+    }
+
+    private void sendError(HttpServletResponse response, HttpStatus status, String message) {
+        try {
+            response.setStatus(status.value());
+            response.setContentType("application/json; charset=UTF-8");
+            Map<String, Object> errorResponse = new HashMap<>();
+            Map<String, Object> error = new HashMap<>();
+            error.put("message", message);
+            error.put("type", "error");
+            errorResponse.put("error", error);
+            response.getWriter().write(JsonUtil.toJson(errorResponse));
+        } catch (Exception e) {
+            log.error("Failed to send error response: {}", e.getMessage());
+        }
+    }
+
+    private void sendNotImplemented(HttpServletResponse response, String message) {
+        try {
+            response.setStatus(HttpStatus.NOT_IMPLEMENTED.value());
+            response.setContentType("application/json; charset=UTF-8");
+            Map<String, Object> errorResponse = new HashMap<>();
+            Map<String, Object> error = new HashMap<>();
+            error.put("message", message);
+            error.put("type", "not_implemented");
+            errorResponse.put("error", error);
+            response.getWriter().write(JsonUtil.toJson(errorResponse));
+        } catch (Exception e) {
+            log.error("Failed to send 501 response: {}", e.getMessage());
+        }
+    }
+
+    static boolean isModelAllowedByToken(Boolean limitsEnabled, String modelLimits, String modelName) {
+        if (!Boolean.TRUE.equals(limitsEnabled)) {
+            return true;
+        }
+        if (modelName == null || modelName.isBlank() || modelLimits == null || modelLimits.isBlank()) {
+            return false;
+        }
+        return Arrays.stream(modelLimits.split(","))
+                .map(String::trim)
+                .anyMatch(limit -> limit.equals(modelName) || limit.equals("*"));
+    }
+
+    static boolean isTaskOwnedByUser(Log taskLog, Long currentUserId) {
+        return taskLog != null
+                && currentUserId != null
+                && taskLog.getUserId() != null
+                && currentUserId.equals(taskLog.getUserId().longValue());
+    }
+
+    boolean isRawPassthroughMode(RelayMode mode) {
+        if (mode == null) {
+            return false;
+        }
+        switch (mode) {
+            case MUX_CREATE:
+            case KLING:
+            case JIMENG:
+            case VIDEO_GENERATIONS:
+            case VIDEOS_GENERATIONS_PLURAL:
+            case VIDEOS:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    String extractStringField(String requestBody, String fieldName) {
+        try {
+            if (requestBody != null && !requestBody.isEmpty()) {
+                cn.hutool.json.JSONObject json = JSONUtil.parseObj(requestBody);
+                return json.getStr(fieldName);
+            }
+        } catch (Exception e) {
+        }
+        return null;
+    }
+
+    Boolean extractBooleanField(String requestBody, String fieldName) {
+        try {
+            if (requestBody != null && !requestBody.isEmpty()) {
+                cn.hutool.json.JSONObject json = JSONUtil.parseObj(requestBody);
+                if (json.containsKey(fieldName)) {
+                    return json.getBool(fieldName);
+                }
+            }
+        } catch (Exception e) {
+        }
+        return null;
+    }
+
+    /**
+     * Parse MUX request body JSON to extract duration and resolution.
+     * Uses cn.hutool.json.JSONUtil.parseObj(requestBody). getInt("duration"), getStr("resolution")
+     * Returns a 2-element Object array: [0]=Long durationSeconds (null if missing), [1]=String resolution (null if missing)
+     */
+    Object[] parseMuxBillingParams(String requestBody) {
+        Long duration = null;
+        String resolution = null;
+        try {
+            if (requestBody != null && !requestBody.isEmpty()) {
+                cn.hutool.json.JSONObject json = cn.hutool.json.JSONUtil.parseObj(requestBody);
+                if (json.containsKey("duration")) {
+                    Object d = json.get("duration");
+                    if (d != null) duration = ((Number) d).longValue();
+                }
+                if (json.containsKey("resolution")) {
+                    resolution = json.getStr("resolution");
+                }
+            }
+        } catch (Exception e) {
+            // ignore parse errors, fall through to nulls
+        }
+        return new Object[]{duration, resolution};
+    }
+
+    /**
+     * Parse standard resolution strings (480p/720p/1080p/2k/4k/2160p) to width/height.
+     * Returns int[]{width, height} or nulls if unknown.
+     */
+    private int[] parseResolutionDims(String resolution) {
+        if (resolution == null || resolution.isBlank()) return new int[]{0, 0};
+        String r = resolution.trim().toLowerCase();
+        switch (r) {
+            case "480p": return new int[]{854, 480};
+            case "720p": return new int[]{1280, 720};
+            case "1080p": return new int[]{1920, 1080};
+            case "2k": return new int[]{2560, 1440};
+            case "1440p": return new int[]{2560, 1440};
+            case "4k":
+            case "2160p": return new int[]{3840, 2160};
+            default: return new int[]{0, 0};
+        }
+    }
+}

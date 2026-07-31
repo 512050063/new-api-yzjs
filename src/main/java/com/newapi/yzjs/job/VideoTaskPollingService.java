@@ -6,8 +6,10 @@ import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.entity.Log;
 import com.newapi.yzjs.entity.Pricing;
 import com.newapi.yzjs.entity.User;
+import com.newapi.yzjs.entity.dto.PricingContext;
 import com.newapi.yzjs.service.IChannelService;
 import com.newapi.yzjs.service.ILogService;
+import com.newapi.yzjs.service.ITieredBillingService;
 import com.newapi.yzjs.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +34,7 @@ public class VideoTaskPollingService {
 
     private final ILogService logService;
     private final IChannelService channelService;
+    private final ITieredBillingService tieredBillingService;
     private final IUserService userService;
 
     private final OkHttpClient httpClient = new OkHttpClient.Builder()
@@ -210,7 +213,7 @@ public class VideoTaskPollingService {
                     taskId, videoUrl, totalTokens);
 
             // 计算quota
-            BigDecimal quota = calculateQuota(logEntry, totalTokens);
+            BigDecimal quota = calculateActualQuota(logEntry, totalTokens);
 
             // 扣减用户账户余额
             boolean quotaDeducted = deductUserQuota(logEntry.getUserId(), quota);
@@ -327,69 +330,16 @@ public class VideoTaskPollingService {
      * @param outToken 输出日志
      * @return 计算后的quota
      */
-    private BigDecimal calculateQuota(Log logEntry, Integer outToken) {
+    private BigDecimal calculateActualQuota(Log logEntry, Integer outToken) {
         String other = logEntry.getOther();
 
         if (other == null || other.isEmpty()) {
             log.warn("[VideoTaskPolling] other字段为空，使用默认quota=0，logId={}", logEntry.getId());
             return BigDecimal.ZERO;
         }
+        PricingContext actualContext = JSONUtil.toBean(other, PricingContext.class);
+        BigDecimal tieredActualCost = tieredBillingService.calculateActualCost(logEntry.getModelName(), actualContext);
 
-        try {
-            // 解析other字段为Pricing对象
-            Pricing pricing = JSONUtil.toBean(other, Pricing.class);
-
-            if (pricing == null) {
-                log.warn("[VideoTaskPolling] Pricing解析失败，使用默认quota=0，logId={}", logEntry.getId());
-                return BigDecimal.ZERO;
-            }
-
-            String billingMode = pricing.getBillingMode();
-            log.info("[VideoTaskPolling] 计费模式: {}, logId={}", billingMode, logEntry.getId());
-
-            if ("per_usage".equals(billingMode)) {
-                // 按量计费：duration * modelRatio * 1000
-                if (outToken == null) {
-                    log.warn("[VideoTaskPolling] 时长为空，无法按量计费，使用默认quota=0，logId={}", logEntry.getId());
-                    return BigDecimal.ZERO;
-                }
-
-                BigDecimal completionRatio = pricing.getCompletionRatio().divide(BigDecimal.valueOf(1000*1000));
-                if (completionRatio == null) {
-                    log.warn("[VideoTaskPolling] modelRatio为空，使用默认quota=0，logId={}", logEntry.getId());
-                    return BigDecimal.ZERO;
-                }
-
-                // quota = duration * modelRatio * 1000
-                BigDecimal quota = BigDecimal.valueOf(outToken).multiply(completionRatio);
-
-                log.info("[VideoTaskPolling] 按量计费，outToken={}s, modelRatio={}, quota={}",
-                        outToken, completionRatio, quota);
-                return quota;
-
-            } else if ("per_request".equals(billingMode)) {
-                // 按次计费：modelPrice * 1000
-                BigDecimal modelPrice = pricing.getModelPrice();
-                if (modelPrice == null) {
-                    log.warn("[VideoTaskPolling] modelPrice为空，使用默认quota=0，logId={}", logEntry.getId());
-                    return BigDecimal.ZERO;
-                }
-
-                // quota = modelPrice * 1000
-                BigDecimal quota = modelPrice;
-
-                log.info("[VideoTaskPolling] 按次计费，modelPrice={}, quota={}", modelPrice, quota);
-                return quota;
-
-            } else {
-                log.warn("[VideoTaskPolling] 未知计费模式: {}，使用默认quota=0，logId={}", billingMode, logEntry.getId());
-                return BigDecimal.ZERO;
-            }
-
-        } catch (Exception e) {
-            log.error("[VideoTaskPolling] Pricing解析异常，使用默认quota=0，logId={}: {}",
-                    logEntry.getId(), e.getMessage(), e);
-            return BigDecimal.ZERO;
-        }
+        return tieredActualCost;
     }
 }
