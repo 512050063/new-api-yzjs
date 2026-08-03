@@ -45,6 +45,10 @@ public class TieredPricingResolution extends BaseEntity implements Serializable 
     @Schema(description = "固定单价, 可选")
     private BigDecimal fixedPrice;
 
+    @TableField("price_per_image")
+    @Schema(description = "单张图片价格(元/张), image_output类型使用")
+    private BigDecimal pricePerImage;
+
     @TableField("sort_order")
     @Schema(description = "排序")
     private Integer sortOrder;

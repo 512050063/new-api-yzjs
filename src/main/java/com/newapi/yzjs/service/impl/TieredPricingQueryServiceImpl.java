@@ -74,19 +74,23 @@ public class TieredPricingQueryServiceImpl implements ITieredPricingQueryService
         List<TieredPricingTier> outputTiers = allTiers.stream()
                 .filter(tier ->  tier.getTierType().contains("output") )
                 .collect(Collectors.toList());
+        List<TieredPricingTier> imageInputTiers = allTiers.stream()
+                .filter(tier -> "image_input".equals(tier.getTierType()))
+                .collect(Collectors.toList());
 
         fullDto.setInputTiers(inputTiers);
         fullDto.setOutputTiers(outputTiers);
+        fullDto.setImageInputTiers(imageInputTiers);
 
         LambdaQueryWrapper<TieredPricingResolution> resolutionQueryWrapper = new LambdaQueryWrapper<>();
         resolutionQueryWrapper.eq(TieredPricingResolution::getPricingId, pricingId);
         List<TieredPricingResolution> allResolutions = tieredPricingResolutionMapper.selectList(resolutionQueryWrapper);
 
         List<TieredPricingResolution> imageResolutions = allResolutions.stream()
-                .filter(res -> "image".equals(res.getResolutionType()))
+                .filter(res -> res.getResolutionType() != null && res.getResolutionType().startsWith("image_"))
                 .collect(Collectors.toList());
         List<TieredPricingResolution> videoResolutions = allResolutions.stream()
-                .filter(res -> "video".equals(res.getResolutionType()))
+                .filter(res -> res.getResolutionType() != null && res.getResolutionType().startsWith("video_"))
                 .collect(Collectors.toList());
 
         fullDto.setImageResolutions(imageResolutions);
@@ -98,7 +102,7 @@ public class TieredPricingQueryServiceImpl implements ITieredPricingQueryService
         List<TieredPricingDuration> allDurations = tieredPricingDurationMapper.selectList(durationQueryWrapper);
 
         List<TieredPricingDuration> videoDurations = allDurations.stream()
-                .filter(dur -> "video".equals(dur.getDurationType()))
+                .filter(dur -> dur.getDurationType() != null && dur.getDurationType().startsWith("video_"))
                 .collect(Collectors.toList());
 
         fullDto.setVideoDurations(videoDurations);

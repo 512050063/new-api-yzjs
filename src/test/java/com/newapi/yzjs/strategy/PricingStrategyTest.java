@@ -188,6 +188,42 @@ class PricingStrategyTest {
         return dto;
     }
 
+    private TieredPricingFullDto buildVisionImageConfigWithPerImage() {
+        TieredPricingFullDto fullDto = buildVisionImageConfig();
+        List<TieredPricingResolution> resolutions = fullDto.getImageResolutions();
+        if (resolutions != null) {
+            for (TieredPricingResolution r : resolutions) {
+                if (r.getWidth() != null && r.getWidth() == 1024
+                        && r.getHeight() != null && r.getHeight() == 1024) {
+                    r.setPricePerImage(new BigDecimal("0.08"));
+                    break;
+                }
+            }
+        }
+        return fullDto;
+    }
+
+    private TieredPricingFullDto buildVisionImageConfigWithImageInputTiers() {
+        TieredPricingFullDto fullDto = buildVisionImageConfig();
+        fullDto.getPricing().setBillingMode(BillingModeEnum.PROGRESSIVE.getCode());
+
+        TieredPricingTier iit1 = new TieredPricingTier();
+        iit1.setTierType("image_input");
+        iit1.setMinTokens(0L);
+        iit1.setMaxTokens(2L);
+        iit1.setUnitPrice(new BigDecimal("1"));
+
+        TieredPricingTier iit2 = new TieredPricingTier();
+        iit2.setTierType("image_input");
+        iit2.setMinTokens(2L);
+        iit2.setMaxTokens(-1L);
+        iit2.setUnitPrice(new BigDecimal("0.8"));
+
+        List<TieredPricingTier> imageInputTiers = Arrays.asList(iit1, iit2);
+        fullDto.setImageInputTiers(imageInputTiers);
+        return fullDto;
+    }
+
     private TieredPricingFullDto buildVisionVideoConfig() {
         TieredPricing pricing = new TieredPricing();
         pricing.setBillingMode(BillingModeEnum.PROGRESSIVE.getCode());
@@ -423,6 +459,83 @@ class PricingStrategyTest {
                 .multiply(new BigDecimal("0.02"))
                 .divide(new BigDecimal("1000"), 6, java.math.RoundingMode.HALF_UP);
         BigDecimal outputCost = outputBase.multiply(new BigDecimal("0.5"));
+        BigDecimal expected = inputCost.add(outputCost);
+
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    @Test
+    void testVisionImage_PerImagePrice() {
+        TieredPricingFullDto config = buildVisionImageConfigWithPerImage();
+        PricingContext context = PricingContext.builder()
+                .modelCategory(ModelCategoryEnum.VISION_IMAGE)
+                .inputTokens(1000L)
+                .outputTokens(1L)
+                .imageWidth(1024)
+                .imageHeight(1024)
+                .outputImageCount(4L)
+                .build();
+
+        BigDecimal result = visionPricingStrategy.calculateCost(config, context);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.321000"));
+    }
+
+    @Test
+    void testVisionImage_PreEstimate_WithPerImage() {
+        TieredPricingFullDto config = buildVisionImageConfigWithPerImage();
+        PricingContext context = new PricingContext();
+        context.setModelCategory(ModelCategoryEnum.VISION_IMAGE);
+        context.setInputTokens(1000L);
+        context.setMaxOutputTokens(3000L);
+        context.setPreEstimate(true);
+        context.setImageWidth(1024);
+        context.setImageHeight(1024);
+        context.setOutputImageCount(4L);
+
+        BigDecimal result = visionPricingStrategy.calculateCost(config, context);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.321000"));
+    }
+
+    @Test
+    void testVisionImage_ImageInputTiers_Progressive() {
+        TieredPricingFullDto config = buildVisionImageConfigWithImageInputTiers();
+        PricingContext context = PricingContext.builder()
+                .modelCategory(ModelCategoryEnum.VISION_IMAGE)
+                .inputTokens(1000L)
+                .inputImageCount(5L)
+                .outputTokens(1L)
+                .imageWidth(1024)
+                .imageHeight(1024)
+                .build();
+
+        BigDecimal result = visionPricingStrategy.calculateCost(config, context);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("4.401020"));
+    }
+
+    @Test
+    void testVisionImage_NoPerImage_NoRegression() {
+        TieredPricingFullDto config = buildVisionImageConfig();
+        PricingContext context = PricingContext.builder()
+                .modelCategory(ModelCategoryEnum.VISION_IMAGE)
+                .inputTokens(1000L)
+                .outputTokens(1L)
+                .imageWidth(1024)
+                .imageHeight(1024)
+                .outputImageCount(4L)
+                .build();
+
+        BigDecimal result = visionPricingStrategy.calculateCost(config, context);
+
+        BigDecimal inputCost = new BigDecimal("1000")
+                .multiply(new BigDecimal("0.001"))
+                .divide(new BigDecimal("1000"), 6, java.math.RoundingMode.HALF_UP);
+        BigDecimal outputBase = new BigDecimal("1")
+                .multiply(new BigDecimal("0.02"))
+                .divide(new BigDecimal("1000"), 6, java.math.RoundingMode.HALF_UP);
+        BigDecimal outputCost = outputBase.multiply(new BigDecimal("1.0"));
         BigDecimal expected = inputCost.add(outputCost);
 
         assertThat(result).isEqualByComparingTo(expected);

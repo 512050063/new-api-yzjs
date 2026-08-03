@@ -44,6 +44,9 @@ public class TieredPricingResolutionDto implements Serializable {
     @Schema(description = "固定价格")
     private BigDecimal fixedPrice;
 
+    @Schema(description = "单张图片价格(元/张)")
+    private BigDecimal pricePerImage;
+
     @Schema(description = "排序号")
     private Integer sortOrder;
 

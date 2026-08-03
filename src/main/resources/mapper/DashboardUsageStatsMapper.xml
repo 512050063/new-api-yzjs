@@ -118,8 +118,8 @@
         FROM quota_data q
         <where>
             q.user_id IS NOT NULL
-            AND q.created_at >= UNIX_TIMESTAMP(#{statDate})
-            AND q.created_at &lt; UNIX_TIMESTAMP(DATE_ADD(#{statDate}, INTERVAL 1 DAY))
+            AND q.created_at >= #{statDate}
+            AND q.created_at &lt; DATE_ADD(#{statDate}, INTERVAL 1 DAY)
         </where>
         GROUP BY q.user_id, q.username, q.model_name
         ON DUPLICATE KEY UPDATE
@@ -146,10 +146,9 @@
         FROM dashboard_usage_stats
         WHERE stat_date &gt;= #{startDate}
           AND stat_date &lt;= #{endDate}
-          AND stat_date &lt; #{todayDate}
         UNION ALL
         SELECT
-            DATE(FROM_UNIXTIME(q.created_at)) AS stat_date,
+            DATE(q.created_at) AS stat_date,
             q.user_id,
             MAX(q.username) AS username,
             q.model_name,
@@ -162,11 +161,16 @@
             0 AS fail_count,
             NULL AS avg_response_time
         FROM quota_data q
-        WHERE DATE(FROM_UNIXTIME(q.created_at)) &gt;= #{startDate}
-          AND DATE(FROM_UNIXTIME(q.created_at)) &lt;= #{endDate}
-          AND DATE(FROM_UNIXTIME(q.created_at)) = #{todayDate}
+        WHERE DATE(q.created_at) &gt;= #{startDate}
+          AND DATE(q.created_at) &lt;= #{endDate}
+          AND DATE(q.created_at) NOT IN (
+              SELECT DISTINCT stat_date
+              FROM dashboard_usage_stats
+              WHERE stat_date &gt;= #{startDate}
+                AND stat_date &lt;= #{endDate}
+          )
           AND q.user_id IS NOT NULL
-        GROUP BY DATE(FROM_UNIXTIME(q.created_at)), q.user_id, q.model_name
+        GROUP BY DATE(q.created_at), q.user_id, q.model_name
     </sql>
 
     <select id="selectAdminAggregate" resultType="com.newapi.yzjs.dto.dashboard.DashboardAdminRows$AggregateRow">
@@ -242,13 +246,13 @@
         ) active ON active.stat_date = d.stat_date
         LEFT JOIN (
             SELECT
-                DATE(FROM_UNIXTIME(created_at)) AS stat_date,
+                DATE(created_at) AS stat_date,
                 COUNT(*) AS new_user_count
             FROM users
             WHERE deleted = 0
-              AND DATE(FROM_UNIXTIME(created_at)) &gt;= #{startDate}
-              AND DATE(FROM_UNIXTIME(created_at)) &lt;= #{endDate}
-            GROUP BY DATE(FROM_UNIXTIME(created_at))
+              AND DATE(created_at) &gt;= #{startDate}
+              AND DATE(created_at) &lt;= #{endDate}
+            GROUP BY DATE(created_at)
         ) new_users ON new_users.stat_date = d.stat_date
         ORDER BY d.stat_date ASC
     </select>

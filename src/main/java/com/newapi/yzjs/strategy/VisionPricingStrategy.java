@@ -1,5 +1,6 @@
 package com.newapi.yzjs.strategy;
 
+import com.newapi.yzjs.entity.TieredPricingResolution;
 import com.newapi.yzjs.entity.dto.PricingContext;
 import com.newapi.yzjs.entity.dto.TieredPricingFullDto;
 import com.newapi.yzjs.enums.BillingModeEnum;
@@ -9,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Slf4j
 @Service("visionPricingStrategy")
@@ -50,6 +52,8 @@ public class VisionPricingStrategy implements PricingStrategy {
     private BigDecimal calcImageCost(TieredPricingFullDto pricingConfig, PricingContext context, boolean isProgressive) {
         long inputTokens = 0L;
         long outputTokens = 0L;
+        long inputImageCount = 0L;
+        long outputImageCount = 0L;
         int width = 0;
         int height = 0;
 
@@ -68,6 +72,14 @@ public class VisionPricingStrategy implements PricingStrategy {
                 }
             }
 
+            if (context.getInputImageCount() != null) {
+                inputImageCount = context.getInputImageCount();
+            }
+
+            if (context.getOutputImageCount() != null) {
+                outputImageCount = context.getOutputImageCount();
+            }
+
             if (context.getImageWidth() != null) {
                 width = context.getImageWidth();
             }
@@ -77,20 +89,58 @@ public class VisionPricingStrategy implements PricingStrategy {
             }
         }
 
-        BigDecimal resolutionMultiplier = TieredPricingCalculator.findResolutionMultiplier(
-                width,
-                height,
-                pricingConfig.getImageResolutions()
-        );
+        BigDecimal resolutionMultiplier = BigDecimal.ONE;
+        BigDecimal resolutionPricePerImage = null;
+        List<TieredPricingResolution> imageResolutions = pricingConfig.getImageResolutions();
+        if (imageResolutions != null && !imageResolutions.isEmpty()) {
+            for (TieredPricingResolution resolution : imageResolutions) {
+                Integer resWidth = resolution.getWidth();
+                Integer resHeight = resolution.getHeight();
+                if (resWidth != null && resHeight != null && resWidth == width && resHeight == height) {
+                    BigDecimal multiplier = resolution.getPriceMultiplier();
+                    resolutionMultiplier = multiplier != null ? multiplier : BigDecimal.ONE;
+                    resolutionPricePerImage = resolution.getPricePerImage();
+                    break;
+                }
+            }
+        }
 
-        return TieredPricingCalculator.calcImageModelCost(
+        BigDecimal imageInputCost = BigDecimal.ZERO;
+        if (inputImageCount > 0 && pricingConfig.getImageInputTiers() != null && !pricingConfig.getImageInputTiers().isEmpty()) {
+            if (isProgressive) {
+                imageInputCost = TieredPricingCalculator.calcPerItemProgressive(inputImageCount, pricingConfig.getImageInputTiers());
+            } else {
+                imageInputCost = TieredPricingCalculator.calcPerItemFlat(inputImageCount, pricingConfig.getImageInputTiers());
+            }
+        }
+
+        BigDecimal calcImageModelCostResult = TieredPricingCalculator.calcImageModelCost(
                 inputTokens,
                 outputTokens,
+                outputImageCount,
+                resolutionPricePerImage,
                 pricingConfig.getInputTiers(),
                 pricingConfig.getOutputTiers(),
                 resolutionMultiplier,
                 isProgressive
         );
+
+        String modelName = "n/a";
+        if (pricingConfig.getPricing() != null && pricingConfig.getPricing().getModelName() != null) {
+            modelName = pricingConfig.getPricing().getModelName();
+        }
+
+        if (resolutionPricePerImage != null && outputImageCount > 0) {
+            BigDecimal perImageCost = TieredPricingCalculator.calcImagePerImageCost(outputImageCount, resolutionPricePerImage);
+            log.info(String.format("VisionImagePerImage|model=%s|count=%d|pricePerImage=%s|resolution=%dx%d|cost=%s",
+                    modelName, outputImageCount, resolutionPricePerImage.toPlainString(), width, height, perImageCost.toPlainString()));
+        }
+
+        if (imageInputCost.compareTo(BigDecimal.ZERO) > 0) {
+            log.info(String.format("VisionImageInputPerCount|count=%d|cost=%s", inputImageCount, imageInputCost.toPlainString()));
+        }
+
+        return imageInputCost.add(calcImageModelCostResult);
     }
 
     private BigDecimal calcVideoCost(TieredPricingFullDto pricingConfig, PricingContext context, boolean isProgressive) {

@@ -2,8 +2,36 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.newapi.yzjs.mapper.TieredPricingResolutionMapper">
 
-    <select id="selectByPricingIdAndType" resultType="com.newapi.yzjs.entity.TieredPricingResolution">
-        SELECT *
+    <resultMap id="TieredPricingResolutionResultMap" type="com.newapi.yzjs.entity.TieredPricingResolution">
+        <id column="id" property="id"/>
+        <result column="pricing_id" property="pricingId"/>
+        <result column="resolution_type" property="resolutionType"/>
+        <result column="tier_name" property="tierName"/>
+        <result column="width" property="width"/>
+        <result column="height" property="height"/>
+        <result column="price_multiplier" property="priceMultiplier"/>
+        <result column="fixed_price" property="fixedPrice"/>
+        <result column="price_per_image" property="pricePerImage"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <select id="selectByPricingIdAndType" resultMap="TieredPricingResolutionResultMap">
+        SELECT id,
+               pricing_id,
+               resolution_type,
+               tier_name,
+               width,
+               height,
+               price_multiplier,
+               fixed_price,
+               price_per_image,
+               sort_order,
+               created_at,
+               updated_at,
+               deleted
         FROM tiered_pricing_resolution
         WHERE pricing_id = #{pricingId} AND resolution_type = #{resolutionType} AND deleted = 0
         ORDER BY sort_order ASC

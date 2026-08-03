@@ -6,15 +6,12 @@ import com.newapi.yzjs.dto.dashboard.DashboardPageResult;
 import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.DashboardAdminUsageService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.util.StringUtils;
-import org.springframework.web.bind.WebDataBinder;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.beans.PropertyEditorSupport;
 import java.util.Date;
 import java.util.Map;
 
@@ -25,28 +22,10 @@ public class DashboardAdminController {
 
     private final DashboardAdminUsageService dashboardAdminUsageService;
 
-    @InitBinder
-    public void initDashboardDateBinder(WebDataBinder binder) {
-        binder.registerCustomEditor(Date.class, new PropertyEditorSupport() {
-            @Override
-            public void setAsText(String text) {
-                if (!StringUtils.hasText(text)) {
-                    setValue(null);
-                    return;
-                }
-                try {
-                    setValue(new Date(Long.parseLong(text.trim())));
-                } catch (NumberFormatException e) {
-                    throw new IllegalArgumentException("Dashboard timestamps must use epoch milliseconds", e);
-                }
-            }
-        });
-    }
-
     @GetMapping("/overview")
     public Result<Map<String, Object>> overview(
-            @RequestParam(required = false) Date startTime,
-            @RequestParam(required = false) Date endTime,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date startTime,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date endTime,
             @RequestParam(required = false, defaultValue = "quota") String metric
     ) {
         Result<Map<String, Object>> denied = denyUnlessRoot();
@@ -59,8 +38,8 @@ public class DashboardAdminController {
 
     @GetMapping("/models")
     public Result<Map<String, Object>> models(
-            @RequestParam(required = false) Date startTime,
-            @RequestParam(required = false) Date endTime,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date startTime,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date endTime,
             @RequestParam(required = false) String modelName,
             @RequestParam(required = false) String username,
             @RequestParam(required = false, defaultValue = "quota") String metric
@@ -77,8 +56,8 @@ public class DashboardAdminController {
 
     @GetMapping("/users")
     public Result<Map<String, Object>> users(
-            @RequestParam(required = false) Date startTime,
-            @RequestParam(required = false) Date endTime,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date startTime,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date endTime,
             @RequestParam(required = false) String username,
             @RequestParam(required = false) Integer role,
             @RequestParam(required = false) Integer status,

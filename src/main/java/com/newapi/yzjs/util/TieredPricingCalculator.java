@@ -369,27 +369,65 @@ public class TieredPricingCalculator {
      * @param resolutionMultiplier  分辨率溢价系数（null则默认1.0）
      * @param isProgressive         是否使用分段累进模式
      * @return 总费用（元）
+     * @deprecated 请使用 {@link #calcImageModelCost(long, long, long, BigDecimal, List, List, BigDecimal, boolean)}
      */
+    @Deprecated(forRemoval = false, since = "2026-07-31")
     public static BigDecimal calcImageModelCost(long inputTokens, long outputTokens,
                                                 List<TieredPricingTier> inputTiers,
                                                 List<TieredPricingTier> outputTiers,
                                                 BigDecimal resolutionMultiplier,
                                                 boolean isProgressive) {
-        // 计算输入Token费用
+        return calcImageModelCost(inputTokens, outputTokens, 0L, null,
+                inputTiers, outputTiers, resolutionMultiplier, isProgressive);
+    }
+
+    /**
+     * 图片生成模型计费（文生图、图生图）——支持按张价
+     * <p>
+     * 计算逻辑：
+     * <ol>
+     *   <li>计算 inputCost（按Token阶梯）</li>
+     *   <li>计算 tokenBasedOutputCost（按Token阶梯 × 分辨率溢价系数）</li>
+     *   <li>如果 resolutionPricePerImage != null 且 outputImageCount > 0：
+     *       finalOutputCost = 按张价；否则 finalOutputCost = tokenBasedOutputCost</li>
+     *   <li>返回 inputCost + finalOutputCost</li>
+     * </ol>
+     * </p>
+     *
+     * @param inputTokens           输入Token数量
+     * @param outputTokens          输出Token数量
+     * @param outputImageCount      输出图片张数
+     * @param resolutionPricePerImage  按张计费的单张价格（元/张），为null则按Token计费
+     * @param inputTiers            输入Token阶梯配置
+     * @param outputTiers           输出Token阶梯配置
+     * @param resolutionMultiplier  分辨率溢价系数（null则默认1.0）
+     * @param isProgressive         是否使用分段累进模式
+     * @return 总费用（元）
+     */
+    public static BigDecimal calcImageModelCost(long inputTokens, long outputTokens, long outputImageCount,
+                                                BigDecimal resolutionPricePerImage,
+                                                List<TieredPricingTier> inputTiers,
+                                                List<TieredPricingTier> outputTiers,
+                                                BigDecimal resolutionMultiplier,
+                                                boolean isProgressive) {
         BigDecimal inputCost = isProgressive
                 ? calcTokenProgressive(inputTokens, inputTiers)
                 : calcTokenFlat(inputTokens, inputTiers);
 
-        // 计算输出Token基础价
-        BigDecimal outputBaseCost = isProgressive
+        BigDecimal tokenBasedOutputCost = isProgressive
                 ? calcTokenProgressive(outputTokens, outputTiers)
                 : calcTokenFlat(outputTokens, outputTiers);
-
-        // 叠加分辨率溢价系数（乘法）
         BigDecimal multiplier = resolutionMultiplier != null ? resolutionMultiplier : BigDecimal.ONE;
-        BigDecimal outputCost = outputBaseCost.multiply(multiplier);
+        tokenBasedOutputCost = tokenBasedOutputCost.multiply(multiplier);
 
-        return inputCost.add(outputCost).setScale(SCALE, ROUNDING_MODE);
+        BigDecimal finalOutputCost;
+        if (resolutionPricePerImage != null && outputImageCount > 0) {
+            finalOutputCost = calcImagePerImageCost(outputImageCount, resolutionPricePerImage);
+        } else {
+            finalOutputCost = tokenBasedOutputCost;
+        }
+
+        return inputCost.add(finalOutputCost).setScale(SCALE, ROUNDING_MODE);
     }
 
     /**
@@ -450,6 +488,53 @@ public class TieredPricingCalculator {
         return isProgressive
                 ? calcTokenProgressive(inputTokens, inputTiers)
                 : calcTokenFlat(inputTokens, inputTiers);
+    }
+
+    /**
+     * 按张计算图片生成费用
+     * <p>
+     * 公式：总费用 = 图片张数 × 单张价格
+     * </p>
+     *
+     * @param imageCount     图片张数
+     * @param pricePerImage  单张图片价格（元/张）
+     * @return 总费用（元），保留6位小数
+     */
+    public static BigDecimal calcImagePerImageCost(long imageCount, BigDecimal pricePerImage) {
+        if (imageCount <= 0 || pricePerImage == null) {
+            return BigDecimal.ZERO;
+        }
+        return BigDecimal.valueOf(imageCount)
+                .multiply(pricePerImage)
+                .setScale(SCALE, ROUNDING_MODE);
+    }
+
+    /**
+     * 按件（张/个）分段累进计费
+     * <p>
+     * 便捷方法：直接按数量累进，不除以1000。
+     * </p>
+     *
+     * @param count 总数量（张/个）
+     * @param tiers 阶梯列表（单价单位：元/件）
+     * @return 总费用（元）
+     */
+    public static BigDecimal calcPerItemProgressive(long count, List<TieredPricingTier> tiers) {
+        return calcProgressiveTier(count, tiers, false);
+    }
+
+    /**
+     * 按件（张/个）全额阶梯计费
+     * <p>
+     * 便捷方法：直接按数量全额，不除以1000。
+     * </p>
+     *
+     * @param count 总数量（张/个）
+     * @param tiers 阶梯列表（单价单位：元/件）
+     * @return 总费用（元）
+     */
+    public static BigDecimal calcPerItemFlat(long count, List<TieredPricingTier> tiers) {
+        return calcFlatTier(count, tiers, false);
     }
 
     /**

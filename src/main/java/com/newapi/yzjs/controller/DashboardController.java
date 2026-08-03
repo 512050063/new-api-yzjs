@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,8 +29,8 @@ public class DashboardController {
     @Operation(summary = "获取当前用户概览数据")
     @GetMapping("/overview")
     public Result<Map<String, Object>> overview(
-            @Parameter(description = "开始时间戳（秒），默认7天前") @RequestParam(required = false) Date startTime,
-            @Parameter(description = "结束时间戳（秒），默认当前时间") @RequestParam(required = false) Date endTime
+            @Parameter(description = "开始时间戳（秒），默认7天前") @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date startTime,
+            @Parameter(description = "结束时间戳（秒），默认当前时间") @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date endTime
     ) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) {
@@ -45,8 +46,8 @@ public class DashboardController {
     @Operation(summary = "获取当前用户模型分析数据")
     @GetMapping("/models")
     public Result<Map<String, Object>> models(
-            @Parameter(description = "开始时间戳（秒），默认7天前") @RequestParam(required = false) Date startTime,
-            @Parameter(description = "结束时间戳（秒），默认当前时间") @RequestParam(required = false) Date endTime,
+            @Parameter(description = "开始时间戳（秒），默认7天前") @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date startTime,
+            @Parameter(description = "结束时间戳（秒），默认当前时间") @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date endTime,
             @Parameter(description = "模型名称（筛选）") @RequestParam(required = false) String modelName,
             @Parameter(description = "页码") @RequestParam(required = false, defaultValue = "1") Integer page,
             @Parameter(description = "每页条数") @RequestParam(required = false, defaultValue = "20") Integer size
@@ -65,8 +66,8 @@ public class DashboardController {
     @Operation(summary = "获取当前用户个人分析数据")
     @GetMapping("/user-analysis")
     public Result<Map<String, Object>> userAnalysis(
-            @Parameter(description = "开始时间戳（秒），默认7天前") @RequestParam(required = false) Date startTime,
-            @Parameter(description = "结束时间戳（秒），默认当前时间") @RequestParam(required = false) Date endTime
+            @Parameter(description = "开始时间戳（秒），默认7天前") @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date startTime,
+            @Parameter(description = "结束时间戳（秒），默认当前时间") @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date endTime
     ) {
         Long userId = SecurityUtils.getCurrentUserId();
         if (userId == null) {

@@ -21,6 +21,8 @@ public class TieredPricingFullDto implements Serializable {
 
     private List<TieredPricingTier> outputTiers;
 
+    private List<TieredPricingTier> imageInputTiers;
+
     private List<TieredPricingResolution> imageResolutions;
 
     private List<TieredPricingResolution> videoResolutions;

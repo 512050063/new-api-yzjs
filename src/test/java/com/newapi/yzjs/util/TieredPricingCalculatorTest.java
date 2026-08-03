@@ -751,4 +751,97 @@ class TieredPricingCalculatorTest {
         BigDecimal result = TieredPricingCalculator.calcProgressiveTier(10, tiers, false);
         assertThat(result).isEqualByComparingTo(new BigDecimal("1.000000"));
     }
+
+    // ==================== Task3 新增：按张计费与按件阶梯测试 ====================
+
+    @Test
+    void testCalcImagePerImageCost_Basic() {
+        BigDecimal result = TieredPricingCalculator.calcImagePerImageCost(4L, new BigDecimal("0.08"));
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.320000"));
+    }
+
+    @Test
+    void testCalcImagePerImageCost_ZeroOrNull() {
+        BigDecimal resultZero = TieredPricingCalculator.calcImagePerImageCost(0L, new BigDecimal("0.08"));
+        assertThat(resultZero).isEqualByComparingTo(BigDecimal.ZERO);
+
+        BigDecimal resultNegative = TieredPricingCalculator.calcImagePerImageCost(-3L, new BigDecimal("0.08"));
+        assertThat(resultNegative).isEqualByComparingTo(BigDecimal.ZERO);
+
+        BigDecimal resultNullPrice = TieredPricingCalculator.calcImagePerImageCost(4L, null);
+        assertThat(resultNullPrice).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    private List<TieredPricingTier> buildPerItemTwoTiers() {
+        TieredPricingTier tier1 = new TieredPricingTier();
+        tier1.setMinTokens(0L);
+        tier1.setMaxTokens(2L);
+        tier1.setUnitPrice(new BigDecimal("1.0"));
+
+        TieredPricingTier tier2 = new TieredPricingTier();
+        tier2.setMinTokens(2L);
+        tier2.setMaxTokens(-1L);
+        tier2.setUnitPrice(new BigDecimal("0.8"));
+
+        return Arrays.asList(tier1, tier2);
+    }
+
+    @Test
+    void testCalcPerItemProgressive() {
+        List<TieredPricingTier> tiers = buildPerItemTwoTiers();
+        BigDecimal result = TieredPricingCalculator.calcPerItemProgressive(5L, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("4.400000"));
+    }
+
+    @Test
+    void testCalcPerItemFlat() {
+        List<TieredPricingTier> tiers = buildPerItemTwoTiers();
+        BigDecimal result = TieredPricingCalculator.calcPerItemFlat(5L, tiers);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("4.000000"));
+    }
+
+    private List<TieredPricingTier> buildImageInputSingleTier() {
+        TieredPricingTier tier = new TieredPricingTier();
+        tier.setMinTokens(0L);
+        tier.setMaxTokens(-1L);
+        tier.setUnitPrice(new BigDecimal("0.001"));
+        return Collections.singletonList(tier);
+    }
+
+    private List<TieredPricingTier> buildImageOutputSingleTier() {
+        TieredPricingTier tier = new TieredPricingTier();
+        tier.setMinTokens(0L);
+        tier.setMaxTokens(-1L);
+        tier.setUnitPrice(new BigDecimal("0.02"));
+        return Collections.singletonList(tier);
+    }
+
+    @Test
+    void testCalcImageModelCost_PerImageOverridesTokenBased() {
+        List<TieredPricingTier> inputTiers = buildImageInputSingleTier();
+        List<TieredPricingTier> outputTiers = buildImageOutputSingleTier();
+        BigDecimal multiplier = new BigDecimal("1.0");
+        long outputImageCount = 4L;
+        BigDecimal pricePerImage = new BigDecimal("0.08");
+
+        BigDecimal result = TieredPricingCalculator.calcImageModelCost(
+                1000L, 1L, outputImageCount, pricePerImage,
+                inputTiers, outputTiers, multiplier, true);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.321000"));
+    }
+
+    @Test
+    void testCalcImageModelCost_NoPerImageFallsBack() {
+        List<TieredPricingTier> inputTiers = buildImageInputSingleTier();
+        List<TieredPricingTier> outputTiers = buildImageOutputSingleTier();
+        BigDecimal multiplier = new BigDecimal("1.0");
+        long outputImageCount = 4L;
+
+        BigDecimal result = TieredPricingCalculator.calcImageModelCost(
+                1000L, 1L, outputImageCount, null,
+                inputTiers, outputTiers, multiplier, true);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.001020"));
+    }
 }

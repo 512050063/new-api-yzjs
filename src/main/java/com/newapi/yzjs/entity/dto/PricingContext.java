@@ -47,4 +47,8 @@ public class PricingContext implements Serializable {
 
     private String resolution;
 
+    private Long inputImageCount;
+
+    private Long outputImageCount;
+
 }

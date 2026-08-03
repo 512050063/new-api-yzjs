@@ -4,6 +4,7 @@ package com.newapi.yzjs.dto.dashboard;
 
 import com.alibaba.fastjson2.util.DateUtils;
 import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,7 +24,9 @@ public class DashboardAdminQuery {
     public static final int MAX_RANGE_DAYS = 90;
     public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date startTime;
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date endTime;
     private String metric = "quota";
     private String modelName;
