@@ -47,7 +47,10 @@ public class TieredPricingDto implements Serializable {
     private String supplierName;
 
     @Schema(description = "定价状态")
-    private String pricingStatus;
+    private Integer pricingStatus;
+
+    @Schema(description = "计费模式: progressive-分段累进, flat-全额阶梯")
+    private String billingMode;
 
     @Schema(description = "定价模式")
     private String pricingMode;

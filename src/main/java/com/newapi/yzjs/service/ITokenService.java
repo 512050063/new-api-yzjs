@@ -7,6 +7,7 @@ import com.newapi.yzjs.entity.dto.TokenDto;
 import com.newapi.yzjs.entity.qo.TokenQo;
 import com.newapi.yzjs.entity.vo.TokenVo;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -155,7 +156,7 @@ public interface ITokenService extends IService<Token> {
      * @param quota 配额增量
      * @return 是否成功
      */
-    boolean increaseTokenQuota(Long id, Long quota);
+    boolean increaseTokenQuota(Long id, BigDecimal quota);
 
     /**
      * 减少令牌配额
@@ -164,7 +165,7 @@ public interface ITokenService extends IService<Token> {
      * @param quota 配额减量
      * @return 是否成功
      */
-    boolean decreaseTokenQuota(Long id, Long quota);
+    boolean decreaseTokenQuota(Long id, BigDecimal quota);
 
     /**
      * 覆盖令牌配额
@@ -173,7 +174,7 @@ public interface ITokenService extends IService<Token> {
      * @param quota 新配额
      * @return 是否成功
      */
-    boolean overrideTokenQuota(Long id, Long quota);
+    boolean overrideTokenQuota(Long id, BigDecimal quota);
 
     /**
      * 更新令牌访问时间

@@ -98,7 +98,7 @@ class TieredPricingDisplayFieldsTest {
             dto.setModelName("display-fields-test-model-" + System.currentTimeMillis());
             dto.setModelId("gpt-display-test-001");
             dto.setModelCategory("text");
-            dto.setPricingStatus("1");
+            dto.setPricingStatus(1);
             dto.setPricingMode("tiered");
 
             dto.setModelIcon("minio://models/logos/gpt-test.png");

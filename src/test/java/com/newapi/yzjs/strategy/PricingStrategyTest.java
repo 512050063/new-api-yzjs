@@ -482,6 +482,23 @@ class PricingStrategyTest {
     }
 
     @Test
+    void testVisionImage_PerImagePrice_N2_Size1024() {
+        TieredPricingFullDto config = buildVisionImageConfigWithPerImage();
+        PricingContext context = PricingContext.builder()
+                .modelCategory(ModelCategoryEnum.VISION_IMAGE)
+                .inputTokens(100L)
+                .outputTokens(1L)
+                .imageWidth(1024)
+                .imageHeight(1024)
+                .outputImageCount(2L)
+                .build();
+
+        BigDecimal result = visionPricingStrategy.calculateCost(config, context);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.160100"));
+    }
+
+    @Test
     void testVisionImage_PreEstimate_WithPerImage() {
         TieredPricingFullDto config = buildVisionImageConfigWithPerImage();
         PricingContext context = new PricingContext();

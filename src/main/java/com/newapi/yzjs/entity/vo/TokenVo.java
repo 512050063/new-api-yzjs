@@ -10,6 +10,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.Date;
 
 @Data
@@ -40,16 +41,16 @@ public class TokenVo implements Serializable {
     private String name;
 
     @Schema(description = "创建时间")
-    private Long createdTime;
+    private Date createdTime;
 
     @Schema(description = "访问时间")
-    private Long accessedTime;
+    private Date accessedTime;
 
     @Schema(description = "过期时间")
-    private Long expiredTime;
+    private Date expiredTime;
 
     @Schema(description = "剩余配额")
-    private Long remainQuota;
+    private BigDecimal remainQuota;
 
     @Schema(description = "是否无限配额")
     private Boolean unlimitedQuota;
@@ -64,7 +65,7 @@ public class TokenVo implements Serializable {
     private String allowIps;
 
     @Schema(description = "已使用配额")
-    private Long usedQuota;
+    private BigDecimal usedQuota;
 
     @Schema(description = "令牌组")
     private String group;

@@ -357,9 +357,6 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
     private TieredPricingVo convertToVo(TieredPricing pricing) {
         TieredPricingVo vo = new TieredPricingVo();
         org.springframework.beans.BeanUtils.copyProperties(pricing, vo);
-        if (pricing.getPricingStatus() != null) {
-            vo.setPricingStatus(String.valueOf(pricing.getPricingStatus()));
-        }
         return vo;
     }
 
@@ -489,8 +486,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             if (StringUtils.hasText(qo.getModelCategory())) {
                 wrapper.eq(TieredPricing::getModelCategory, qo.getModelCategory());
             }
-            if (StringUtils.hasText(qo.getPricingStatus())) {
-                wrapper.eq(TieredPricing::getPricingStatus, Integer.valueOf(qo.getPricingStatus()));
+            if (qo.getPricingStatus() != null) {
+                wrapper.eq(TieredPricing::getPricingStatus, qo.getPricingStatus());
             }
             if (StringUtils.hasText(qo.getPricingMode())) {
                 wrapper.eq(TieredPricing::getPricingMode, qo.getPricingMode());

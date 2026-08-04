@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Mapper
@@ -29,8 +30,8 @@ public interface TokenMapper extends BaseMapper<Token> {
     Token selectByKey(@Param("key") String key);
 
     @Update("UPDATE tokens SET remain_quota = remain_quota - #{quota}, used_quota = used_quota + #{quota} WHERE id = #{tokenId}")
-    int decreaseTokenQuota(@Param("tokenId") Long tokenId, @Param("quota") int quota);
+    int decreaseTokenQuota(@Param("tokenId") Long tokenId, @Param("quota") BigDecimal quota);
 
     @Update("UPDATE tokens SET remain_quota = remain_quota + #{quota}, used_quota = used_quota - #{quota} WHERE id = #{tokenId}")
-    int increaseTokenQuota(@Param("tokenId") Long tokenId, @Param("quota") int quota);
+    int increaseTokenQuota(@Param("tokenId") Long tokenId, @Param("quota") BigDecimal quota);
 }

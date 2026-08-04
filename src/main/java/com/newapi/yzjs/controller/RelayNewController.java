@@ -697,6 +697,31 @@ public class RelayNewController {
                     if (dims[1] > 0) preEstimateContext.setVideoHeight(dims[1]);
                 }
             }
+            // VISION_IMAGE: fallback inject n/size from raw request body + log
+            if (isVisionImageMode(relayMode)) {
+                if (preEstimateContext.getOutputImageCount() == null) {
+                    Object[] imgParams = parseImagesBillingParams(requestBody);
+                    Long bodyN = (Long) imgParams[0];
+                    String bodySize = (String) imgParams[1];
+                    if (bodyN != null) {
+                        preEstimateContext.setOutputImageCount(bodyN);
+                    } else {
+                        preEstimateContext.setOutputImageCount(1L);
+                    }
+                    if (bodySize != null) {
+                        int[] dims = parseImageSizeDims(bodySize);
+                        preEstimateContext.setImageWidth(dims[0]);
+                        preEstimateContext.setImageHeight(dims[1]);
+                    }
+                }
+                Long nVal = preEstimateContext.getOutputImageCount();
+                Integer w = preEstimateContext.getImageWidth();
+                Integer h = preEstimateContext.getImageHeight();
+                String nStr = nVal != null ? nVal.toString() : "n/a";
+                String wStr = (w != null && w > 0) ? w.toString() : "n/a";
+                String hStr = (h != null && h > 0) ? h.toString() : "n/a";
+                log.info("[{}] ImageGenBillingParams|n={}|size={}x{}|preEstimate=true", requestId, nStr, wStr, hStr);
+            }
             BigDecimal tieredPreCost = tieredBillingService.calculatePreEstimateCost(modelName, preEstimateContext);
 
             if (tieredPreCost == null) {
@@ -711,7 +736,7 @@ public class RelayNewController {
 
             if (!billingService.checkUserAndTokenQuota(userId, tokenId, preConsumedQuota)) {
                 sendError(response, HttpStatus.PAYMENT_REQUIRED, "配额不足");
-                logRecord.setQuota(BigDecimal.valueOf(-1));
+                logRecord.setQuota(BigDecimal.valueOf(0));
                 logRecord.setContent("配额不足");
                 logService.recordLog(logRecord);
                 return;
@@ -785,6 +810,28 @@ public class RelayNewController {
                     if (dims[1] > 0) actualContext.setVideoHeight(dims[1]);
                 }
             }
+            if (isVisionImageMode(relayMode)) {
+                Object[] imgParams = parseImagesBillingParams(requestBody);
+                Long bodyN = (Long) imgParams[0];
+                String bodySize = (String) imgParams[1];
+                if (bodyN != null) {
+                    actualContext.setOutputImageCount(bodyN);
+                } else {
+                    actualContext.setOutputImageCount(1L);
+                }
+                if (bodySize != null) {
+                    int[] dims = parseImageSizeDims(bodySize);
+                    actualContext.setImageWidth(dims[0]);
+                    actualContext.setImageHeight(dims[1]);
+                }
+                Long nVal = actualContext.getOutputImageCount();
+                Integer w = actualContext.getImageWidth();
+                Integer h = actualContext.getImageHeight();
+                String nStr = nVal != null ? nVal.toString() : "n/a";
+                String wStr = (w != null && w > 0) ? w.toString() : "n/a";
+                String hStr = (h != null && h > 0) ? h.toString() : "n/a";
+                log.info("[{}] ImageGenBillingParams|n={}|size={}x{}|preEstimate=false", requestId, nStr, wStr, hStr);
+            }
             BigDecimal tieredActualCost = tieredBillingService.calculateActualCost(modelName, actualContext);
 
             if (tieredActualCost != null) {
@@ -807,7 +854,7 @@ public class RelayNewController {
         } catch (Exception e) {
             log.error("[{}] Relay error: {}", requestId, e.getMessage(), e);
             if (!response.isCommitted()) {
-                sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
+                sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
             }
             logRecord.setContent("Error: " + e.getMessage());
             logRecord.setQuota(BigDecimal.ZERO);
@@ -907,6 +954,13 @@ public class RelayNewController {
 
         if (request != null && request.getEffectiveMaxTokens() != null) {
             builder.maxOutputTokens(request.getEffectiveMaxTokens().longValue());
+        }
+
+        if (modelCategory == ModelCategoryEnum.VISION_IMAGE && request != null) {
+            int[] dims = parseImageSizeDims(request.getSize());
+            builder.outputImageCount(request.getN() != null ? request.getN().longValue() : 1L)
+                    .imageWidth(dims[0])
+                    .imageHeight(dims[1]);
         }
 
         return builder.build();
@@ -1056,6 +1110,66 @@ public class RelayNewController {
             case "4k":
             case "2160p": return new int[]{3840, 2160};
             default: return new int[]{0, 0};
+        }
+    }
+
+    /**
+     * Parse image size strings (WxH / WXH / W×H / W*H) to width/height dimensions.
+     * Supports separators: x/X (case-insensitive), × (Unicode U+00D7), *
+     * Returns int[]{width, height} or {0, 0} if invalid or any exception.
+     */
+    private int[] parseImageSizeDims(String size) {
+        try {
+            if (size == null || size.isBlank()) return new int[]{0, 0};
+            String[] parts = size.split("[xX×\\*]");
+            if (parts.length != 2) return new int[]{0, 0};
+            int w = Integer.parseInt(parts[0].trim());
+            int h = Integer.parseInt(parts[1].trim());
+            if (w <= 0 || h <= 0) return new int[]{0, 0};
+            return new int[]{w, h};
+        } catch (Exception e) {
+            return new int[]{0, 0};
+        }
+    }
+
+    /**
+     * Parse images request body JSON to extract n and size billing params.
+     * Uses cn.hutool.json.JSONUtil.parseObj(requestBody). getLong("n"), getStr("size")
+     * Returns a 2-element Object array: [0]=Long n (null if missing), [1]=String size (null if missing)
+     */
+    Object[] parseImagesBillingParams(String requestBody) {
+        Long n = null;
+        String size = null;
+        try {
+            if (requestBody != null && !requestBody.isEmpty()) {
+                cn.hutool.json.JSONObject json = cn.hutool.json.JSONUtil.parseObj(requestBody);
+                if (json.containsKey("n")) {
+                    Object num = json.get("n");
+                    if (num != null) n = ((Number) num).longValue();
+                }
+                if (json.containsKey("size")) {
+                    size = json.getStr("size");
+                }
+            }
+        } catch (Exception e) {
+            // ignore parse errors, fall through to nulls
+        }
+        return new Object[]{n, size};
+    }
+
+    /**
+     * Check whether the given RelayMode represents a vision/image generation mode.
+     * Returns true for IMAGES_GENERATIONS / IMAGES_EDITS / GEMINI_PREDICT, false otherwise.
+     */
+    private boolean isVisionImageMode(RelayMode mode) {
+        if (mode == null) return false;
+        switch (mode) {
+            case IMAGES_GENERATIONS:
+            case IMAGES_EDITS:
+            case GEMINI_PREDICT:
+                return true;
+            default:
+                return false;
         }
     }
 }

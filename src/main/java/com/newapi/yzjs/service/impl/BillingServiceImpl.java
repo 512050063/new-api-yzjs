@@ -363,7 +363,7 @@ public class BillingServiceImpl implements IBillingService {
             if (token == null) {
                 throw new BusinessException("Token不存在");
             }
-            if (token.getUnlimitedQuota() != null && !token.getUnlimitedQuota() && (token.getRemainQuota() == null || token.getRemainQuota() < quota.longValue())) {
+            if (token.getUnlimitedQuota() != null && !token.getUnlimitedQuota() && (token.getRemainQuota() == null || token.getRemainQuota().compareTo(quota) < 0)) {
                 throw new BusinessException("Token配额不足");
             }
         }
@@ -372,7 +372,7 @@ public class BillingServiceImpl implements IBillingService {
         userMapper.updateById(user);
 
         if (token != null && token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
-            tokenMapper.decreaseTokenQuota(tokenId, quota.intValue());
+            tokenMapper.decreaseTokenQuota(tokenId, quota);
         }
 
         if (log != null) {
@@ -408,7 +408,7 @@ public class BillingServiceImpl implements IBillingService {
             if (tokenId != null) {
                 Token token = tokenMapper.selectById(tokenId);
                 if (token != null && token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
-                    tokenMapper.decreaseTokenQuota(tokenId, delta.intValue());
+                    tokenMapper.decreaseTokenQuota(tokenId, delta);
                 }
             }
 
@@ -436,7 +436,7 @@ public class BillingServiceImpl implements IBillingService {
             if (tokenId != null) {
                 Token token = tokenMapper.selectById(tokenId);
                 if (token != null && token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
-                    tokenMapper.increaseTokenQuota(tokenId, refundAmount.intValue());
+                    tokenMapper.increaseTokenQuota(tokenId, refundAmount);
                 }
             }
 
@@ -475,7 +475,7 @@ public class BillingServiceImpl implements IBillingService {
         if (tokenId != null) {
             Token token = tokenMapper.selectById(tokenId);
             if (token != null && token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
-                tokenMapper.increaseTokenQuota(tokenId, quota.intValue());
+                tokenMapper.increaseTokenQuota(tokenId, quota);
             }
         }
 
@@ -502,8 +502,8 @@ public class BillingServiceImpl implements IBillingService {
             return true;
         }
 
-        long remainQuota = token.getRemainQuota() != null ? token.getRemainQuota() : 0;
-        return remainQuota >= quota.longValue();
+        BigDecimal remainQuota = token.getRemainQuota() != null ? token.getRemainQuota() : BigDecimal.ZERO;
+        return remainQuota.compareTo(quota) >= 0;
     }
 
     @Override

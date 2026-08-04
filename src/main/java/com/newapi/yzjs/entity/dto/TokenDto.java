@@ -9,6 +9,7 @@ import lombok.experimental.Accessors;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.Date;
 
 @Data
@@ -38,7 +39,7 @@ public class TokenDto implements Serializable {
     private Date expiredTime;
 
     @Schema(description = "剩余配额")
-    private Long remainQuota;
+    private BigDecimal remainQuota;
 
     @Schema(description = "是否无限配额")
     private Boolean unlimitedQuota;

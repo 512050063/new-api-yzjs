@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.Date;
 
 @Data
@@ -47,7 +48,11 @@ public class Token extends BaseEntity implements Serializable {
 
     @TableField("remain_quota")
     @Schema(description = "剩余配额")
-    private Long remainQuota;
+    private BigDecimal remainQuota;
+
+    @TableField("used_quota")
+    @Schema(description = "已用配额")
+    private BigDecimal usedQuota;
 
     @TableField("unlimited_quota")
     @Schema(description = "无限配额")
@@ -64,10 +69,6 @@ public class Token extends BaseEntity implements Serializable {
     @TableField("allow_ips")
     @Schema(description = "允许IP")
     private String allowIps;
-
-    @TableField("used_quota")
-    @Schema(description = "已用配额")
-    private Long usedQuota;
 
     @TableField("`group`")
     @Schema(description = "分组")

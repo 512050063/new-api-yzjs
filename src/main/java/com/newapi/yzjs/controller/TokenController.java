@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -149,24 +150,24 @@ public class TokenController {
 
     @Operation(summary = "增加令牌配额")
     @PutMapping("/{id}/quota/increase")
-    public Result<Boolean> increaseTokenQuota(@PathVariable Long id, @RequestBody Map<String, Long> params) {
-        Long quota = params.get("quota");
+    public Result<Boolean> increaseTokenQuota(@PathVariable Long id, @RequestBody Map<String, BigDecimal> params) {
+        BigDecimal quota = params.get("quota");
         boolean success = tokenService.increaseTokenQuota(id, quota);
         return Result.ok(success);
     }
 
     @Operation(summary = "减少令牌配额")
     @PutMapping("/{id}/quota/decrease")
-    public Result<Boolean> decreaseTokenQuota(@PathVariable Long id, @RequestBody Map<String, Long> params) {
-        Long quota = params.get("quota");
+    public Result<Boolean> decreaseTokenQuota(@PathVariable Long id, @RequestBody Map<String, BigDecimal> params) {
+        BigDecimal quota = params.get("quota");
         boolean success = tokenService.decreaseTokenQuota(id, quota);
         return Result.ok(success);
     }
 
     @Operation(summary = "覆盖令牌配额")
     @PutMapping("/{id}/quota/override")
-    public Result<Boolean> overrideTokenQuota(@PathVariable Long id, @RequestBody Map<String, Long> params) {
-        Long quota = params.get("quota");
+    public Result<Boolean> overrideTokenQuota(@PathVariable Long id, @RequestBody Map<String, BigDecimal> params) {
+        BigDecimal quota = params.get("quota");
         boolean success = tokenService.overrideTokenQuota(id, quota);
         return Result.ok(success);
     }

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -61,7 +62,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
             token.setExpiredTime(calendar.getTime());
         }
         if (token.getRemainQuota() == null) {
-            token.setRemainQuota(0L);
+            token.setRemainQuota(BigDecimal.ZERO);
         }
         if (token.getUnlimitedQuota() == null) {
             token.setUnlimitedQuota(false);
@@ -70,7 +71,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
             token.setModelLimitsEnabled(false);
         }
         if (token.getUsedQuota() == null) {
-            token.setUsedQuota(0L);
+            token.setUsedQuota(BigDecimal.ZERO);
         }
         if (token.getCrossGroupRetry() == null) {
             token.setCrossGroupRetry(false);
@@ -142,7 +143,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
             if (token.getStatus() == Constants.TOKEN_STATUS_EXPIRED  && token.getExpiredTime().before(new Date()) ) {
                 throw new BusinessException("令牌已过期，无法启用");
             }
-            if (token.getStatus() == Constants.TOKEN_STATUS_EXHAUSTED && !token.getUnlimitedQuota() && token.getRemainQuota() <= 0) {
+            if (token.getStatus() == Constants.TOKEN_STATUS_EXHAUSTED && !token.getUnlimitedQuota() && token.getRemainQuota().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BusinessException("令牌配额已用尽，无法启用");
             }
         }
@@ -279,45 +280,45 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean increaseTokenQuota(Long id, Long quota) {
-        if (quota == null || quota < 0) {
+    public boolean increaseTokenQuota(Long id, BigDecimal quota) {
+        if (quota == null || quota.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException("配额增量必须大于等于0");
         }
 
         Token token = getTokenByIdAndCheckPermission(id);
-        token.setRemainQuota(token.getRemainQuota() + quota);
-        if (token.getUsedQuota() >= quota) {
-            token.setUsedQuota(token.getUsedQuota() - quota);
+        token.setRemainQuota(token.getRemainQuota().add(quota) );
+        if (token.getUsedQuota().compareTo(quota) >= 0) {
+            token.setUsedQuota(token.getUsedQuota().subtract(quota));
         } else {
-            token.setUsedQuota(0L);
+            token.setUsedQuota(BigDecimal.ZERO);
         }
         return this.updateById(token);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean decreaseTokenQuota(Long id, Long quota) {
-        if (quota == null || quota < 0) {
+    public boolean decreaseTokenQuota(Long id, BigDecimal quota) {
+        if (quota == null || quota.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException("配额减量必须大于等于0");
         }
 
         Token token = getTokenByIdAndCheckPermission(id);
-        if (token.getUnlimitedQuota() && token.getRemainQuota() < quota) {
+        if (token.getUnlimitedQuota() && token.getRemainQuota().compareTo(quota) <0 ) {
             throw new BusinessException("配额不足");
         }
 
         if (!token.getUnlimitedQuota()) {
-            token.setRemainQuota(token.getRemainQuota() - quota);
+            token.setRemainQuota(token.getRemainQuota().subtract(quota));
         }
-        token.setUsedQuota(token.getUsedQuota() + quota);
+        token.setUsedQuota(token.getUsedQuota().add(quota));
         token.setAccessedTime(new Date());
         return this.updateById(token);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean overrideTokenQuota(Long id, Long quota) {
-        if (quota == null || quota < 0) {
+    public boolean overrideTokenQuota(Long id, BigDecimal quota) {
+        if (quota == null || quota.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException("配额必须大于等于0");
         }
 
@@ -355,7 +356,7 @@ public class TokenServiceImpl extends ServiceImpl<TokenMapper, Token> implements
             throw new BusinessException("令牌已过期");
         }
 
-        if (!token.getUnlimitedQuota() && token.getRemainQuota() <= 0) {
+        if (!token.getUnlimitedQuota() && token.getRemainQuota().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("令牌配额已用尽");
         }
 
