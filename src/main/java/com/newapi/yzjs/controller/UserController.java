@@ -18,7 +18,6 @@ import com.newapi.yzjs.entity.dto.UserDto;
 import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
 import com.newapi.yzjs.entity.vo.CreationModelVo;
-import com.newapi.yzjs.entity.vo.PricingVo;
 
 import com.newapi.yzjs.security.SecurityUtils;
 import com.newapi.yzjs.service.*;
@@ -58,7 +57,7 @@ public class UserController {
     private final CaptchaService captchaService;
     private final EmailVerificationService emailVerificationService;
     private final EmailService emailService;
-    private final IPricingService pricingService;
+
 
     @Operation(summary = "用户登录")
     @PostMapping("/login")
@@ -370,56 +369,7 @@ public class UserController {
         return Result.ok(new ArrayList<>(models));
     }
 
-    @Operation(summary = "获取 AI 创作工具可用模型及定价标签")
-    @GetMapping("/creation-models")
-    public Result<List<CreationModelVo>> getCreationModels() {
-        Map<String, Boolean> muxVideoByModel = new LinkedHashMap<>();
-        UserVo currentUser = userService.getCurrentUser();
-        String userGroup = currentUser == null ? null : currentUser.getGroup();
-        for (Channel channel : channelService.getEnabledChannels()) {
-            if (!channelAllowsUserGroup(channel, userGroup) || !StringUtils.hasText(channel.getModels())) {
-                continue;
-            }
-            boolean muxVideoChannel = isMuxVideoChannel(channel);
-            for (String model : channel.getModels().split(",")) {
-                if (StringUtils.hasText(model)) {
-                    String normalizedModel = model.trim();
-                    muxVideoByModel.merge(normalizedModel, muxVideoChannel, Boolean::logicalOr);
-                }
-            }
-        }
 
-        Map<String, List<PricingVo>> pricingsByModel = pricingService.getAllEnabledPricings().stream()
-                .collect(Collectors.groupingBy(PricingVo::getModelName));
-        List<CreationModelVo> result = new ArrayList<>();
-        for (Map.Entry<String, Boolean> entry : muxVideoByModel.entrySet()) {
-            String model = entry.getKey();
-            List<PricingVo> pricings = pricingsByModel.getOrDefault(model, List.of());
-            if (pricings.isEmpty()) {
-                continue;
-            }
-            if (pricings.size() > 1) {
-                log.warn("Skipping creation model with duplicate pricing rows: model={}, count={}",
-                        model, pricings.size());
-                continue;
-            }
-            PricingVo pricing = pricings.get(0);
-            if (!StringUtils.hasText(pricing.getTagName())) {
-                continue;
-            }
-            String tagName = pricing.getTagName();
-            if (!CREATION_MODEL_TAGS.contains(tagName)) {
-                continue;
-            }
-            result.add(CreationModelVo.builder()
-                    .model(model)
-                    .tagName(tagName)
-                    .hasPricing(true)
-                    .supportedEndpointTypes(creationEndpointsForTag(tagName, entry.getValue()))
-                    .build());
-        }
-        return Result.ok(result);
-    }
 
     static boolean channelAllowsUserGroup(Channel channel, String userGroup) {
         if (channel == null || !StringUtils.hasText(userGroup) || "auto".equals(userGroup)

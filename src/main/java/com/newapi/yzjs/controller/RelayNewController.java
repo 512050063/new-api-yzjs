@@ -588,7 +588,7 @@ public class RelayNewController {
             String clientIp = TokenUtils.getClientIP(request);
 
             if (userId == null) {
-                sendError(response, HttpStatus.UNAUTHORIZED, "Unauthorized");
+                sendError(response, HttpStatus.UNAUTHORIZED, "令牌配额已用尽");
                 return;
             }
 
