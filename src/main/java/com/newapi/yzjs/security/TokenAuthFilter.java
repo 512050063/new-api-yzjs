@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -66,7 +67,6 @@ public class TokenAuthFilter extends OncePerRequestFilter {
             request.setAttribute("token_model_limit_enabled", token.getModelLimitsEnabled());
             request.setAttribute("token_model_limit", token.getModelLimits());
             request.setAttribute("token_cross_group_retry", token.getCrossGroupRetry());
-
             filterChain.doFilter(request, response);
         } catch (Exception e) {
 //            e.printStackTrace();

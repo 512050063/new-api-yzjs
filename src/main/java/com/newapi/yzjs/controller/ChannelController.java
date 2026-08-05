@@ -18,11 +18,13 @@ import com.newapi.yzjs.entity.vo.ChannelVo;
 import com.newapi.yzjs.service.IChannelService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -316,7 +318,13 @@ public class ChannelController {
 
     @Operation(summary = "获取所有模型")
     @GetMapping("/models")
-    public Result<List<String>> channelListModels() {
+    public Result<List<String>> channelListModels(HttpServletRequest request) {
+        Boolean limit_enabled= (Boolean) request.getAttribute("token_model_limit_enabled");
+        String  modelLimits = (String) request.getAttribute("token_model_limit");
+        if (limit_enabled != null && limit_enabled ) {
+            List<String> list = Arrays.asList(modelLimits.split(","));
+            return Result.ok(list);
+        }
         List<String> models = channelService.getAllModels();
         return Result.ok(models);
     }

@@ -55,6 +55,15 @@ public class TieredPricingController {
         return Result.ok(success);
     }
 
+
+    @Operation(summary = "获取模型广场列表（分页）")
+    @PostMapping("/tiered-pricing/modelSquare")
+    public Result<Page<TieredPricingVo>> modelSquare(@RequestBody PageEntity<TieredPricingQo> pageEntity) {
+        TieredPricingQo qo = pageEntity.getEntity();
+        Page<TieredPricingVo> page = tieredPricingService.modelSquare(qo, pageEntity.getPageNum(), pageEntity.getPageSize());
+        return Result.ok(page);
+    }
+
     @Operation(summary = "获取阶梯定价列表（分页）")
     @PostMapping("/tiered-pricing/list")
     public Result<Page<TieredPricingVo>> getPricingList(@RequestBody PageEntity<TieredPricingQo> pageEntity) {

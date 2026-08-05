@@ -354,6 +354,20 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         return historyList.stream().map(this::convertToHistoryVo).collect(Collectors.toList());
     }
 
+
+    @Override
+    public Page<TieredPricingVo> modelSquare(TieredPricingQo qo, int pageNum, int pageSize) {
+        LambdaQueryWrapper<TieredPricing> queryWrapper = buildQueryWrapper(qo);
+        queryWrapper.orderByDesc(TieredPricing::getId);
+
+        Page<TieredPricing> page = new Page<>(pageNum, pageSize);
+        IPage<TieredPricing> pricingPage = page(page, queryWrapper);
+
+        Page<TieredPricingVo> resultPage = new Page<>(pricingPage.getCurrent(), pricingPage.getSize(), pricingPage.getTotal());
+        resultPage.setRecords(pricingPage.getRecords().stream().map(this::convertToDetailVo).collect(Collectors.toList()));
+        return resultPage;
+    }
+
     private TieredPricingVo convertToVo(TieredPricing pricing) {
         TieredPricingVo vo = new TieredPricingVo();
         org.springframework.beans.BeanUtils.copyProperties(pricing, vo);

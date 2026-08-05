@@ -27,4 +27,12 @@ public interface ITieredPricingService extends IService<TieredPricing> {
 
     List<TieredPricingHistoryVo> getPricingHistory(Long pricingId);
 
+    /**
+     * 获取模型广场列表
+     * @param qo
+     * @param pageNum
+     * @param pageSize
+     * @return
+     */
+    Page<TieredPricingVo> modelSquare(TieredPricingQo qo, int pageNum, int pageSize);
 }
