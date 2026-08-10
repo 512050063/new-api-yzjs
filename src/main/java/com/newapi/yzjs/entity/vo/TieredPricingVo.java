@@ -102,4 +102,13 @@ public class TieredPricingVo implements Serializable {
     @Schema(description = "时长档位列表")
     private List<TieredPricingDurationVo> durations;
 
+    @Schema(description = "定价范围: 0-全局阶梯, 1-渠道阶梯")
+    private Integer pricingScope;
+
+    @Schema(description = "关联渠道ID")
+    private Long channelId;
+
+    @Schema(description = "关联渠道名称(LEFT JOIN channels表补)")
+    private String channelName;
+
 }

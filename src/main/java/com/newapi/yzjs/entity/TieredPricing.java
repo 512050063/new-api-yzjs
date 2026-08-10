@@ -93,4 +93,12 @@ public class TieredPricing extends BaseEntity implements Serializable {
     @Schema(description = "单次批量上限张次")
     private Integer batchLimit;
 
+    @Schema(description = "定价范围: 0-全局阶梯(默认), 1-渠道阶梯")
+    @TableField("pricing_scope")
+    private Integer pricingScope;
+
+    @Schema(description = "关联渠道ID(pricing_scope=1时有效)")
+    @TableField("channel_id")
+    private Long channelId;
+
 }

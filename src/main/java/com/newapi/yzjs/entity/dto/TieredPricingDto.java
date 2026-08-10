@@ -94,4 +94,10 @@ public class TieredPricingDto implements Serializable {
     @Schema(description = "时长档位列表")
     private List<TieredPricingDurationDto> durations;
 
+    @Schema(description = "定价范围: 0-全局阶梯(默认), 1-渠道阶梯")
+    private Integer pricingScope;
+
+    @Schema(description = "关联渠道ID(pricing_scope=1时必填)")
+    private Long channelId;
+
 }

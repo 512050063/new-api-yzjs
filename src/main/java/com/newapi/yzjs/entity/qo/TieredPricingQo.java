@@ -36,4 +36,10 @@ public class TieredPricingQo implements Serializable {
     @Schema(description = "定价模式")
     private String pricingMode;
 
+    @Schema(description = "定价范围(查询过滤): 0-全局阶梯, 1-渠道阶梯")
+    private Integer pricingScope;
+
+    @Schema(description = "关联渠道ID(查询过滤)")
+    private Long channelId;
+
 }
