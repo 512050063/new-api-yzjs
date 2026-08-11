@@ -78,6 +78,9 @@ public class ChannelController {
     @PostMapping("/list")
     public Result<Page<Channel>> getChannelList(@RequestBody PageEntity<ChannelQo> page) {
         ChannelQo channelQo = page.getEntity();
+        if (channelQo == null) {
+            channelQo =  new ChannelQo();
+        }
         
         LambdaQueryWrapper<Channel> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ObjectUtil.isNotNull(channelQo.getId()), Channel::getId, channelQo.getId());

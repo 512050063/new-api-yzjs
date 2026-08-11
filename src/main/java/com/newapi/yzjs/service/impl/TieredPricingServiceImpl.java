@@ -283,6 +283,7 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
                 TieredPricingResolution resolution = new TieredPricingResolution();
                 org.springframework.beans.BeanUtils.copyProperties(resolutionDto, resolution);
                 resolution.setPricingId(dto.getId());
+                resolution.setId(null);
                 tieredPricingResolutionMapper.insert(resolution);
             }
         }
@@ -300,6 +301,7 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
                 if (durationDto.getMaxSeconds() != null) {
                     duration.setMaxSeconds(durationDto.getMaxSeconds().intValue());
                 }
+                duration.setId(null);
                 tieredPricingDurationMapper.insert(duration);
             }
         }
