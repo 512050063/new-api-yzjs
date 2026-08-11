@@ -51,6 +51,7 @@ public class TieredPricingQueryServiceImpl implements ITieredPricingQueryService
 
         LambdaQueryWrapper<TieredPricing> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(TieredPricing::getModelId, modelName);
+        queryWrapper.eq(TieredPricing::getPricingScope,0);
         queryWrapper.eq(TieredPricing::getPricingStatus, 1);
         TieredPricing pricing = tieredPricingMapper.selectOne(queryWrapper);
 

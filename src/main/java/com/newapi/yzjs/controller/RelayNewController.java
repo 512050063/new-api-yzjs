@@ -644,7 +644,7 @@ public class RelayNewController {
             Channel channel = channelSelector.selectChannel(modelName, tokenGroup);
             if (channel == null) {
                 sendError(response, HttpStatus.NOT_FOUND, "未找到合适的渠道: " + modelName);
-                logRecord.setQuota(BigDecimal.valueOf(-1));
+                logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("未找到合适的渠道");
                 logService.recordLog(logRecord);
                 return;
@@ -726,7 +726,7 @@ public class RelayNewController {
 
             if (tieredPreCost == null) {
                 sendError(response, HttpStatus.PAYMENT_REQUIRED, "模型 " + modelName + " 未配置阶梯定价，请先在后台配置");
-                logRecord.setQuota(BigDecimal.valueOf(-1));
+                logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("模型未配置阶梯定价: " + modelName);
                 logService.recordLog(logRecord);
                 return;
@@ -736,7 +736,7 @@ public class RelayNewController {
 
             if (!billingService.checkUserAndTokenQuota(userId, tokenId, preConsumedQuota)) {
                 sendError(response, HttpStatus.PAYMENT_REQUIRED, "配额不足");
-                logRecord.setQuota(BigDecimal.valueOf(0));
+                logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("配额不足");
                 logService.recordLog(logRecord);
                 return;
