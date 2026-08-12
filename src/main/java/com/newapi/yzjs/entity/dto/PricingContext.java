@@ -27,7 +27,7 @@ public class PricingContext implements Serializable {
     private Long inputTokens;
 
     @Schema(description = "输出文本 Token 数")
-    private Long outputTokens;
+    private Integer outputTokens;
 
     @Schema(description = "输出音频秒数（语音模型）")
     private Long outputSeconds;

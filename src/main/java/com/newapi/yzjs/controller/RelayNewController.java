@@ -949,7 +949,7 @@ public class RelayNewController {
 
         if (estimatedUsage != null) {
             builder.inputTokens(estimatedUsage.getPromptTokens() != null ? estimatedUsage.getPromptTokens().longValue() : 100L);
-            builder.outputTokens(estimatedUsage.getCompletionTokens() != null ? estimatedUsage.getCompletionTokens().longValue() : 50L);
+            builder.outputTokens(estimatedUsage.getCompletionTokens() != null ? estimatedUsage.getCompletionTokens() : 50);
         }
 
         if (request != null && request.getEffectiveMaxTokens() != null) {
@@ -973,7 +973,7 @@ public class RelayNewController {
 
         if (actualUsage != null) {
             builder.inputTokens(actualUsage.getPromptTokens() != null ? actualUsage.getPromptTokens().longValue() : 0L);
-            builder.outputTokens(actualUsage.getCompletionTokens() != null ? actualUsage.getCompletionTokens().longValue() : 0L);
+            builder.outputTokens(actualUsage.getCompletionTokens() != null ? actualUsage.getCompletionTokens() : 0);
         }
 
         return builder.build();

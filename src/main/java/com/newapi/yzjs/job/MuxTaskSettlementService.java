@@ -5,6 +5,7 @@ import cn.hutool.json.JSONUtil;
 import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.entity.Log;
 import com.newapi.yzjs.entity.dto.PricingContext;
+import com.newapi.yzjs.enums.ModelCategoryEnum;
 import com.newapi.yzjs.service.IBillingService;
 import com.newapi.yzjs.service.IChannelService;
 import com.newapi.yzjs.service.ILogService;
@@ -288,25 +289,81 @@ public class MuxTaskSettlementService {
         }
     }
 
+
     /**
-     * 计算实际 quota
-     * 根据 Pricing 配置的计费模式计算
+     * 计算quota
+     * 从log.other字段解析Pricing对象，根据计费模式计算quota
      *
      * @param logEntry 日志记录
-     * @param totalTokens 总 token 数（从 MUX API 响应中提取）
-     * @return 实际 quota
+     * @param outToken 输出Token
+     * @return 计算后的quota
      */
-    private BigDecimal calculateActualQuota(Log logEntry, Integer totalTokens) {
+    private BigDecimal calculateActualQuota(Log logEntry, Integer outToken) {
         String other = logEntry.getOther();
 
         if (other == null || other.isEmpty()) {
-            log.warn("[MuxSettlement] other 字段为空，使用默认 quota=0, logId={}", logEntry.getId());
+            log.warn("[VideoTaskPolling] other字段为空，使用默认quota=0，logId={}", logEntry.getId());
             return BigDecimal.ZERO;
         }
-
-        PricingContext actualContext = JSONUtil.toBean(other, PricingContext.class);
+        // 与 RelayNewController 写入时使用的 Jackson JsonUtil.toJson(actualContext) 保持一致：
+        // 优先用 Jackson 反序列化，确保枚举 modelCategory 按 name() 解析（VISION_VIDEO 等），
+        // 避免 Hutool JSONUtil.toBean 的 EnumConverter 走 getByCode 时因历史 code=vision 重名或拼写差异抛 ConvertException。
+        PricingContext actualContext;
+        try {
+            actualContext = com.newapi.util.JsonUtil.toObject(other, PricingContext.class);
+            actualContext.setOutputTokens(outToken);
+        } catch (Exception e) {
+            log.warn("[VideoTaskPolling] PricingContext JSON 解析失败，降级 Hutool + 手动兜底，logId={}, err={}",
+                    logEntry.getId(), e.getMessage());
+            PricingContext fallback = null;
+            try {
+                fallback = JSONUtil.toBean(other, PricingContext.class);
+            } catch (Exception ex2) {
+                log.error("[VideoTaskPolling] Hutool 解析也失败，使用默认 quota=0，logId={}: {}",
+                        logEntry.getId(), ex2.getMessage());
+                return BigDecimal.ZERO;
+            }
+            actualContext = fallback;
+        }
+        if (actualContext == null) {
+            log.warn("[VideoTaskPolling] PricingContext 解析为空，使用默认quota=0，logId={}", logEntry.getId());
+            return BigDecimal.ZERO;
+        }
+        // 额外兜底：若 Jackson/Hutool 解析完 modelCategory 仍然为 null（历史脏数据 or 未知枚举字符串），
+        // 走枚举的 ModelCategoryEnum.of 重新根据 name/code/别名解析一次，命中不了就按 VISION_VIDEO 默认（当前是视频轮询任务）。
+        if (actualContext.getModelCategory() == null) {
+            String extractedName = rawExtractModelCategory(other);
+            ModelCategoryEnum repaired = ModelCategoryEnum.of(extractedName);
+            if (repaired == null) {
+                repaired = ModelCategoryEnum.VISION_VIDEO;
+            }
+            log.warn("[VideoTaskPolling] modelCategory 缺失，修复为 {}，logId={}", repaired, logEntry.getId());
+            actualContext.setModelCategory(repaired);
+        }
         BigDecimal tieredActualCost = tieredBillingService.calculateActualCost(logEntry.getModelName(), actualContext);
-
-        return tieredActualCost;
+        return tieredActualCost != null ? tieredActualCost : BigDecimal.ZERO;
     }
+
+    /**
+     * 从 JSON 字符串中用字符串级别抠出 modelCategory 的原始值。
+     * 仅当 Jackson/Hutool 都没正确识别出 modelCategory 时兜底使用（避免整个 calculateActualQuota 被打断）。
+     */
+    private static String rawExtractModelCategory(String other) {
+        if (other == null) return null;
+        try {
+            int idx = other.indexOf("\"modelCategory\"");
+            if (idx < 0) return null;
+            int colon = other.indexOf(':', idx);
+            if (colon < 0) return null;
+            int start = other.indexOf('"', colon);
+            if (start < 0) return null;
+            int end = other.indexOf('"', start + 1);
+            if (end < 0) return null;
+            return other.substring(start + 1, end);
+        } catch (Exception ignore) {
+            return null;
+        }
+    }
+
+
 }
