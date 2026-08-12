@@ -295,7 +295,7 @@ class PricingStrategyTest {
         TieredPricingFullDto config = buildTextPricingConfig();
         PricingContext context = PricingContext.builder()
                 .inputTokens(5000L)
-                .outputTokens(2000L)
+                .outputTokens(2000)
                 .build();
 
         BigDecimal result = textPricingStrategy.calculateCost(config, context);
@@ -420,7 +420,7 @@ class PricingStrategyTest {
         PricingContext context = PricingContext.builder()
                 .modelCategory(ModelCategoryEnum.VISION_IMAGE)
                 .inputTokens(1000L)
-                .outputTokens(1L)
+                .outputTokens(1)
                 .imageWidth(1024)
                 .imageHeight(1024)
                 .build();
@@ -445,7 +445,7 @@ class PricingStrategyTest {
         PricingContext context = PricingContext.builder()
                 .modelCategory(ModelCategoryEnum.VISION_IMAGE)
                 .inputTokens(1000L)
-                .outputTokens(1L)
+                .outputTokens(1)
                 .imageWidth(512)
                 .imageHeight(512)
                 .build();
@@ -470,7 +470,7 @@ class PricingStrategyTest {
         PricingContext context = PricingContext.builder()
                 .modelCategory(ModelCategoryEnum.VISION_IMAGE)
                 .inputTokens(1000L)
-                .outputTokens(1L)
+                .outputTokens(1)
                 .imageWidth(1024)
                 .imageHeight(1024)
                 .outputImageCount(4L)
@@ -487,7 +487,7 @@ class PricingStrategyTest {
         PricingContext context = PricingContext.builder()
                 .modelCategory(ModelCategoryEnum.VISION_IMAGE)
                 .inputTokens(100L)
-                .outputTokens(1L)
+                .outputTokens(1)
                 .imageWidth(1024)
                 .imageHeight(1024)
                 .outputImageCount(2L)
@@ -522,7 +522,7 @@ class PricingStrategyTest {
                 .modelCategory(ModelCategoryEnum.VISION_IMAGE)
                 .inputTokens(1000L)
                 .inputImageCount(5L)
-                .outputTokens(1L)
+                .outputTokens(1)
                 .imageWidth(1024)
                 .imageHeight(1024)
                 .build();
@@ -538,7 +538,7 @@ class PricingStrategyTest {
         PricingContext context = PricingContext.builder()
                 .modelCategory(ModelCategoryEnum.VISION_IMAGE)
                 .inputTokens(1000L)
-                .outputTokens(1L)
+                .outputTokens(1)
                 .imageWidth(1024)
                 .imageHeight(1024)
                 .outputImageCount(4L)
@@ -566,7 +566,7 @@ class PricingStrategyTest {
         PricingContext context = PricingContext.builder()
                 .modelCategory(ModelCategoryEnum.VISION_VIDEO)
                 .inputTokens(1000L)
-                .outputTokens(1L)
+                .outputTokens(1)
                 .videoSeconds(30L)
                 .videoWidth(1280)
                 .videoHeight(720)
