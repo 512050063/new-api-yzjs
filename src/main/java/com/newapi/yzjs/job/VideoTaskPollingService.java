@@ -345,6 +345,7 @@ public class VideoTaskPollingService {
         try {
             actualContext = JsonUtil.toObject(other, PricingContext.class);
             actualContext.setOutputTokens(outToken);
+            logEntry.setOther(JsonUtil.toJson(actualContext));
         } catch (Exception e) {
             log.warn("[VideoTaskPolling] PricingContext JSON 解析失败，降级 Hutool + 手动兜底，logId={}, err={}",
                     logEntry.getId(), e.getMessage());

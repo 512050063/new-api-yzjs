@@ -1036,6 +1036,21 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         return vo;
     }
 
+    @Override
+    public TieredPricingVo getPricingByModelName(String modelName) {
+        LambdaQueryWrapper<TieredPricing> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(TieredPricing::getModelName, modelName);
+        queryWrapper.eq(TieredPricing::getPricingStatus, 1);
+        queryWrapper.and(w -> w.eq(TieredPricing::getPricingScope, 0).or().isNull(TieredPricing::getPricingScope));
+        queryWrapper.orderByDesc(TieredPricing::getId);
+        queryWrapper.last("LIMIT 1");
+        TieredPricing pricing = this.getOne(queryWrapper);
+        if (pricing == null) {
+            return null;
+        }
+        return convertToDetailVo(pricing);
+    }
+
     private String buildDetailSummary(TieredPricing g, TieredPricing c) {
         if (g != null && c == null) return "该渠道缺少此模型定价";
         if (g == null && c != null) return "渠道私有模型，全局无基准";

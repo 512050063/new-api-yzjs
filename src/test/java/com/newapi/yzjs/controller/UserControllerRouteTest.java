@@ -39,4 +39,19 @@ class UserControllerRouteTest {
         assertThat(dynamicUserRoute).isGreaterThanOrEqualTo(0);
         assertThat(currentRoute).isLessThan(dynamicUserRoute);
     }
+
+    @Test
+    void creationModelsRouteIsDeclaredBeforeDynamicGetRoute() throws Exception {
+        String source = Files.readString(
+                Path.of("").toAbsolutePath().resolve("src/main/java/com/newapi/yzjs/controller/UserController.java"),
+                StandardCharsets.UTF_8
+        );
+
+        int creationModelsRoute = source.indexOf("@GetMapping(\"/creation-models\")");
+        int dynamicUserRoute = source.indexOf("@GetMapping(\"/{id}\")");
+
+        assertThat(creationModelsRoute).isGreaterThanOrEqualTo(0);
+        assertThat(dynamicUserRoute).isGreaterThanOrEqualTo(0);
+        assertThat(creationModelsRoute).isLessThan(dynamicUserRoute);
+    }
 }

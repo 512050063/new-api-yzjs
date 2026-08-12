@@ -50,4 +50,6 @@ public interface ITieredPricingService extends IService<TieredPricing> {
     TieredPricingCompareSummaryVo compareTieredPricing(TieredPricingCompareQo qo);
 
     TieredPricingCompareDetailVo getCompareDetail(String modelId, Long channelId);
+
+    TieredPricingVo getPricingByModelName(String modelName);
 }

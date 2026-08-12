@@ -18,8 +18,10 @@ import com.newapi.yzjs.entity.dto.UserDto;
 import com.newapi.yzjs.entity.qo.UserQo;
 import com.newapi.yzjs.entity.vo.UserVo;
 import com.newapi.yzjs.entity.vo.CreationModelVo;
-
+import com.newapi.yzjs.entity.vo.TieredPricingVo;
+import com.newapi.yzjs.enums.ModelCategoryEnum;
 import com.newapi.yzjs.security.SecurityUtils;
+import com.newapi.yzjs.service.ITieredPricingService;
 import com.newapi.yzjs.service.*;
 import com.newapi.yzjs.service.impl.CaptchaService;
 import com.newapi.yzjs.service.impl.EmailService;
@@ -54,6 +56,7 @@ public class UserController {
 
     private final IOptionService optionService;
     private final IChannelService channelService;
+    private final ITieredPricingService tieredPricingService;
     private final CaptchaService captchaService;
     private final EmailVerificationService emailVerificationService;
     private final EmailService emailService;
@@ -225,6 +228,48 @@ public class UserController {
         return Result.ok(true);
     }
 
+    @Operation(summary = "获取AI创作工具可用模型")
+    @GetMapping("/creation-models")
+    public Result<List<CreationModelVo>> getCreationModels() {
+        Map<String, Boolean> muxVideoByModel = new LinkedHashMap<>();
+
+        for (Channel channel : channelService.getEnabledChannels()) {
+            if (!StringUtils.hasText(channel.getModels())) continue;
+            boolean muxVideoChannel = isMuxVideoChannel(channel);
+            for (String rawModel : channel.getModels().split(",")) {
+                String model = rawModel.trim();
+                if (!StringUtils.hasText(model)) continue;
+                muxVideoByModel.merge(model, muxVideoChannel, Boolean::logicalOr);
+            }
+        }
+
+        List<CreationModelVo> result = new ArrayList<>();
+        for (Map.Entry<String, Boolean> entry : muxVideoByModel.entrySet()) {
+            String model = entry.getKey();
+            try {
+                TieredPricingVo pricing = tieredPricingService.getPricingByModelName(model);
+                if (pricing == null || !StringUtils.hasText(pricing.getModelCategory())) {
+                    log.debug("Creation model skipped: missing pricing or category, model={}", model);
+                    continue;
+                }
+                String tagName = resolveCreationTagName(pricing);
+                if (tagName == null || !CREATION_MODEL_TAGS.contains(tagName)) {
+                    log.warn("Creation model skipped: unsupported pricing tag, model={}, tag={}", model, tagName);
+                    continue;
+                }
+                result.add(CreationModelVo.builder()
+                        .model(model)
+                        .tagName(tagName)
+                        .hasPricing(true)
+                        .supportedEndpointTypes(creationEndpointsForTag(tagName, entry.getValue()))
+                        .build());
+            } catch (RuntimeException exception) {
+                log.warn("Creation model skipped because pricing lookup is ambiguous or invalid, model={}", model, exception);
+            }
+        }
+        return Result.ok(result);
+    }
+
     @Operation(summary = "根据ID获取用户信息")
     @GetMapping("/{id}")
     public Result<UserVo> getUserById(@PathVariable Long id) {
@@ -370,7 +415,6 @@ public class UserController {
     }
 
 
-
     static boolean channelAllowsUserGroup(Channel channel, String userGroup) {
         if (channel == null || !StringUtils.hasText(userGroup) || "auto".equals(userGroup)
                 || !StringUtils.hasText(channel.getGroup())) {
@@ -402,6 +446,26 @@ public class UserController {
         } catch (IllegalArgumentException ignored) {
             return false;
         }
+    }
+
+    static String resolveCreationTagName(TieredPricingVo pricing) {
+        if (pricing == null) return null;
+        String inputModalities = pricing.getInputModalities() == null ? "" : pricing.getInputModalities().toLowerCase(Locale.ROOT);
+        boolean hasText = inputModalities.contains("text");
+        boolean hasImage = inputModalities.contains("image");
+        boolean hasVideo = inputModalities.contains("video");
+        if (hasText && (hasImage || hasVideo)) {
+            return "多模态模型";
+        }
+        ModelCategoryEnum category = ModelCategoryEnum.of(pricing.getModelCategory());
+        if (category == null) return null;
+        return switch (category) {
+            case TEXT -> "文本";
+            case VOICE -> "语音";
+            case VISION_IMAGE -> "图片";
+            case VISION_VIDEO -> "视频";
+            case EMBEDDING -> null;
+        };
     }
 
     @Operation(summary = "获取当前用户可用的分组（别名）")
