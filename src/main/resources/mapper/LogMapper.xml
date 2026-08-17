@@ -243,4 +243,26 @@
           AND task_id LIKE 'task_%'
         ORDER BY id ASC
     </select>
+
+    <select id="selectChannelModelStats" resultType="com.newapi.yzjs.entity.dto.ChannelModelStats">
+        SELECT 
+            model_name as modelName,
+            channel_id as channelId,
+            ROUND(AVG(use_time) * 1000) as avgLatency,
+            COUNT(*) as callCount
+        FROM logs
+        WHERE created_at >= #{startTime}
+          AND channel_id IS NOT NULL
+          AND model_name IS NOT NULL
+          AND model_name != ''
+          AND quota IS NOT NULL
+          AND quota > 0
+        <if test="channelIds != null and channelIds.size() > 0">
+            AND channel_id IN
+            <foreach collection="channelIds" item="cid" open="(" separator="," close=")">
+                #{cid}
+            </foreach>
+        </if>
+        GROUP BY model_name, channel_id
+    </select>
 </mapper>

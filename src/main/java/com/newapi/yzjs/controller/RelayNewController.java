@@ -16,6 +16,8 @@ import com.newapi.yzjs.entity.dto.PricingContext;
 import com.newapi.yzjs.enums.ModelCategoryEnum;
 import com.newapi.yzjs.relay.channel.AdaptorFactory;
 import com.newapi.yzjs.relay.channel.ChannelAdaptor;
+import com.newapi.yzjs.relay.channel.ChannelRuntimeState;
+import com.newapi.yzjs.relay.channel.ChannelRuntimeStateManager;
 import com.newapi.yzjs.relay.channel.ChannelSelector;
 import com.newapi.yzjs.relay.common.RelayInfo;
 import com.newapi.yzjs.relay.constant.ApiType;
@@ -46,6 +48,7 @@ import java.util.*;
 public class RelayNewController {
 
     private final ChannelSelector channelSelector;
+    private final ChannelRuntimeStateManager runtimeStateManager;
     private final IChannelService channelService;
     private final IUserService userService;
     private final ITieredBillingService tieredBillingService;
@@ -579,6 +582,8 @@ public class RelayNewController {
 
         BigDecimal preConsumedQuota = BigDecimal.ZERO;
         Usage estimatedUsage = buildEstimatedUsage();
+        Channel selectedChannel = null;
+        ChannelRuntimeState selectedRuntimeState = null;
 
         try {
             Long userId = (Long) request.getAttribute("user_id");
@@ -642,10 +647,25 @@ public class RelayNewController {
             }
 
             Channel channel = channelSelector.selectChannel(modelName, tokenGroup);
+            selectedChannel = channel;
             if (channel == null) {
                 sendError(response, HttpStatus.NOT_FOUND, "未找到合适的渠道: " + modelName);
                 logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("未找到合适的渠道");
+                logService.recordLog(logRecord);
+                return;
+            }
+
+            // QPS限流检查
+            ChannelRuntimeState runtimeState = runtimeStateManager.getOrCreate(channel.getId());
+            selectedRuntimeState = runtimeState;
+            int qpsLimit = channelSelector.getChannelQpsLimit(channel);
+            if (runtimeState != null && !runtimeState.tryAcquireQps(qpsLimit)) {
+                log.warn("[{}] Channel {} QPS limited, limit: {}", requestId, channel.getId(), qpsLimit);
+                // 简单处理：QPS超限直接返回错误，后续可扩展重试其他渠道
+                sendError(response, HttpStatus.TOO_MANY_REQUESTS, "渠道限流，请稍后重试");
+                logRecord.setQuota(BigDecimal.ZERO);
+                logRecord.setContent("渠道QPS限流");
                 logService.recordLog(logRecord);
                 return;
             }
@@ -722,7 +742,7 @@ public class RelayNewController {
                 String hStr = (h != null && h > 0) ? h.toString() : "n/a";
                 log.info("[{}] ImageGenBillingParams|n={}|size={}x{}|preEstimate=true", requestId, nStr, wStr, hStr);
             }
-            BigDecimal tieredPreCost = tieredBillingService.calculatePreEstimateCost(modelName, preEstimateContext);
+            BigDecimal tieredPreCost = tieredBillingService.calculatePreEstimateCost(modelName, channel.getId(), preEstimateContext);
 
             if (tieredPreCost == null) {
                 sendError(response, HttpStatus.PAYMENT_REQUIRED, "模型 " + modelName + " 未配置阶梯定价，请先在后台配置");
@@ -832,7 +852,7 @@ public class RelayNewController {
                 String hStr = (h != null && h > 0) ? h.toString() : "n/a";
                 log.info("[{}] ImageGenBillingParams|n={}|size={}x{}|preEstimate=false", requestId, nStr, wStr, hStr);
             }
-            BigDecimal tieredActualCost = tieredBillingService.calculateActualCost(modelName, actualContext);
+            BigDecimal tieredActualCost = tieredBillingService.calculateActualCost(modelName, channel.getId(), actualContext);
 
             if (tieredActualCost != null) {
                 actualQuota = tieredActualCost;
@@ -851,8 +871,22 @@ public class RelayNewController {
 
             log.info("[{}] Request completed in {}ms, Quota: {}", requestId, useTime, actualQuota);
 
+            // 记录成功状态
+            if (selectedRuntimeState != null) {
+                selectedRuntimeState.onSuccess();
+            }
+
         } catch (Exception e) {
             log.error("[{}] Relay error: {}", requestId, e.getMessage(), e);
+
+            // 记录失败状态（401/403配置错误不计入熔断）
+            if (selectedRuntimeState != null) {
+                boolean isConfigError = e.getMessage() != null &&
+                        (e.getMessage().contains("401") || e.getMessage().contains("403") ||
+                                e.getMessage().contains("Unauthorized") || e.getMessage().contains("Forbidden"));
+                selectedRuntimeState.onFailure(isConfigError);
+            }
+
             if (!response.isCommitted()) {
                 sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
             }

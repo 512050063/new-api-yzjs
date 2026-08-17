@@ -200,7 +200,7 @@ public class EmailService {
                 + "<div style='max-width:560px;margin:0 auto;border:1px solid #e5e7eb;border-radius:8px;padding:24px;background:#ffffff;'>"
                 + "<h2 style='margin-top:0;color:#111827;'>" + subject + "</h2>"
                 + "<p style='color:#374151;font-size:14px;line-height:1.6;'>尊敬的用户：</p>"
-                + "<p style='color:#374151;font-size:14px;line-height:1.6;'>您正在 New API 进行操作，本次验证码为：</p>"
+                + "<p style='color:#374151;font-size:14px;line-height:1.6;'>您正在 中转站 API 进行操作，本次验证码为：</p>"
                 + "<div style='margin:16px 0;padding:12px 20px;background:#f3f4f6;border-radius:6px;font-size:22px;font-weight:600;letter-spacing:4px;color:#111827;text-align:center;'>"
                 + code
                 + "</div>"
@@ -209,21 +209,21 @@ public class EmailService {
                 + "如非本人操作，请忽略本邮件。"
                 + "</p>"
                 + "<hr style='border:none;border-top:1px solid #e5e7eb;margin:16px 0;'>"
-                + "<p style='color:#9ca3af;font-size:12px;margin:0;'>New API 系统 · 请勿回复</p>"
+                + "<p style='color:#9ca3af;font-size:12px;margin:0;'>中转站 API 系统 · 请勿回复</p>"
                 + "</div></body></html>";
     }
 
     String resolveVerifyCodeSubject(String scene) {
         if ("register".equalsIgnoreCase(scene)) {
-            return "【New API】注册验证码";
+            return "【中转站 API】注册验证码";
         }
         if ("reset_password".equalsIgnoreCase(scene)) {
-            return "【New API】密码重置验证码";
+            return "【中转站 API】密码重置验证码";
         }
         if ("bind_email".equalsIgnoreCase(scene)) {
-            return "【New API】绑定邮箱验证码";
+            return "【中转站 API】绑定邮箱验证码";
         }
-        return "【New API】邮箱验证码";
+        return "【中转站 API】邮箱验证码";
     }
 
     private String maskEmail(String email) {

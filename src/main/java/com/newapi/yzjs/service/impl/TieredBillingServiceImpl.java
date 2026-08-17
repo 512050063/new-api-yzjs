@@ -1,4 +1,3 @@
-
 package com.newapi.yzjs.service.impl;
 
 import com.newapi.yzjs.entity.TieredPricing;
@@ -27,43 +26,27 @@ public class TieredBillingServiceImpl implements ITieredBillingService {
     @Autowired
     private PricingStrategyFactory pricingStrategyFactory;
 
-    /**
-     * 判断指定模型是否启用了阶梯定价
-     * <p>
-     * 直接调用 tieredPricingQueryService.hasTieredPricing 方法查询。
-     * </p>
-     *
-     * @param modelName 模型名称
-     * @return true-已启用阶梯定价，false-未启用
-     */
     @Override
     public boolean isTieredPricingEnabled(String modelName) {
         return tieredPricingQueryService.hasTieredPricing(modelName);
     }
 
-    /**
-     * 计算阶梯计费总费用
-     * <p>
-     * 根据模型名称和计费上下文计算阶梯计费的总费用。
-     * 支持按次收费、阶梯定价两种模式，其他模式返回 null 由调用方降级。
-     * 未配置阶梯定价时返回 null，异常时记录日志并返回 null。
-     * </p>
-     *
-     * @param modelName 模型名称
-     * @param context   计费上下文，封装计费所需的所有参数
-     * @return 总费用（元，BigDecimal），未配置或异常返回 null
-     */
     @Override
     public BigDecimal calculateCost(String modelName, PricingContext context) {
+        return calculateCost(modelName, null, context);
+    }
+
+    @Override
+    public BigDecimal calculateCost(String modelName, Long channelId, PricingContext context) {
         try {
             if (!StringUtils.hasText(modelName) || context == null) {
-                log.warn("计算费用参数不合法，modelName: {}, context: {}", modelName, context);
+                log.warn("计算费用参数不合法，modelName: {}, channelId: {}, context: {}", modelName, channelId, context);
                 return null;
             }
 
-            TieredPricingFullDto pricingConfig = tieredPricingQueryService.getFullPricingByModelName(modelName);
+            TieredPricingFullDto pricingConfig = tieredPricingQueryService.getFullPricingByModelNameAndChannel(modelName, channelId);
             if (pricingConfig == null || pricingConfig.getPricing() == null) {
-                log.info("模型[{}]未配置阶梯定价，返回null由调用方降级", modelName);
+                log.info("模型[{}]渠道[{}]未配置阶梯定价，返回null由调用方降级", modelName, channelId);
                 return null;
             }
 
@@ -72,78 +55,49 @@ public class TieredBillingServiceImpl implements ITieredBillingService {
 
             if (pricingMode == PricingModeEnum.PER_CALL) {
                 BigDecimal perCallPrice = pricing.getPerCallPrice();
-                log.debug("模型[{}]按次收费，单价: {}", modelName, perCallPrice);
+                log.debug("模型[{}]渠道[{}]按次收费，单价: {}", modelName, channelId, perCallPrice);
                 return perCallPrice != null ? perCallPrice : BigDecimal.ZERO;
             }
-
-//            if (pricingMode != PricingModeEnum.TIERED) {
-//                log.info("模型[{}]定价模式为{}，非阶梯定价，返回null由调用方降级", modelName, pricingMode);
-//                return null;
-//            }
 
             ModelCategoryEnum modelCategory = resolveModelCategory(pricing, context);
             PricingStrategy strategy = pricingStrategyFactory.getStrategy(modelCategory);
             BigDecimal cost = strategy.calculateCost(pricingConfig, context);
 
-            log.debug("模型[{}]阶梯计费计算完成，费用: {}, 模型分类: {}", modelName, cost, modelCategory);
+            log.debug("模型[{}]渠道[{}]阶梯计费计算完成，费用: {}, 模型分类: {}", modelName, channelId, cost, modelCategory);
             return cost;
 
         } catch (Exception e) {
-            log.error("计算模型[{}]阶梯计费费用异常", modelName, e);
+            log.error("计算模型[{}]渠道[{}]阶梯计费费用异常", modelName, channelId, e);
             return null;
         }
     }
 
-    /**
-     * 预估计费（用于预扣费）
-     * <p>
-     * 内部设置 context.setIsPreEstimate(true) 后调用 calculateCost 方法，
-     * 用于请求前的预估扣费场景。
-     * </p>
-     *
-     * @param modelName 模型名称
-     * @param context   计费上下文，封装计费所需的所有参数
-     * @return 预估费用（元，BigDecimal），未配置或异常返回 null
-     */
     @Override
     public BigDecimal calculatePreEstimateCost(String modelName, PricingContext context) {
+        return calculatePreEstimateCost(modelName, null, context);
+    }
+
+    @Override
+    public BigDecimal calculatePreEstimateCost(String modelName, Long channelId, PricingContext context) {
         if (context != null) {
             context.setPreEstimate(true);
         }
-        return calculateCost(modelName, context);
+        return calculateCost(modelName, channelId, context);
     }
 
-    /**
-     * 实际结算计费（用于后结算）
-     * <p>
-     * 内部设置 context.setIsPreEstimate(false) 后调用 calculateCost 方法，
-     * 用于请求完成后的实际结算场景。
-     * </p>
-     *
-     * @param modelName 模型名称
-     * @param context   计费上下文，封装计费所需的所有参数
-     * @return 实际费用（元，BigDecimal），未配置或异常返回 null
-     */
     @Override
     public BigDecimal calculateActualCost(String modelName, PricingContext context) {
+        return calculateActualCost(modelName, null, context);
+    }
+
+    @Override
+    public BigDecimal calculateActualCost(String modelName, Long channelId, PricingContext context) {
         if (context != null) {
             context.setPreEstimate(false);
         }
-        return calculateCost(modelName, context);
+        return calculateCost(modelName, channelId, context);
     }
 
-    /**
-     * 解析模型分类
-     * <p>
-     * 优先从定价配置中获取模型分类，如果是 vision 分类，
-     * 则进一步根据 context 中的 modelCategory 判断是图片还是视频。
-     * 如果 context 的 modelCategory 为 null，则默认使用 TEXT。
-     * </p>
-     *
-     * @param pricing 定价配置
-     * @param context 计费上下文
-     * @return 模型分类枚举
-     */
     private ModelCategoryEnum resolveModelCategory(TieredPricing pricing, PricingContext context) {
         String categoryCode = pricing.getModelCategory();
         ModelCategoryEnum configCategory = ModelCategoryEnum.getByCode(categoryCode);

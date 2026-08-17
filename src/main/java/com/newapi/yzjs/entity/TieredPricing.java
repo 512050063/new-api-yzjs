@@ -101,4 +101,8 @@ public class TieredPricing extends BaseEntity implements Serializable {
     @TableField("channel_id")
     private Long channelId;
 
+    @Schema(description = "转发策略: cost_first-成本优先, latency_first-延迟优先, smart-智能加权(默认)")
+    @TableField("forward_strategy")
+    private String forwardStrategy;
+
 }

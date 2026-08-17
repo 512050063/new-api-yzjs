@@ -2,6 +2,7 @@ package com.newapi.yzjs.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.newapi.yzjs.entity.Log;
+import com.newapi.yzjs.entity.dto.ChannelModelStats;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -89,4 +90,10 @@ public interface LogMapper extends BaseMapper<Log> {
     List<Log> selectPendingVideoTasks();
 
     List<Log> selectPendingMuxTasks();
+
+    /**
+     * 按(model_name, channel_id)分组统计平均耗时(ms)和调用次数
+     */
+    List<ChannelModelStats> selectChannelModelStats(@Param("startTime") Date startTime,
+                                                    @Param("channelIds") List<Long> channelIds);
 }

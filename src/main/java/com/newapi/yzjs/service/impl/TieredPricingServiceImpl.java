@@ -588,6 +588,7 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             if (qo.getChannelId() != null) {
                 wrapper.eq(TieredPricing::getChannelId, qo.getChannelId());
             }
+            if (StringUtils.hasText(qo.getModelId())) wrapper.eq(TieredPricing::getModelId, qo.getModelId());
         }
         return wrapper;
     }

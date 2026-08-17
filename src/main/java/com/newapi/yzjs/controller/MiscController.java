@@ -28,7 +28,7 @@ public class MiscController {
 
         // 基本信息
         data.put("version", "1.0.0");
-        data.put("system_name", "New API");
+        data.put("system_name", "中转站 API");
         data.put("logo", "");
         data.put("footer_html", "");
 

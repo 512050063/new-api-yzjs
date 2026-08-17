@@ -1,4 +1,3 @@
-
 package com.newapi.yzjs.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -36,30 +35,51 @@ public class TieredPricingQueryServiceImpl implements ITieredPricingQueryService
     @Autowired
     private TieredPricingDurationMapper tieredPricingDurationMapper;
 
-    /**
-     * 根据模型名称获取完整的阶梯定价配置
-     *
-     * @param modelName 模型名称
-     * @return 完整定价配置DTO，包含主表和所有子表数据，未找到返回null
-     */
     @Override
     public TieredPricingFullDto getFullPricingByModelName(String modelName) {
+        return getFullPricingByModelNameAndChannel(modelName, null);
+    }
+
+    @Override
+    public TieredPricingFullDto getFullPricingByModelNameAndChannel(String modelName, Long channelId) {
         if (!StringUtils.hasText(modelName)) {
             log.warn("模型名称为空，无法查询定价配置");
             return null;
         }
 
-        LambdaQueryWrapper<TieredPricing> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(TieredPricing::getModelId, modelName);
-        queryWrapper.eq(TieredPricing::getPricingScope,0);
-        queryWrapper.eq(TieredPricing::getPricingStatus, 1);
-        TieredPricing pricing = tieredPricingMapper.selectOne(queryWrapper);
+        TieredPricing pricing = null;
+
+        // 如果有channelId，优先查询渠道专属定价(pricing_scope=1)
+        if (channelId != null) {
+            LambdaQueryWrapper<TieredPricing> channelWrapper = new LambdaQueryWrapper<>();
+            channelWrapper.eq(TieredPricing::getModelId, modelName)
+                    .eq(TieredPricing::getPricingScope, 1)
+                    .eq(TieredPricing::getChannelId, channelId)
+                    .eq(TieredPricing::getPricingStatus, 1);
+            pricing = tieredPricingMapper.selectOne(channelWrapper);
+            if (pricing != null) {
+                log.debug("使用渠道[{}]专属定价，模型[{}]", channelId, modelName);
+            }
+        }
+
+        // 没找到渠道专属定价，查询全局定价(pricing_scope=0)
+        if (pricing == null) {
+            LambdaQueryWrapper<TieredPricing> globalWrapper = new LambdaQueryWrapper<>();
+            globalWrapper.eq(TieredPricing::getModelId, modelName)
+                    .eq(TieredPricing::getPricingScope, 0)
+                    .eq(TieredPricing::getPricingStatus, 1);
+            pricing = tieredPricingMapper.selectOne(globalWrapper);
+        }
 
         if (pricing == null) {
-            log.info("未找到模型[{}]的启用定价配置", modelName);
+            log.info("未找到模型[{}]渠道[{}]的启用定价配置", modelName, channelId);
             return null;
         }
 
+        return buildFullPricingDto(pricing);
+    }
+
+    private TieredPricingFullDto buildFullPricingDto(TieredPricing pricing) {
         Long pricingId = pricing.getId();
         TieredPricingFullDto fullDto = new TieredPricingFullDto();
         fullDto.setPricing(pricing);
@@ -70,10 +90,10 @@ public class TieredPricingQueryServiceImpl implements ITieredPricingQueryService
         List<TieredPricingTier> allTiers = tieredPricingTierMapper.selectList(tierQueryWrapper);
 
         List<TieredPricingTier> inputTiers = allTiers.stream()
-                .filter(tier ->  tier.getTierType().contains("input"))
+                .filter(tier -> tier.getTierType().contains("input"))
                 .collect(Collectors.toList());
         List<TieredPricingTier> outputTiers = allTiers.stream()
-                .filter(tier ->  tier.getTierType().contains("output") )
+                .filter(tier -> tier.getTierType().contains("output"))
                 .collect(Collectors.toList());
         List<TieredPricingTier> imageInputTiers = allTiers.stream()
                 .filter(tier -> "image_input".equals(tier.getTierType()))
@@ -107,17 +127,9 @@ public class TieredPricingQueryServiceImpl implements ITieredPricingQueryService
                 .collect(Collectors.toList());
 
         fullDto.setVideoDurations(videoDurations);
-
-        log.debug("获取模型[{}]的完整定价配置成功", modelName);
         return fullDto;
     }
 
-    /**
-     * 判断指定模型是否存在启用的阶梯定价配置
-     *
-     * @param modelName 模型名称
-     * @return true-存在启用的配置，false-不存在
-     */
     @Override
     public boolean hasTieredPricing(String modelName) {
         if (!StringUtils.hasText(modelName)) {

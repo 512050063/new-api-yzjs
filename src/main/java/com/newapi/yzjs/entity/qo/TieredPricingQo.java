@@ -42,4 +42,7 @@ public class TieredPricingQo implements Serializable {
     @Schema(description = "关联渠道ID(查询过滤)")
     private Long channelId;
 
+    @Schema(description = "模型ID(精确匹配)")
+    private String modelId;
+
 }
