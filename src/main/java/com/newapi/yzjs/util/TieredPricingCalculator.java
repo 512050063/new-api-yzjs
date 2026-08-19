@@ -7,6 +7,7 @@ import com.newapi.yzjs.entity.TieredPricingTier;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * 阶梯计费计算工具类
@@ -139,6 +140,70 @@ public class TieredPricingCalculator {
 
         return calculateTierCost(totalAmount, matchedTier.getUnitPrice(), isTokenPricing)
                 .setScale(SCALE, ROUNDING_MODE);
+    }
+
+    /**
+     * 通用分段累进阶梯计费计算（支持自定义价格提取）
+     *
+     * @param totalAmount    总量
+     * @param tiers          已按升序排列的阶梯列表
+     * @param isTokenPricing 是否为Token计价
+     * @param priceExtractor 从 tier 中提取价格的函数（如 TieredPricingTier::getUnitPrice / getCacheWritePrice）
+     * @return 阶梯总费用（元），保留6位小数
+     */
+    public static BigDecimal calcProgressiveTier(long totalAmount, List<TieredPricingTier> tiers,
+                                                  boolean isTokenPricing,
+                                                  Function<TieredPricingTier, BigDecimal> priceExtractor) {
+        if (totalAmount <= 0 || tiers == null || tiers.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal totalCost = BigDecimal.ZERO;
+        long remaining = totalAmount;
+
+        for (TieredPricingTier tier : tiers) {
+            if (remaining <= 0) break;
+
+            long minTokens = tier.getMinTokens() != null ? tier.getMinTokens() : 0L;
+            long maxTokens = tier.getMaxTokens() != null ? tier.getMaxTokens() : 0L;
+            BigDecimal price = priceExtractor.apply(tier);
+            if (price == null) continue;
+
+            long effectiveMax = (maxTokens == -1) ? UNLIMITED_MAX : maxTokens;
+            long tierAmount = Math.min(remaining, effectiveMax - minTokens);
+
+            if (tierAmount > 0) {
+                totalCost = totalCost.add(calculateTierCost(tierAmount, price, isTokenPricing));
+                remaining -= tierAmount;
+            }
+        }
+
+        return totalCost.setScale(SCALE, ROUNDING_MODE);
+    }
+
+    /**
+     * 通用全额阶梯计费计算（支持自定义价格提取）
+     */
+    public static BigDecimal calcFlatTier(long totalAmount, List<TieredPricingTier> tiers,
+                                           boolean isTokenPricing,
+                                           Function<TieredPricingTier, BigDecimal> priceExtractor) {
+        if (totalAmount <= 0 || tiers == null || tiers.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+
+        for (TieredPricingTier tier : tiers) {
+            long minTokens = tier.getMinTokens() != null ? tier.getMinTokens() : 0L;
+            long maxTokens = tier.getMaxTokens() != null ? tier.getMaxTokens() : 0L;
+            long effectiveMax = (maxTokens == -1) ? UNLIMITED_MAX : maxTokens;
+
+            if (totalAmount >= minTokens && (maxTokens == -1 || totalAmount < effectiveMax)) {
+                BigDecimal price = priceExtractor.apply(tier);
+                if (price == null) return BigDecimal.ZERO;
+                return calculateTierCost(totalAmount, price, isTokenPricing).setScale(SCALE, ROUNDING_MODE);
+            }
+        }
+
+        return BigDecimal.ZERO;
     }
 
     /**
@@ -323,6 +388,86 @@ public class TieredPricingCalculator {
                 : calcTokenFlat(outputTokens, outputTiers);
 
         return inputCost.add(outputCost).setScale(SCALE, ROUNDING_MODE);
+    }
+
+    /**
+     * 文本LLM模型计费（带缓存命中计费）
+     * <p>
+     * 计费公式：
+     * <ul>
+     *   <li>输入费用 = 输入Token基础价（按 inputTiers 阶梯）</li>
+     *   <li>输出费用 = 输出Token基础价（按 outputTiers 阶梯）</li>
+     *   <li>缓存命中（cacheReadTokens ≥ 输出Token数时）：
+     *       命中部分使用 cacheReadPrice（缓存读取价格），未命中部分按基础输出价</li>
+     *   <li>缓存写入（cacheWriteTokens 累计到对应阶梯时）：写入部分使用 cacheWritePrice</li>
+     * </ul>
+     * 缓存写入/读取价格未配置（null）的档位，该部分费用为0，不影响主计费。
+     * </p>
+     *
+     * @param inputTokens        输入Token数量
+     * @param outputTokens       输出Token数量
+     * @param inputTiers         输入Token阶梯配置
+     * @param outputTiers        输出Token阶梯配置
+     * @param isProgressive      是否使用分段累进模式
+     * @param cacheWriteTokens   缓存写入Token数（可为null/0）
+     * @param cacheReadTokens    缓存读取Token数（可为null/0）
+     * @return 总费用（元）
+     */
+    public static BigDecimal calcTextModelCost(long inputTokens, long outputTokens,
+                                               List<TieredPricingTier> inputTiers,
+                                               List<TieredPricingTier> outputTiers,
+                                               boolean isProgressive,
+                                               long cacheWriteTokens, long cacheReadTokens) {
+        // 输入费用（不变）
+        BigDecimal inputCost = isProgressive
+                ? calcTokenProgressive(inputTokens, inputTiers)
+                : calcTokenFlat(inputTokens, inputTiers);
+
+        // 输出费用：缓存读取命中部分用缓存读取价，未命中部分用基础输出价
+        BigDecimal outputCost;
+        long effectiveRead = Math.max(cacheReadTokens, 0L);
+        if (effectiveRead > 0 && outputTokens > 0) {
+            long hitTokens = Math.min(effectiveRead, outputTokens);
+            long missTokens = outputTokens - hitTokens;
+            BigDecimal missCost = isProgressive
+                    ? calcTokenProgressive(missTokens, outputTiers)
+                    : calcTokenFlat(missTokens, outputTiers);
+            BigDecimal hitCost = isProgressive
+                    ? calcTokenProgressive(hitTokens, outputTiers, TieredPricingTier::getCacheReadPrice)
+                    : calcTokenFlat(hitTokens, outputTiers, TieredPricingTier::getCacheReadPrice);
+            outputCost = missCost.add(hitCost);
+        } else {
+            outputCost = isProgressive
+                    ? calcTokenProgressive(outputTokens, outputTiers)
+                    : calcTokenFlat(outputTokens, outputTiers);
+        }
+
+        // 缓存写入费用（按 cacheWriteTokens 计算，写入价按 outputTiers 阶梯）
+        BigDecimal cacheWriteCost = BigDecimal.ZERO;
+        long effectiveWrite = Math.max(cacheWriteTokens, 0L);
+        if (effectiveWrite > 0) {
+            cacheWriteCost = isProgressive
+                    ? calcTokenProgressive(effectiveWrite, outputTiers, TieredPricingTier::getCacheWritePrice)
+                    : calcTokenFlat(effectiveWrite, outputTiers, TieredPricingTier::getCacheWritePrice);
+        }
+
+        return inputCost.add(outputCost).add(cacheWriteCost).setScale(SCALE, ROUNDING_MODE);
+    }
+
+    /**
+     * Token分段累进计费（自定义价格提取）
+     */
+    public static BigDecimal calcTokenProgressive(long tokens, List<TieredPricingTier> tiers,
+                                                   Function<TieredPricingTier, BigDecimal> priceExtractor) {
+        return calcProgressiveTier(tokens, tiers, true, priceExtractor);
+    }
+
+    /**
+     * Token全额阶梯计费（自定义价格提取）
+     */
+    public static BigDecimal calcTokenFlat(long tokens, List<TieredPricingTier> tiers,
+                                            Function<TieredPricingTier, BigDecimal> priceExtractor) {
+        return calcFlatTier(tokens, tiers, true, priceExtractor);
     }
 
     /**

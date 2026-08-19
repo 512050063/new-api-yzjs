@@ -3,11 +3,13 @@ package com.newapi.yzjs.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newapi.yzjs.entity.TieredPricing;
 import com.newapi.yzjs.entity.TieredPricingDuration;
+import com.newapi.yzjs.entity.TieredPricingRateRule;
 import com.newapi.yzjs.entity.TieredPricingResolution;
 import com.newapi.yzjs.entity.TieredPricingTier;
 import com.newapi.yzjs.entity.dto.TieredPricingFullDto;
 import com.newapi.yzjs.mapper.TieredPricingDurationMapper;
 import com.newapi.yzjs.mapper.TieredPricingMapper;
+import com.newapi.yzjs.mapper.TieredPricingRateRuleMapper;
 import com.newapi.yzjs.mapper.TieredPricingResolutionMapper;
 import com.newapi.yzjs.mapper.TieredPricingTierMapper;
 import com.newapi.yzjs.service.ITieredPricingQueryService;
@@ -34,6 +36,9 @@ public class TieredPricingQueryServiceImpl implements ITieredPricingQueryService
 
     @Autowired
     private TieredPricingDurationMapper tieredPricingDurationMapper;
+
+    @Autowired
+    private TieredPricingRateRuleMapper tieredPricingRateRuleMapper;
 
     @Override
     public TieredPricingFullDto getFullPricingByModelName(String modelName) {
@@ -127,6 +132,13 @@ public class TieredPricingQueryServiceImpl implements ITieredPricingQueryService
                 .collect(Collectors.toList());
 
         fullDto.setVideoDurations(videoDurations);
+
+        LambdaQueryWrapper<TieredPricingRateRule> rateRuleQueryWrapper = new LambdaQueryWrapper<>();
+        rateRuleQueryWrapper.eq(TieredPricingRateRule::getPricingId, pricingId);
+        rateRuleQueryWrapper.orderByDesc(TieredPricingRateRule::getPriority);
+        rateRuleQueryWrapper.orderByAsc(TieredPricingRateRule::getSortOrder);
+        List<TieredPricingRateRule> rateRules = tieredPricingRateRuleMapper.selectList(rateRuleQueryWrapper);
+        fullDto.setRateRules(rateRules);
         return fullDto;
     }
 

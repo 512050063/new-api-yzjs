@@ -72,6 +72,9 @@ public class TieredPricingCompareRowVo implements Serializable {
     @Schema(description = "全局视频时长档位数")
     private Integer globalDurationCount;
 
+    @Schema(description = "全局费率规则条数")
+    private Integer globalRateRuleCount;
+
     @Schema(description = "渠道定价ID，null=渠道缺失")
     private Long channelPricingId;
 
@@ -95,6 +98,9 @@ public class TieredPricingCompareRowVo implements Serializable {
 
     @Schema(description = "渠道视频时长档位数")
     private Integer channelDurationCount;
+
+    @Schema(description = "渠道费率规则条数")
+    private Integer channelRateRuleCount;
 
     @Schema(description = "按次单价差价(渠道-全局)")
     private BigDecimal priceDiff;

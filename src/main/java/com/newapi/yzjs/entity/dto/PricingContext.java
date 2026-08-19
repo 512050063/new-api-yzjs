@@ -11,6 +11,7 @@ import lombok.experimental.Accessors;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Date;
 
 @Schema(description = "计费上下文参数，用于阶梯定价计算")
 @Data
@@ -67,5 +68,14 @@ public class PricingContext implements Serializable {
 
     @Schema(description = "输出图片张数")
     private Long outputImageCount;
+
+    @Schema(description = "缓存写入 Token 数")
+    private Long cacheWriteTokens;
+
+    @Schema(description = "缓存读取 Token 数")
+    private Long cacheReadTokens;
+
+    @Schema(description = "计费时点（结算/请求时刻），null 时默认当前时间")
+    private Date requestTime;
 
 }

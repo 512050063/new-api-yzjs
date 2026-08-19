@@ -102,6 +102,9 @@ public class TieredPricingVo implements Serializable {
     @Schema(description = "时长档位列表")
     private List<TieredPricingDurationVo> durations;
 
+    @Schema(description = "费率规则列表")
+    private List<TieredPricingRateRuleVo> rateRules;
+
     @Schema(description = "定价范围: 0-全局阶梯, 1-渠道阶梯")
     private Integer pricingScope;
 

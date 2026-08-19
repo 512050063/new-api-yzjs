@@ -37,6 +37,14 @@ public class TieredPricingTier extends BaseEntity implements Serializable {
     @Schema(description = "单价 元/千Token")
     private BigDecimal unitPrice;
 
+    @TableField("cache_write_price")
+    @Schema(description = "缓存写入价格 元/千Token，null 表示未配置")
+    private BigDecimal cacheWritePrice;
+
+    @TableField("cache_read_price")
+    @Schema(description = "缓存读取价格 元/千Token，null 表示未配置")
+    private BigDecimal cacheReadPrice;
+
     @TableField("is_closed")
     @Schema(description = "是否闭区间: 0-左开右闭, 1-双闭")
     private Integer isClosed;

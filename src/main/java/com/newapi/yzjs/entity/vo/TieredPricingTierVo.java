@@ -44,6 +44,12 @@ public class TieredPricingTierVo implements Serializable {
     @Schema(description = "单价")
     private BigDecimal unitPrice;
 
+    @Schema(description = "缓存写入价格")
+    private BigDecimal cacheWritePrice;
+
+    @Schema(description = "缓存读取价格")
+    private BigDecimal cacheReadPrice;
+
     @Schema(description = "是否封顶")
     private Boolean isClosed;
 

@@ -844,4 +844,179 @@ class TieredPricingCalculatorTest {
 
         assertThat(result).isEqualByComparingTo(new BigDecimal("0.001020"));
     }
+
+    // ==================== 缓存写入/读取价格计费测试 ====================
+
+    /**
+     * 测试：缓存读取全命中
+     * <p>
+     * 场景：outputTokens=2000，cacheReadTokens=2000（全命中），
+     * inputTiers: unitPrice=0.5，outputTiers: unitPrice=0.6、cacheReadPrice=0.3。
+     * 预期：inputCost=1.0，outputCost（全命中用缓存读取价）=0.6，总计=1.6
+     * </p>
+     */
+    @Test
+    void calcTextModelCostWithCacheReadHit() {
+        TieredPricingTier inputTier = new TieredPricingTier();
+        inputTier.setMinTokens(0L);
+        inputTier.setMaxTokens(-1L);
+        inputTier.setUnitPrice(new BigDecimal("0.5"));
+
+        TieredPricingTier outputTier = new TieredPricingTier();
+        outputTier.setMinTokens(0L);
+        outputTier.setMaxTokens(-1L);
+        outputTier.setUnitPrice(new BigDecimal("0.6"));
+        outputTier.setCacheReadPrice(new BigDecimal("0.3"));
+
+        BigDecimal result = TieredPricingCalculator.calcTextModelCost(
+                2000, 2000,
+                Collections.singletonList(inputTier),
+                Collections.singletonList(outputTier),
+                true, 0, 2000);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.600000"));
+    }
+
+    /**
+     * 测试：缓存读取部分命中
+     * <p>
+     * 场景：outputTokens=3000，cacheReadTokens=1000（部分命中），
+     * inputTokens=1000，inputTiers: unitPrice=0.5，
+     * outputTiers: unitPrice=0.6、cacheReadPrice=0.3。
+     * 预期：missCost=1.2，hitCost=0.3，outputCost=1.5，inputCost=0.5，总计=2.0
+     * </p>
+     */
+    @Test
+    void calcTextModelCostWithCacheReadPartialHit() {
+        TieredPricingTier inputTier = new TieredPricingTier();
+        inputTier.setMinTokens(0L);
+        inputTier.setMaxTokens(-1L);
+        inputTier.setUnitPrice(new BigDecimal("0.5"));
+
+        TieredPricingTier outputTier = new TieredPricingTier();
+        outputTier.setMinTokens(0L);
+        outputTier.setMaxTokens(-1L);
+        outputTier.setUnitPrice(new BigDecimal("0.6"));
+        outputTier.setCacheReadPrice(new BigDecimal("0.3"));
+
+        BigDecimal result = TieredPricingCalculator.calcTextModelCost(
+                1000, 3000,
+                Collections.singletonList(inputTier),
+                Collections.singletonList(outputTier),
+                true, 0, 1000);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("2.000000"));
+    }
+
+    /**
+     * 测试：缓存写入计费
+     * <p>
+     * 场景：outputTokens=0，cacheWriteTokens=5000，
+     * outputTiers: unitPrice=0.6、cacheWritePrice=0.1。
+     * 预期：cacheWriteCost=0.5，outputCost=0，inputCost=0，总计=0.5
+     * </p>
+     */
+    @Test
+    void calcTextModelCostWithCacheWriteTokens() {
+        TieredPricingTier outputTier = new TieredPricingTier();
+        outputTier.setMinTokens(0L);
+        outputTier.setMaxTokens(-1L);
+        outputTier.setUnitPrice(new BigDecimal("0.6"));
+        outputTier.setCacheWritePrice(new BigDecimal("0.1"));
+
+        BigDecimal result = TieredPricingCalculator.calcTextModelCost(
+                0, 0,
+                Collections.emptyList(),
+                Collections.singletonList(outputTier),
+                true, 5000, 0);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("0.500000"));
+    }
+
+    /**
+     * 测试：缓存读取+写入同时存在
+     * <p>
+     * 场景：inputTokens=1000，outputTokens=2000，cacheWriteTokens=500，cacheReadTokens=1500，
+     * inputTiers: unitPrice=0.5；outputTiers: unitPrice=0.6，cacheReadPrice=0.3，cacheWritePrice=0.1。
+     * 预期：inputCost=0.5，missTokens=500，missCost=0.3，hitCost=0.45，outputCost=0.75，
+     * cacheWriteCost=0.05，总计=1.3
+     * </p>
+     */
+    @Test
+    void calcTextModelCostWithCacheBoth() {
+        TieredPricingTier inputTier = new TieredPricingTier();
+        inputTier.setMinTokens(0L);
+        inputTier.setMaxTokens(-1L);
+        inputTier.setUnitPrice(new BigDecimal("0.5"));
+
+        TieredPricingTier outputTier = new TieredPricingTier();
+        outputTier.setMinTokens(0L);
+        outputTier.setMaxTokens(-1L);
+        outputTier.setUnitPrice(new BigDecimal("0.6"));
+        outputTier.setCacheReadPrice(new BigDecimal("0.3"));
+        outputTier.setCacheWritePrice(new BigDecimal("0.1"));
+
+        BigDecimal result = TieredPricingCalculator.calcTextModelCost(
+                1000, 2000,
+                Collections.singletonList(inputTier),
+                Collections.singletonList(outputTier),
+                true, 500, 1500);
+
+        assertThat(result).isEqualByComparingTo(new BigDecimal("1.300000"));
+    }
+
+    /**
+     * 测试：缓存Token均为0时与原5参数版本结果一致
+     * <p>
+     * 场景：cacheWriteTokens=0，cacheReadTokens=0，
+     * 验证带缓存参数的版本在 cacheTokens 均为 0 时与原 5 参数版本结果一致。
+     * </p>
+     */
+    @Test
+    void calcTextModelCostWithZeroCacheTokens() {
+        List<TieredPricingTier> inputTiers = buildTokenTiers();
+        List<TieredPricingTier> outputTiers = buildSingleTier();
+
+        BigDecimal expected = TieredPricingCalculator.calcTextModelCost(12000, 8000, inputTiers, outputTiers, true);
+
+        BigDecimal result = TieredPricingCalculator.calcTextModelCost(12000, 8000, inputTiers, outputTiers, true, 0, 0);
+
+        assertThat(result).isEqualByComparingTo(expected);
+    }
+
+    /**
+     * 测试：缓存价格为null时缓存部分费用为0
+     * <p>
+     * 场景：outputTiers 的 cacheReadPrice=null、cacheWritePrice=null，
+     * cacheReadTokens=1000，cacheWriteTokens=500。
+     * 预期：缓存读取命中部分费用=0，缓存写入费用=0，只算基础输入+输出费用。
+     * </p>
+     */
+    @Test
+    void calcTextModelCostWithNullCachePricesOnTier() {
+        TieredPricingTier inputTier = new TieredPricingTier();
+        inputTier.setMinTokens(0L);
+        inputTier.setMaxTokens(-1L);
+        inputTier.setUnitPrice(new BigDecimal("0.5"));
+
+        TieredPricingTier outputTier = new TieredPricingTier();
+        outputTier.setMinTokens(0L);
+        outputTier.setMaxTokens(-1L);
+        outputTier.setUnitPrice(new BigDecimal("0.6"));
+        // cacheReadPrice 和 cacheWritePrice 均为 null
+
+        BigDecimal result = TieredPricingCalculator.calcTextModelCost(
+                2000, 3000,
+                Collections.singletonList(inputTier),
+                Collections.singletonList(outputTier),
+                true, 500, 1000);
+
+        // inputCost = 2000/1000*0.5 = 1.0
+        // missTokens = 3000 - 1000 = 2000, missCost = 2000/1000*0.6 = 1.2
+        // hitCost = 0 (cacheReadPrice is null)
+        // outputCost = 1.2
+        // cacheWriteCost = 0 (cacheWritePrice is null)
+        // total = 1.0 + 1.2 = 2.2
+        assertThat(result).isEqualByComparingTo(new BigDecimal("2.200000"));
+    }
 }

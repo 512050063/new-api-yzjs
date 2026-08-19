@@ -2,6 +2,7 @@ package com.newapi.yzjs.controller;
 
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.newapi.yzjs.relay.channel.ChannelRuntimeStateManager;
 import com.newapi.yzjs.relay.channel.ChannelSelector;
 import com.newapi.yzjs.relay.constant.RelayMode;
 import com.newapi.yzjs.service.IBillingService;
@@ -19,12 +20,14 @@ class RelayNewControllerMuxTest {
     private RelayNewController newController() {
         return new RelayNewController(
                 mock(ChannelSelector.class),
+                mock(ChannelRuntimeStateManager.class),
                 mock(IChannelService.class),
                 mock(IUserService.class),
                 mock(ITieredBillingService.class),
                 mock(IBillingService.class),
                 mock(ILogService.class)
         );
+
     }
 
     @Test

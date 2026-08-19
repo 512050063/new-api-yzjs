@@ -27,6 +27,8 @@ public class TextPricingStrategy implements PricingStrategy {
 
             long inputTokens = 0L;
             long outputTokens = 0L;
+            long cacheWriteTokens = 0L;
+            long cacheReadTokens = 0L;
 
             if (context != null) {
                 if (context.getInputTokens() != null) {
@@ -42,6 +44,13 @@ public class TextPricingStrategy implements PricingStrategy {
                         outputTokens = context.getOutputTokens();
                     }
                 }
+
+                if (context.getCacheWriteTokens() != null) {
+                    cacheWriteTokens = context.getCacheWriteTokens();
+                }
+                if (context.getCacheReadTokens() != null) {
+                    cacheReadTokens = context.getCacheReadTokens();
+                }
             }
 
             return TieredPricingCalculator.calcTextModelCost(
@@ -49,7 +58,9 @@ public class TextPricingStrategy implements PricingStrategy {
                     outputTokens,
                     pricingConfig.getInputTiers(),
                     pricingConfig.getOutputTiers(),
-                    isProgressive
+                    isProgressive,
+                    cacheWriteTokens,
+                    cacheReadTokens
             );
         } catch (Exception e) {
             log.error("文本模型计费计算异常", e);

@@ -3,6 +3,7 @@ package com.newapi.yzjs.entity.dto;
 
 import com.newapi.yzjs.entity.TieredPricing;
 import com.newapi.yzjs.entity.TieredPricingDuration;
+import com.newapi.yzjs.entity.TieredPricingRateRule;
 import com.newapi.yzjs.entity.TieredPricingResolution;
 import com.newapi.yzjs.entity.TieredPricingTier;
 import lombok.Data;
@@ -28,5 +29,7 @@ public class TieredPricingFullDto implements Serializable {
     private List<TieredPricingResolution> videoResolutions;
 
     private List<TieredPricingDuration> videoDurations;
+
+    private List<TieredPricingRateRule> rateRules;
 
 }

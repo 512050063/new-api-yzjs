@@ -1,6 +1,7 @@
 package com.newapi.yzjs.service.impl;
 
 import com.newapi.yzjs.entity.TieredPricing;
+import com.newapi.yzjs.entity.TieredPricingRateRule;
 import com.newapi.yzjs.entity.dto.PricingContext;
 import com.newapi.yzjs.entity.dto.TieredPricingFullDto;
 import com.newapi.yzjs.enums.ModelCategoryEnum;
@@ -9,12 +10,16 @@ import com.newapi.yzjs.service.ITieredBillingService;
 import com.newapi.yzjs.service.ITieredPricingQueryService;
 import com.newapi.yzjs.strategy.PricingStrategy;
 import com.newapi.yzjs.strategy.PricingStrategyFactory;
+import com.newapi.yzjs.util.RateRuleCalculator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Date;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -53,17 +58,27 @@ public class TieredBillingServiceImpl implements ITieredBillingService {
             TieredPricing pricing = pricingConfig.getPricing();
             PricingModeEnum pricingMode = PricingModeEnum.getByCode(pricing.getPricingMode());
 
+            // 计算费率系数（对所有计费模式生效）
+            List<TieredPricingRateRule> rateRules = pricingConfig.getRateRules();
+            Date settleTime = context != null ? context.getRequestTime() : null;
+            BigDecimal rateMultiplier = RateRuleCalculator.calcTotalMultiplier(rateRules, settleTime);
+
             if (pricingMode == PricingModeEnum.PER_CALL) {
                 BigDecimal perCallPrice = pricing.getPerCallPrice();
-                log.debug("模型[{}]渠道[{}]按次收费，单价: {}", modelName, channelId, perCallPrice);
-                return perCallPrice != null ? perCallPrice : BigDecimal.ZERO;
+                if (perCallPrice == null) perCallPrice = BigDecimal.ZERO;
+                BigDecimal finalCost = perCallPrice.multiply(rateMultiplier).setScale(6, RoundingMode.HALF_UP);
+                log.debug("模型[{}]渠道[{}]按次收费，单价: {}, 费率系数: {}, 最终费用: {}", modelName, channelId, perCallPrice, rateMultiplier, finalCost);
+                return finalCost;
             }
 
             ModelCategoryEnum modelCategory = resolveModelCategory(pricing, context);
             PricingStrategy strategy = pricingStrategyFactory.getStrategy(modelCategory);
             BigDecimal cost = strategy.calculateCost(pricingConfig, context);
 
-            log.debug("模型[{}]渠道[{}]阶梯计费计算完成，费用: {}, 模型分类: {}", modelName, channelId, cost, modelCategory);
+            // 应用费率系数
+            cost = cost.multiply(rateMultiplier).setScale(6, RoundingMode.HALF_UP);
+
+            log.debug("模型[{}]渠道[{}]阶梯计费计算完成，费用: {}, 费率系数: {}, 模型分类: {}", modelName, channelId, cost, rateMultiplier, modelCategory);
             return cost;
 
         } catch (Exception e) {

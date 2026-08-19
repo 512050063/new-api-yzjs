@@ -53,6 +53,9 @@ public class TieredPricingCompareDetailVo implements Serializable {
     @Schema(description = "视频时长档位对比三栏")
     private List<DurationDiff> durations;
 
+    @Schema(description = "费率规则对比三栏")
+    private List<RateRuleDiff> rateRules;
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -122,6 +125,27 @@ public class TieredPricingCompareDetailVo implements Serializable {
         private Long maxSeconds;
         private String globalMultiplier;
         private String channelMultiplier;
+        private String diffFlag;
+        private String deltaPct;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class RateRuleDiff implements Serializable {
+        @Serial
+        private static final long serialVersionUID = 1L;
+        private String ruleKey;
+        private String ruleType;
+        private String ruleTypeLabel;
+        private String ruleName;
+        private String spec;
+        private String globalMultiplier;
+        private String channelMultiplier;
+        private Integer globalPriority;
+        private Integer channelPriority;
+        private String globalStatus;
+        private String channelStatus;
         private String diffFlag;
         private String deltaPct;
     }

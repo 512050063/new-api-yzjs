@@ -12,10 +12,12 @@ import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.entity.TieredPricing;
 import com.newapi.yzjs.entity.TieredPricingDuration;
 import com.newapi.yzjs.entity.TieredPricingHistory;
+import com.newapi.yzjs.entity.TieredPricingRateRule;
 import com.newapi.yzjs.entity.TieredPricingResolution;
 import com.newapi.yzjs.entity.TieredPricingTier;
 import com.newapi.yzjs.entity.dto.TieredPricingDto;
 import com.newapi.yzjs.entity.dto.TieredPricingDurationDto;
+import com.newapi.yzjs.entity.dto.TieredPricingRateRuleDto;
 import com.newapi.yzjs.entity.dto.TieredPricingResolutionDto;
 import com.newapi.yzjs.entity.dto.TieredPricingTierDto;
 import com.newapi.yzjs.entity.qo.TieredPricingCompareQo;
@@ -25,12 +27,14 @@ import com.newapi.yzjs.entity.vo.TieredPricingCompareRowVo;
 import com.newapi.yzjs.entity.vo.TieredPricingCompareSummaryVo;
 import com.newapi.yzjs.entity.vo.TieredPricingDurationVo;
 import com.newapi.yzjs.entity.vo.TieredPricingHistoryVo;
+import com.newapi.yzjs.entity.vo.TieredPricingRateRuleVo;
 import com.newapi.yzjs.entity.vo.TieredPricingResolutionVo;
 import com.newapi.yzjs.entity.vo.TieredPricingTierVo;
 import com.newapi.yzjs.entity.vo.TieredPricingVo;
 import com.newapi.yzjs.mapper.TieredPricingDurationMapper;
 import com.newapi.yzjs.mapper.TieredPricingHistoryMapper;
 import com.newapi.yzjs.mapper.TieredPricingMapper;
+import com.newapi.yzjs.mapper.TieredPricingRateRuleMapper;
 import com.newapi.yzjs.mapper.TieredPricingResolutionMapper;
 import com.newapi.yzjs.mapper.TieredPricingTierMapper;
 import com.newapi.yzjs.service.IChannelService;
@@ -64,6 +68,9 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
 
     @Autowired
     private TieredPricingDurationMapper tieredPricingDurationMapper;
+
+    @Autowired
+    private TieredPricingRateRuleMapper tieredPricingRateRuleMapper;
 
     @Autowired
     private TieredPricingHistoryMapper tieredPricingHistoryMapper;
@@ -151,6 +158,15 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             }
             for (TieredPricingDuration duration : durationList) {
                 tieredPricingDurationMapper.insert(duration);
+            }
+        }
+
+        if (dto.getRateRules() != null && !dto.getRateRules().isEmpty()) {
+            for (TieredPricingRateRuleDto ruleDto : dto.getRateRules()) {
+                TieredPricingRateRule rule = new TieredPricingRateRule();
+                org.springframework.beans.BeanUtils.copyProperties(ruleDto, rule);
+                rule.setPricingId(pricingId);
+                tieredPricingRateRuleMapper.insert(rule);
             }
         }
 
@@ -306,6 +322,18 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             }
         }
 
+        if (dto.getRateRules() != null) {
+            tieredPricingRateRuleMapper.deleteByPricingId(dto.getId());
+
+            for (TieredPricingRateRuleDto ruleDto : dto.getRateRules()) {
+                TieredPricingRateRule rule = new TieredPricingRateRule();
+                org.springframework.beans.BeanUtils.copyProperties(ruleDto, rule);
+                rule.setPricingId(dto.getId());
+                rule.setId(null);
+                tieredPricingRateRuleMapper.insert(rule);
+            }
+        }
+
         TieredPricing updatedPricing = this.getById(dto.getId());
         TieredPricingVo newDetailVo = convertToDetailVo(updatedPricing);
 
@@ -363,6 +391,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         durationUpdateWrapper.eq(TieredPricingDuration::getPricingId, id);
         durationUpdateWrapper.set(TieredPricingDuration::getDeleted, 1);
         tieredPricingDurationMapper.update(null, durationUpdateWrapper);
+
+        tieredPricingRateRuleMapper.deleteByPricingId(id);
 
         return this.removeById(id);
     }
@@ -476,6 +506,13 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         List<TieredPricingDuration> durationList = tieredPricingDurationMapper.selectList(durationQueryWrapper);
         vo.setDurations(durationList.stream().map(this::convertToDurationVo).collect(Collectors.toList()));
 
+        LambdaQueryWrapper<TieredPricingRateRule> rateRuleQueryWrapper = new LambdaQueryWrapper<>();
+        rateRuleQueryWrapper.eq(TieredPricingRateRule::getPricingId, pricing.getId());
+        rateRuleQueryWrapper.orderByDesc(TieredPricingRateRule::getPriority);
+        rateRuleQueryWrapper.orderByAsc(TieredPricingRateRule::getSortOrder);
+        List<TieredPricingRateRule> rateRuleList = tieredPricingRateRuleMapper.selectList(rateRuleQueryWrapper);
+        vo.setRateRules(rateRuleList.stream().map(this::convertToRateRuleVo).collect(Collectors.toList()));
+
         return vo;
     }
 
@@ -503,6 +540,12 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         if (duration.getMaxSeconds() != null) {
             vo.setMaxSeconds(duration.getMaxSeconds().longValue());
         }
+        return vo;
+    }
+
+    private TieredPricingRateRuleVo convertToRateRuleVo(TieredPricingRateRule rule) {
+        TieredPricingRateRuleVo vo = new TieredPricingRateRuleVo();
+        org.springframework.beans.BeanUtils.copyProperties(rule, vo);
         return vo;
     }
 
@@ -661,6 +704,7 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         Map<Long, Integer> globalTierCountById = countTiersByPricingIds(globalPricingIds);
         Map<Long, Integer> globalResCountById = countResolutionsByPricingIds(globalPricingIds);
         Map<Long, Integer> globalDurCountById = countDurationsByPricingIds(globalPricingIds);
+        Map<Long, Integer> globalRuleCountById = countRateRulesByPricingIds(globalPricingIds);
 
         LambdaQueryWrapper<TieredPricing> channelWrapper = new LambdaQueryWrapper<>();
         channelWrapper.like(StringUtils.hasText(finalQo.getKeyword()) ,TieredPricing::getModelName, finalQo.getKeyword());
@@ -695,6 +739,7 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         Map<Long, Integer> channelTierCountById = countTiersByPricingIds(allChannelPricingIds);
         Map<Long, Integer> channelResCountById = countResolutionsByPricingIds(allChannelPricingIds);
         Map<Long, Integer> channelDurCountById = countDurationsByPricingIds(allChannelPricingIds);
+        Map<Long, Integer> channelRuleCountById = countRateRulesByPricingIds(allChannelPricingIds);
 
         Map<Long, String> channelNameMap = new java.util.HashMap<>();
         if (!involvedChannelIdSet.isEmpty()) {
@@ -717,8 +762,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
                    Long  chId = chentry.getKey();
                     channelP = chMap.get(chId);
                     allRows.add(buildCompareRow(chId, channelNameMap.get(chId), modelId, globalP, channelP,
-                            globalTierCountById, globalResCountById, globalDurCountById,
-                            channelTierCountById, channelResCountById, channelDurCountById));
+                            globalTierCountById, globalResCountById, globalDurCountById, globalRuleCountById,
+                            channelTierCountById, channelResCountById, channelDurCountById, channelRuleCountById));
                 }
             }
         }
@@ -732,8 +777,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
                 if (!involvedChannelIdSet.contains(chId)) continue;
                 TieredPricing channelP = ce.getValue();
                 allRows.add(buildCompareRow(chId, channelNameMap.get(chId), modelId, null, channelP,
-                        globalTierCountById, globalResCountById, globalDurCountById,
-                        channelTierCountById, channelResCountById, channelDurCountById));
+                        globalTierCountById, globalResCountById, globalDurCountById, globalRuleCountById,
+                        channelTierCountById, channelResCountById, channelDurCountById, channelRuleCountById));
             }
         }
 
@@ -822,8 +867,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
 
     private TieredPricingCompareRowVo buildCompareRow(Long channelId, String channelName, String modelId,
                                                        TieredPricing globalP, TieredPricing channelP,
-                                                       Map<Long, Integer> globalTierCountById, Map<Long, Integer> globalResCountById, Map<Long, Integer> globalDurCountById,
-                                                       Map<Long, Integer> channelTierCountById, Map<Long, Integer> channelResCountById, Map<Long, Integer> channelDurCountById) {
+                                                       Map<Long, Integer> globalTierCountById, Map<Long, Integer> globalResCountById, Map<Long, Integer> globalDurCountById, Map<Long, Integer> globalRuleCountById,
+                                                       Map<Long, Integer> channelTierCountById, Map<Long, Integer> channelResCountById, Map<Long, Integer> channelDurCountById, Map<Long, Integer> channelRuleCountById) {
         TieredPricingCompareRowVo row = new TieredPricingCompareRowVo();
         row.setChannelId(channelId);
         row.setChannelName(channelName != null ? channelName : "-");
@@ -843,6 +888,7 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             row.setGlobalTierCount(globalTierCountById.getOrDefault(globalP.getId(), 0));
             row.setGlobalResolutionCount(globalResCountById.getOrDefault(globalP.getId(), 0));
             row.setGlobalDurationCount(globalDurCountById.getOrDefault(globalP.getId(), 0));
+            row.setGlobalRateRuleCount(globalRuleCountById.getOrDefault(globalP.getId(), 0));
         }
         if (channelP != null) {
             if (row.getModelName() == null) row.setModelName(channelP.getModelName());
@@ -857,6 +903,7 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             row.setChannelTierCount(channelTierCountById.getOrDefault(channelP.getId(), 0));
             row.setChannelResolutionCount(channelResCountById.getOrDefault(channelP.getId(), 0));
             row.setChannelDurationCount(channelDurCountById.getOrDefault(channelP.getId(), 0));
+            row.setChannelRateRuleCount(channelRuleCountById.getOrDefault(channelP.getId(), 0));
         }
 
         java.math.BigDecimal gPrice = row.getGlobalPerCallPrice();
@@ -881,6 +928,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             int cRc = row.getChannelResolutionCount() == null ? 0 : row.getChannelResolutionCount();
             int gDc = row.getGlobalDurationCount() == null ? 0 : row.getGlobalDurationCount();
             int cDc = row.getChannelDurationCount() == null ? 0 : row.getChannelDurationCount();
+            int gRr = row.getGlobalRateRuleCount() == null ? 0 : row.getGlobalRateRuleCount();
+            int cRr = row.getChannelRateRuleCount() == null ? 0 : row.getChannelRateRuleCount();
 
             if (mainDiff) diffTags.add("主表不同");
             if (gTc != cTc) diffTags.add(gTc < cTc ? "新增tier" : "少tier");
@@ -889,8 +938,10 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             else if (gRc > 0) diffTags.add("res不同");
             if (gDc != cDc) diffTags.add(gDc < cDc ? "新增dur" : "少dur");
             else if (gDc > 0) diffTags.add("dur不同");
+            if (gRr != cRr) diffTags.add(gRr < cRr ? "新增rule" : "少rule");
+            else if (gRr > 0) diffTags.add("rule不同");
 
-            boolean identical = !mainDiff && (gTc == cTc) && (gRc == cRc) && (gDc == cDc)
+            boolean identical = !mainDiff && (gTc == cTc) && (gRc == cRc) && (gDc == cDc) && (gRr == cRr)
                     && Objects.equals(globalP.getPerCallPrice(), channelP.getPerCallPrice());
             row.setDiffStatus(identical ? "IDENTICAL" : "PARTIAL_DIFF");
         } else if (globalP != null) {
@@ -937,6 +988,11 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
                 } else if ("dur不同".equals(t) || "新增dur".equals(t) || "少dur".equals(t)) {
                     if (sb.length() > 0) sb.append("，");
                     sb.append("时长档");
+                } else if ("rule不同".equals(t) || "新增rule".equals(t) || "少rule".equals(t)) {
+                    if (sb.length() > 0) sb.append("，");
+                    Integer g = row.getGlobalRateRuleCount();
+                    Integer c = row.getChannelRateRuleCount();
+                    sb.append("费率规则").append(g == null ? 0 : g).append("vs").append(c == null ? 0 : c);
                 }
                 if (sb.length() >= 30) break;
             }
@@ -991,6 +1047,19 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         return result;
     }
 
+    private Map<Long, Integer> countRateRulesByPricingIds(List<Long> pricingIds) {
+        Map<Long, Integer> result = new java.util.HashMap<>();
+        if (pricingIds == null || pricingIds.isEmpty()) return result;
+        LambdaQueryWrapper<TieredPricingRateRule> w = new LambdaQueryWrapper<>();
+        w.eq(TieredPricingRateRule::getDeleted, 0);
+        w.in(TieredPricingRateRule::getPricingId, pricingIds);
+        List<TieredPricingRateRule> list = tieredPricingRateRuleMapper.selectList(w);
+        for (TieredPricingRateRule t : list) {
+            result.merge(t.getPricingId(), 1, Integer::sum);
+        }
+        return result;
+    }
+
     @Override
     public TieredPricingCompareDetailVo getCompareDetail(String modelId, Long channelId) {
         TieredPricing globalP = null;
@@ -1034,6 +1103,7 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         vo.setTierGroups(buildTierGroupDiffs(globalP, channelP));
         vo.setResolutions(buildResolutionDiffs(globalP, channelP));
         vo.setDurations(buildDurationDiffs(globalP, channelP));
+        vo.setRateRules(buildRateRuleDiffs(globalP, channelP));
         return vo;
     }
 
@@ -1309,6 +1379,91 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         w.eq(TieredPricingDuration::getDeleted, 0);
         w.eq(TieredPricingDuration::getPricingId, pricingId);
         return tieredPricingDurationMapper.selectList(w);
+    }
+
+    private List<TieredPricingCompareDetailVo.RateRuleDiff> buildRateRuleDiffs(TieredPricing g, TieredPricing c) {
+        List<TieredPricingRateRule> gList = g != null ? selectRateRules(g.getId()) : new ArrayList<>();
+        List<TieredPricingRateRule> cList = c != null ? selectRateRules(c.getId()) : new ArrayList<>();
+        Map<String, TieredPricingRateRule> gMap = new java.util.LinkedHashMap<>();
+        Map<String, TieredPricingRateRule> cMap = new java.util.LinkedHashMap<>();
+        for (TieredPricingRateRule r : gList) gMap.put(ruleKey(r), r);
+        for (TieredPricingRateRule r : cList) cMap.put(ruleKey(r), r);
+        Set<String> allKeys = new java.util.LinkedHashSet<>();
+        allKeys.addAll(gMap.keySet());
+        allKeys.addAll(cMap.keySet());
+        List<TieredPricingCompareDetailVo.RateRuleDiff> result = new ArrayList<>();
+        for (String k : allKeys) {
+            TieredPricingRateRule gr = gMap.get(k);
+            TieredPricingRateRule cr = cMap.get(k);
+            TieredPricingCompareDetailVo.RateRuleDiff d = new TieredPricingCompareDetailVo.RateRuleDiff();
+            d.setRuleKey(k);
+            String ruleType = gr != null ? gr.getRuleType() : (cr != null ? cr.getRuleType() : "");
+            d.setRuleType(ruleType);
+            d.setRuleTypeLabel(ruleTypeLabel(ruleType));
+            d.setRuleName(gr != null ? gr.getRuleName() : (cr != null ? cr.getRuleName() : null));
+            d.setSpec(formatRuleSpec(gr != null ? gr : cr));
+            d.setGlobalMultiplier(gr != null && gr.getRateMultiplier() != null ? gr.getRateMultiplier().toPlainString() : null);
+            d.setChannelMultiplier(cr != null && cr.getRateMultiplier() != null ? cr.getRateMultiplier().toPlainString() : null);
+            d.setGlobalPriority(gr != null ? gr.getPriority() : null);
+            d.setChannelPriority(cr != null ? cr.getPriority() : null);
+            d.setGlobalStatus(gr != null ? statusLabel(gr.getStatus()) : null);
+            d.setChannelStatus(cr != null ? statusLabel(cr.getStatus()) : null);
+            String flag;
+            if (gr != null && cr == null) flag = "LEFT";
+            else if (gr == null && cr != null) flag = "RIGHT";
+            else flag = Objects.equals(gr.getRateMultiplier(), cr.getRateMultiplier()) ? "=" : "≠";
+            d.setDiffFlag(flag);
+            if (gr != null && cr != null && gr.getRateMultiplier() != null && cr.getRateMultiplier() != null
+                    && gr.getRateMultiplier().compareTo(java.math.BigDecimal.ZERO) != 0) {
+                double pct = cr.getRateMultiplier().subtract(gr.getRateMultiplier()).divide(gr.getRateMultiplier(), 4, java.math.RoundingMode.HALF_UP).doubleValue() * 100;
+                String sign = pct >= 0 ? "+" : "";
+                d.setDeltaPct(sign + String.format("%.1f%%", pct));
+            }
+            result.add(d);
+        }
+        return result;
+    }
+
+    private String ruleKey(TieredPricingRateRule r) {
+        String range = "date_priority".equals(r.getRuleType()) || "date_regular".equals(r.getRuleType())
+                ? safeRange(r.getStartDate(), r.getEndDate())
+                : safeRange(r.getStartTime(), r.getEndTime());
+        return r.getRuleType() + "|" + range + "|" + (r.getRuleName() == null ? "" : r.getRuleName());
+    }
+
+    private String formatRuleSpec(TieredPricingRateRule r) {
+        if (r == null) return null;
+        return "date_priority".equals(r.getRuleType()) || "date_regular".equals(r.getRuleType())
+                ? safeRange(r.getStartDate(), r.getEndDate())
+                : safeRange(r.getStartTime(), r.getEndTime());
+    }
+
+    private String safeRange(String start, String end) {
+        if (start == null && end == null) return "";
+        if (start == null) return "~" + end;
+        if (end == null) return start + "~";
+        return start + " ~ " + end;
+    }
+
+    private String ruleTypeLabel(String ruleType) {
+        if ("time_slot".equals(ruleType)) return "时间段费率";
+        if ("date_priority".equals(ruleType)) return "特殊日期费率";
+        if ("date_regular".equals(ruleType)) return "常规日期费率";
+        return ruleType;
+    }
+
+    private String statusLabel(Integer status) {
+        if (status == null) return null;
+        return status == 1 ? "启用" : "停用";
+    }
+
+    private List<TieredPricingRateRule> selectRateRules(Long pricingId) {
+        LambdaQueryWrapper<TieredPricingRateRule> w = new LambdaQueryWrapper<>();
+        w.eq(TieredPricingRateRule::getDeleted, 0);
+        w.eq(TieredPricingRateRule::getPricingId, pricingId);
+        w.orderByDesc(TieredPricingRateRule::getPriority);
+        w.orderByAsc(TieredPricingRateRule::getSortOrder);
+        return tieredPricingRateRuleMapper.selectList(w);
     }
 
 }
