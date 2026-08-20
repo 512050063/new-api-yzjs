@@ -3,6 +3,7 @@ package com.newapi.yzjs.util;
 import com.newapi.yzjs.entity.TieredPricingDuration;
 import com.newapi.yzjs.entity.TieredPricingResolution;
 import com.newapi.yzjs.entity.TieredPricingTier;
+import com.newapi.yzjs.entity.dto.BillingDetailItem;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -1018,5 +1019,315 @@ class TieredPricingCalculatorTest {
         // cacheWriteCost = 0 (cacheWritePrice is null)
         // total = 1.0 + 1.2 = 2.2
         assertThat(result).isEqualByComparingTo(new BigDecimal("2.200000"));
+    }
+
+    // ==================== 计费明细 build*ModelCostItems 系列测试（Task 7.1） ====================
+
+    /**
+     * 测试：文本模型明细 - 分段累进模式，行数、金额与calc一致
+     * <p>
+     * 输入 12000 tokens 按 buildTokenTiers 分段累进应生成 3 行明细；
+     * 输出 8000 tokens 按 buildSingleTier 单档应生成 1 行明细，共 4 行。
+     * sum(items.amount) 与 calcTextModelCost 结果一致（4.7 + 4.8 = 9.5）。
+     * </p>
+     */
+    @Test
+    void buildTextModelCostItems_progressive_matchesCalcAndRowCount() {
+        List<BillingDetailItem> items = TieredPricingCalculator.buildTextModelCostItems(
+                12000, 8000, buildTokenTiers(), buildSingleTier(), true, 0, 0);
+
+        assertThat(items).hasSize(4);
+        // 输入明细行：分段累进跨三档
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("文本输入")).hasSize(3);
+        // 输出明细行：单档
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("文本输出")).hasSize(1);
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcTextModelCost(12000, 8000, buildTokenTiers(), buildSingleTier(), true, 0, 0);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+        assertThat(sum).isEqualByComparingTo(new BigDecimal("9.500000"));
+    }
+
+    /**
+     * 测试：文本模型明细 - 全额阶梯模式
+     * <p>
+     * 全额模式输入各行均只生成一行明细（输入 1 行 + 输出 1 行），
+     * sum(items.amount) 与 calcTextModelCost 结果一致。
+     * </p>
+     */
+    @Test
+    void buildTextModelCostItems_flat_matchesCalc() {
+        List<BillingDetailItem> items = TieredPricingCalculator.buildTextModelCostItems(
+                12000, 8000, buildTokenTiers(), buildSingleTier(), false, 0, 0);
+
+        assertThat(items).hasSize(2);
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcTextModelCost(12000, 8000, buildTokenTiers(), buildSingleTier(), false, 0, 0);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+    }
+
+    /**
+     * 测试：文本模型明细 - 缓存读取全命中时输出拆分
+     * <p>
+     * outputTiers 配置 cacheReadPrice=0.3，cacheReadTokens=2000 全命中输出，
+     * 输出部分生成"缓存读取"行（不再生成"文本输出"未命中行），
+     * sum(items.amount) 与 calcTextModelCost(..., 0, 2000) 一致（1.0 + 0.6 = 1.6）。
+     * </p>
+     */
+    @Test
+    void buildTextModelCostItems_cacheReadHit_splitsOutput() {
+        TieredPricingTier inputTier = new TieredPricingTier();
+        inputTier.setMinTokens(0L);
+        inputTier.setMaxTokens(-1L);
+        inputTier.setUnitPrice(new BigDecimal("0.5"));
+
+        TieredPricingTier outputTier = new TieredPricingTier();
+        outputTier.setMinTokens(0L);
+        outputTier.setMaxTokens(-1L);
+        outputTier.setUnitPrice(new BigDecimal("0.6"));
+        outputTier.setCacheReadPrice(new BigDecimal("0.3"));
+
+        List<BillingDetailItem> items = TieredPricingCalculator.buildTextModelCostItems(
+                2000, 2000,
+                Collections.singletonList(inputTier),
+                Collections.singletonList(outputTier),
+                true, 0, 2000);
+
+        // 输入 1 行 + 缓存读取 1 行（无"文本输出"未命中行）
+        assertThat(items).hasSize(2);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("文本输入")).hasSize(1);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("缓存读取")).hasSize(1);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("文本输出")).isEmpty();
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcTextModelCost(
+                2000, 2000,
+                Collections.singletonList(inputTier),
+                Collections.singletonList(outputTier),
+                true, 0, 2000);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+        assertThat(sum).isEqualByComparingTo(new BigDecimal("1.600000"));
+    }
+
+    /**
+     * 测试：语音模型明细 - 行数与calc一致
+     * <p>
+     * 输入 2000 tokens（分段累进跨两档 → 2 行）+ 输出 65 秒（跨三档 → 3 行）= 5 行，
+     * sum(items.amount) 与 calcVoiceModelCost 一致。
+     * </p>
+     */
+    @Test
+    void buildVoiceModelCostItems_matchesCalcAndRowCount() {
+        List<BillingDetailItem> items = TieredPricingCalculator.buildVoiceModelCostItems(
+                2000, 65, buildTokenTiers(), buildVoiceOutputTiers(), true);
+
+        assertThat(items).hasSize(5);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("文本输入")).hasSize(2);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("音频输出")).hasSize(3);
+        // 音频输出按秒计价，usage 应带单位"s"
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("音频输出"))
+                .allSatisfy(item -> assertThat(item.getUsage()).endsWith(" s"));
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcVoiceModelCost(2000, 65, buildTokenTiers(), buildVoiceOutputTiers(), true);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+        assertThat(sum).isEqualByComparingTo(new BigDecimal("6.150000"));
+    }
+
+    /**
+     * 测试：图片模型明细 - 分段累进 + 分辨率溢价
+     * <p>
+     * 输入 12000 tokens（跨三档 → 3 行）+ 输出 8000 tokens base（1 行）+
+     * 分辨率系数 1.8 溢价行（1 行，unitPrice=null、coefficient=1.8）= 5 行。
+     * sum(items.amount) 与 calcImageModelCost 一致（4.7 + 4.8×1.8 = 13.34）。
+     * </p>
+     */
+    @Test
+    void buildImageModelCostItems_matchesCalcAndPremiumRow() {
+        List<BillingDetailItem> items = TieredPricingCalculator.buildImageModelCostItems(
+                12000, 8000, 0L, 0L,
+                null, 1L, "2K",
+                null, buildTokenTiers(), buildSingleTier(),
+                new BigDecimal("1.8"), true);
+
+        // 输入 3 行 + 输出 1 行 + 分辨率溢价 1 行
+        assertThat(items).hasSize(5);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("文本输入")).hasSize(3);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("图片输出") && !item.getFeeType().contains("溢价")).hasSize(1);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("图片分辨率溢价")).hasSize(1);
+
+        BillingDetailItem premium = items.stream()
+                .filter(item -> item.getFeeType().startsWith("图片分辨率溢价"))
+                .findFirst().orElseThrow();
+        assertThat(premium.getSourceId()).isEqualTo("res-1");
+        assertThat(premium.getUnitPrice()).isNull();
+        assertThat(premium.getCoefficient()).isEqualByComparingTo(new BigDecimal("1.8"));
+        // 溢价行金额 = base 输出金额 × (1.8-1) = 4.8×0.8 = 3.84
+        assertThat(premium.getAmount()).isEqualByComparingTo(new BigDecimal("3.840000"));
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcImageModelCost(
+                12000, 8000, buildTokenTiers(), buildSingleTier(), new BigDecimal("1.8"), true);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+        assertThat(sum).isEqualByComparingTo(new BigDecimal("13.340000"));
+    }
+
+    /**
+     * 测试：图片模型明细 - 按张计价模式
+     * <p>
+     * resolutionPricePerImage=0.08、outputImageCount=4 时输出仅打一行"图片输出按张"
+     * （sourceId=res-?、usage=4 张、amount=0.32），不含 base 输出行与溢价行。
+     * </p>
+     */
+    @Test
+    void buildImageModelCostItems_perImageMode_singleOutputRow() {
+        List<BillingDetailItem> items = TieredPricingCalculator.buildImageModelCostItems(
+                1000, 1, 0L, 4L,
+                new BigDecimal("0.08"), null, "2K",
+                null, buildImageInputSingleTier(), buildImageOutputSingleTier(),
+                BigDecimal.ONE, true);
+
+        // 文本输入按张价模式的输入 1000 tokens 为 1 行 + 图片输出按张 1 行
+        assertThat(items).hasSize(2);
+
+        BillingDetailItem imageOutput = items.stream()
+                .filter(item -> item.getFeeType().startsWith("图片输出按张"))
+                .findFirst().orElseThrow();
+        assertThat(imageOutput.getSourceId()).isEqualTo("res-?");
+        assertThat(imageOutput.getUsage()).isEqualTo("4 张");
+        assertThat(imageOutput.getUnitPrice()).isEqualByComparingTo(new BigDecimal("0.08"));
+        assertThat(imageOutput.getCoefficient()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(imageOutput.getAmount()).isEqualByComparingTo(new BigDecimal("0.320000"));
+
+        // 不生成"图片输出"base 行与"图片分辨率溢价"行
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("图片输出") && !item.getFeeType().contains("按张")).isEmpty();
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("图片分辨率溢价")).isEmpty();
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcImageModelCost(
+                1000, 1, 4L, new BigDecimal("0.08"),
+                buildImageInputSingleTier(), buildImageOutputSingleTier(),
+                BigDecimal.ONE, true);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+        assertThat(sum).isEqualByComparingTo(new BigDecimal("0.321000"));
+    }
+
+    /**
+     * 测试：视频模型明细 - 时长系数 0.5 + 分辨率系数 2.0 级联
+     * <p>
+     * 输入 5000 tokens（跨两档 → 2 行）+ 视频输出 base（1 行）+
+     * 时长溢价行（1 行，amount 为负：base×(0.5-1)）+
+     * 分辨率溢价行（1 行，amount = base×0.5×(2-1)）= 5 行。
+     * sum(items.amount) 与 calcVideoModelCost 一致（含负金额行求和）。
+     * </p>
+     */
+    @Test
+    void buildVideoModelCostItems_matchesCalcWithMultipliers() {
+        List<BillingDetailItem> items = TieredPricingCalculator.buildVideoModelCostItems(
+                5000, 3000, 120,
+                buildTokenTiers(), buildSingleTier(),
+                new BigDecimal("0.5"), 1L, 0, 120,
+                new BigDecimal("2.0"), 2L, "1080p", true);
+
+        assertThat(items).hasSize(5);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("文本输入")).hasSize(2);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("视频输出") && !item.getFeeType().contains("溢价")).hasSize(1);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("视频时长溢价")).hasSize(1);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("视频分辨率溢价")).hasSize(1);
+
+        BillingDetailItem durationPremium = items.stream()
+                .filter(item -> item.getFeeType().startsWith("视频时长溢价"))
+                .findFirst().orElseThrow();
+        assertThat(durationPremium.getSourceId()).isEqualTo("duration-1");
+        assertThat(durationPremium.getUsage()).isNull();
+        assertThat(durationPremium.getCoefficient()).isEqualByComparingTo(new BigDecimal("0.5"));
+        // 时长系数 0.5 时溢价行金额为负：base×(0.5-1)
+        assertThat(durationPremium.getAmount().signum()).isNegative();
+
+        BillingDetailItem resolutionPremium = items.stream()
+                .filter(item -> item.getFeeType().startsWith("视频分辨率溢价"))
+                .findFirst().orElseThrow();
+        assertThat(resolutionPremium.getSourceId()).isEqualTo("res-2");
+        assertThat(resolutionPremium.getCoefficient()).isEqualByComparingTo(new BigDecimal("2.0"));
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcVideoModelCost(
+                5000, 3000, 120, buildTokenTiers(), buildSingleTier(),
+                new BigDecimal("0.5"), new BigDecimal("2.0"), true);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+    }
+
+    /**
+     * 测试：视频模型明细 - 无非1系数时无溢价行
+     * <p>
+     * 时长系数与分辨率系数均为 1.0（或不传）时，仅生成输入 + 视频输出 base 行，
+     * sum(items.amount) 与 calcVideoModelCost 一致。
+     * </p>
+     */
+    @Test
+    void buildVideoModelCostItems_noPremiums_baseOnly() {
+        List<BillingDetailItem> items = TieredPricingCalculator.buildVideoModelCostItems(
+                5000, 3000, 120,
+                buildTokenTiers(), buildSingleTier(),
+                BigDecimal.ONE, null, null, null,
+                BigDecimal.ONE, null, null, true);
+
+        assertThat(items).hasSize(3);
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("视频时长溢价")).isEmpty();
+        assertThat(items).filteredOn(item -> item.getFeeType().startsWith("视频分辨率溢价")).isEmpty();
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcVideoModelCost(
+                5000, 3000, 120, buildTokenTiers(), buildSingleTier(),
+                BigDecimal.ONE, BigDecimal.ONE, true);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+    }
+
+    /**
+     * 测试：向量模型明细 - 仅输入计费
+     * <p>
+     * 输入 2000 tokens 分段累进跨两档 → 2 行明细，前缀"向量输入"，
+     * sum(items.amount) 与 calcEmbeddingModelCost 一致。
+     * </p>
+     */
+    @Test
+    void buildEmbeddingModelCostItems_matchesCalcAndRowCount() {
+        List<BillingDetailItem> items = TieredPricingCalculator.buildEmbeddingModelCostItems(2000, buildTokenTiers(), true);
+
+        assertThat(items).hasSize(2);
+        assertThat(items).allSatisfy(item -> assertThat(item.getFeeType()).startsWith("向量输入"));
+
+        BigDecimal sum = items.stream()
+                .map(BillingDetailItem::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expected = TieredPricingCalculator.calcEmbeddingModelCost(2000, buildTokenTiers(), true);
+
+        assertThat(sum).isEqualByComparingTo(expected);
+        assertThat(sum).isEqualByComparingTo(expected.setScale(6, java.math.RoundingMode.HALF_UP));
     }
 }

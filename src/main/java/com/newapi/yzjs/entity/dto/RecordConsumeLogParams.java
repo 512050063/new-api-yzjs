@@ -28,6 +28,9 @@ public class RecordConsumeLogParams implements Serializable {
     @Schema(description = "完成词token数")
     private Integer completionTokens;
 
+    @Schema(description = "缓存读取token数")
+    private Long cacheReadTokens;
+
     @Schema(description = "模型名称")
     private String modelName;
 

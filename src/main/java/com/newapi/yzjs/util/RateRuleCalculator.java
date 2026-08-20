@@ -1,12 +1,14 @@
 package com.newapi.yzjs.util;
 
 import com.newapi.yzjs.entity.TieredPricingRateRule;
+import com.newapi.yzjs.entity.dto.RateRuleMultiplierDetail;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
@@ -46,16 +48,47 @@ public class RateRuleCalculator {
 
     /**
      * 计算费率规则总系数
+     * <p>
+     * 委托 {@link #calcMultiplierDetail} 计算，仅返回其中的组合系数 multiplier，
+     * 行为与历史实现完全一致（全程 BigDecimal、保留 6 位小数、异常降级返回 1.0）。
+     * </p>
      *
      * @param rules      所有费率规则（包含停用的，方法内部过滤 status=1）
      * @param settleTime 结算时间，null 时用当前时间
      * @return 总费率系数
      */
     public static BigDecimal calcTotalMultiplier(List<TieredPricingRateRule> rules, Date settleTime) {
+        return calcMultiplierDetail(rules, settleTime).getMultiplier();
+    }
+
+    /**
+     * 计算费率规则组合系数与实际参与组合的命中规则明细
+     * <p>
+     * 与 {@link #calcTotalMultiplier}（历史实现）使用完全相同的命中判定逻辑：
+     * <ul>
+     *   <li>过滤 status=1 启用规则；settleTime 为 null 时使用当前时间</li>
+     *   <li>date_priority 命中时，取 priority 最大（相同取 sortOrder 最小）的一条，
+     *       appliedRules 仅含该条，multiplier 即该条 rateMultiplier</li>
+     *   <li>否则取命中的 date_regular 最优与 time_slot 最优各至多一条（均未命中则为空），
+     *       appliedRules 顺序为 [date_regular, time_slot]，multiplier 为这些规则
+     *       rateMultiplier 的乘积（rateMultiplier 为 null 的规则按 1.0 处理，不参与相乘）</li>
+     *   <li>无命中时 multiplier 为 1.0、appliedRules 为空列表</li>
+     *   <li>结果均保留 6 位小数，四舍五入（HALF_UP）</li>
+     * </ul>
+     * </p>
+     *
+     * @param rules      所有费率规则（包含停用的，方法内部过滤 status=1）
+     * @param settleTime 结算时间，null 时用当前时间
+     * @return 组合系数与命中规则明细；null/空/异常时 multiplier=1.0、appliedRules 为空列表
+     */
+    public static RateRuleMultiplierDetail calcMultiplierDetail(List<TieredPricingRateRule> rules, Date settleTime) {
         try {
-            // 防御：rules 为 null 或空，返回 1.0
+            // 防御：rules 为 null 或空，返回 multiplier=1.0、空列表
             if (rules == null || rules.isEmpty()) {
-                return BigDecimal.ONE;
+                return RateRuleMultiplierDetail.builder()
+                        .multiplier(BigDecimal.ONE)
+                        .appliedRules(Collections.emptyList())
+                        .build();
             }
 
             // settleTime 为 null 时用当前时间
@@ -73,7 +106,10 @@ public class RateRuleCalculator {
                 }
             }
             if (enabledRules.isEmpty()) {
-                return BigDecimal.ONE;
+                return RateRuleMultiplierDetail.builder()
+                        .multiplier(BigDecimal.ONE)
+                        .appliedRules(Collections.emptyList())
+                        .build();
             }
 
             // 2. 收集 date_priority 命中规则
@@ -84,41 +120,69 @@ public class RateRuleCalculator {
                 }
             }
 
-            // 3. 如果有 date_priority 命中，取 priority 最大（相同取 sortOrder 最小）的一条，直接返回其 rateMultiplier
+            // 3. 如果有 date_priority 命中，取最优一条，appliedRules 仅含该条，multiplier 即其 rateMultiplier
             if (!hitDatePriority.isEmpty()) {
                 TieredPricingRateRule best = pickBest(hitDatePriority);
-                return best.getRateMultiplier() != null ? best.getRateMultiplier() : BigDecimal.ONE;
+                BigDecimal multiplier = best.getRateMultiplier() != null ? best.getRateMultiplier() : BigDecimal.ONE;
+                return RateRuleMultiplierDetail.builder()
+                        .multiplier(multiplier.setScale(SCALE, ROUNDING_MODE))
+                        .appliedRules(Collections.singletonList(toAppliedRateRule(best)))
+                        .build();
             }
 
-            // 4. 否则分别计算 dateRegularMp 和 timeSlotMp
+            // 4. 否则收集命中的 date_regular 最优与 time_slot 最优各至多一条，顺序 [date_regular, time_slot]
 
-            // dateRegularMp：找命中且 priority 最高的 date_regular，未命中返回 1.0
-            BigDecimal dateRegularMp = BigDecimal.ONE;
+            List<RateRuleMultiplierDetail.AppliedRateRule> appliedRules = new ArrayList<>();
+            BigDecimal multiplier = BigDecimal.ONE;
+
+            // dateRegularMp：找命中且 priority 最高的 date_regular，未命中跳过
             List<TieredPricingRateRule> hitDateRegular = filterHit(enabledRules, "date_regular", todayMMdd, nowHHmm);
             if (!hitDateRegular.isEmpty()) {
                 TieredPricingRateRule best = pickBest(hitDateRegular);
+                appliedRules.add(toAppliedRateRule(best));
                 if (best.getRateMultiplier() != null) {
-                    dateRegularMp = best.getRateMultiplier();
+                    multiplier = multiplier.multiply(best.getRateMultiplier());
                 }
             }
 
-            // timeSlotMp：找命中且 priority 最高的 time_slot，未命中返回 1.0
-            BigDecimal timeSlotMp = BigDecimal.ONE;
+            // timeSlotMp：找命中且 priority 最高的 time_slot，未命中跳过
             List<TieredPricingRateRule> hitTimeSlot = filterHit(enabledRules, "time_slot", todayMMdd, nowHHmm);
             if (!hitTimeSlot.isEmpty()) {
                 TieredPricingRateRule best = pickBest(hitTimeSlot);
+                appliedRules.add(toAppliedRateRule(best));
                 if (best.getRateMultiplier() != null) {
-                    timeSlotMp = best.getRateMultiplier();
+                    multiplier = multiplier.multiply(best.getRateMultiplier());
                 }
             }
 
-            // 5. 返回 dateRegularMp × timeSlotMp
-            return dateRegularMp.multiply(timeSlotMp).setScale(SCALE, ROUNDING_MODE);
+            // 5. 返回 multiplier，全程保留 6 位小数
+            return RateRuleMultiplierDetail.builder()
+                    .multiplier(multiplier.setScale(SCALE, ROUNDING_MODE))
+                    .appliedRules(appliedRules)
+                    .build();
 
         } catch (Exception e) {
-            log.error("计算费率规则总系数异常", e);
-            return BigDecimal.ONE;
+            log.error("计算费率规则组合系数明细异常", e);
+            return RateRuleMultiplierDetail.builder()
+                    .multiplier(BigDecimal.ONE)
+                    .appliedRules(Collections.emptyList())
+                    .build();
         }
+    }
+
+    /**
+     * 将费率规则实体转换为命中规则明细行
+     *
+     * @param rule 费率规则
+     * @return 明细行
+     */
+    private static RateRuleMultiplierDetail.AppliedRateRule toAppliedRateRule(TieredPricingRateRule rule) {
+        return RateRuleMultiplierDetail.AppliedRateRule.builder()
+                .id(rule.getId())
+                .ruleName(rule.getRuleName())
+                .ruleType(rule.getRuleType())
+                .rateMultiplier(rule.getRateMultiplier())
+                .build();
     }
 
     /**

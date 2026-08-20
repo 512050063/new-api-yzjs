@@ -63,6 +63,10 @@ public class Log implements Serializable {
     @Schema(description = "完成词Token数")
     private Integer completionTokens;
 
+    @TableField("cache_read_tokens")
+    @Schema(description = "缓存读取Token数")
+    private Long cacheReadTokens;
+
     @TableField("use_time")
     @Schema(description = "使用时间")
     private Integer useTime;

@@ -55,6 +55,9 @@ public class LogVo implements Serializable {
     @Schema(description = "完成词token数")
     private Integer completionTokens;
 
+    @Schema(description = "缓存读取token数")
+    private Long cacheReadTokens;
+
     @Schema(description = "使用时间")
     private Integer useTime;
 

@@ -161,6 +161,7 @@ CREATE TABLE `logs`  (
   `quota` decimal(9, 7) NULL DEFAULT 0.0000000,
   `prompt_tokens` bigint(20) NULL DEFAULT 0,
   `completion_tokens` bigint(20) NULL DEFAULT 0,
+  `cache_read_tokens` bigint(20) NULL DEFAULT 0 COMMENT '缓存读取Token',
   `use_time` bigint(20) NULL DEFAULT 0,
   `is_stream` tinyint(1) NULL DEFAULT NULL,
   `channel_id` bigint(20) NULL DEFAULT NULL,

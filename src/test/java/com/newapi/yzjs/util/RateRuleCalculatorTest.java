@@ -1,6 +1,7 @@
 package com.newapi.yzjs.util;
 
 import com.newapi.yzjs.entity.TieredPricingRateRule;
+import com.newapi.yzjs.entity.dto.RateRuleMultiplierDetail;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -391,5 +392,109 @@ class RateRuleCalculatorTest {
                 dateRegular("06-01", "09-30", new BigDecimal("1.1"), 0, 0),
                 timeSlot("09:00", "17:00", new BigDecimal("2.0"), 0, 0)
         );
+    }
+
+    // ==================== calcMultiplierDetail 明细测试（Task 7.2） ====================
+
+    @Test
+    void calcMultiplierDetail_singleTimeSlotHit_returnsRuleDetail() {
+        TieredPricingRateRule slot = timeSlot("07:00", "11:30", new BigDecimal("2.0"), 0, 0);
+        slot.setRuleName("早高峰加价");
+        slot.setId(100L);
+
+        RateRuleMultiplierDetail detail = RateRuleCalculator.calcMultiplierDetail(
+                Collections.singletonList(slot), parseDateTime("08-10 09:00"));
+
+        assertThat(detail.getMultiplier()).isEqualByComparingTo(new BigDecimal("2.0"));
+        assertThat(detail.getAppliedRules()).hasSize(1);
+
+        RateRuleMultiplierDetail.AppliedRateRule applied = detail.getAppliedRules().get(0);
+        assertThat(applied.getId()).isEqualTo(100L);
+        assertThat(applied.getRuleName()).isEqualTo("早高峰加价");
+        assertThat(applied.getRuleType()).isEqualTo("time_slot");
+        assertThat(applied.getRateMultiplier()).isEqualByComparingTo(new BigDecimal("2.0"));
+    }
+
+    @Test
+    void calcMultiplierDetail_singleDatePriorityHit_returnsRuleDetail() {
+        TieredPricingRateRule priority = datePriority("10-01", "10-07", new BigDecimal("0.8"), 5, 0);
+        priority.setId(200L);
+
+        RateRuleMultiplierDetail detail = RateRuleCalculator.calcMultiplierDetail(
+                Collections.singletonList(priority), parseDateTime("10-02 09:00"));
+
+        assertThat(detail.getMultiplier()).isEqualByComparingTo(new BigDecimal("0.8"));
+        assertThat(detail.getAppliedRules()).hasSize(1);
+        assertThat(detail.getAppliedRules().get(0).getId()).isEqualTo(200L);
+        assertThat(detail.getAppliedRules().get(0).getRuleType()).isEqualTo("date_priority");
+        assertThat(detail.getAppliedRules().get(0).getRateMultiplier()).isEqualByComparingTo(new BigDecimal("0.8"));
+    }
+
+    @Test
+    void calcMultiplierDetail_dateRegularAndTimeSlot_appliedRulesInOrder() {
+        TieredPricingRateRule dateRegular = dateRegular("06-01", "09-30", new BigDecimal("1.1"), 0, 0);
+        TieredPricingRateRule timeSlot = timeSlot("07:00", "11:30", new BigDecimal("2.0"), 0, 0);
+        dateRegular.setId(1L);
+        timeSlot.setId(2L);
+
+        RateRuleMultiplierDetail detail = RateRuleCalculator.calcMultiplierDetail(
+                Arrays.asList(dateRegular, timeSlot), parseDateTime("08-10 09:00"));
+
+        // 1.1 × 2.0 = 2.2
+        assertThat(detail.getMultiplier()).isEqualByComparingTo(new BigDecimal("2.200000"));
+        // appliedRules 顺序固定为 [date_regular, time_slot]
+        assertThat(detail.getAppliedRules()).hasSize(2);
+        assertThat(detail.getAppliedRules()).extracting(RateRuleMultiplierDetail.AppliedRateRule::getRuleType)
+                .containsExactly("date_regular", "time_slot");
+        assertThat(detail.getAppliedRules()).extracting(RateRuleMultiplierDetail.AppliedRateRule::getId)
+                .containsExactly(1L, 2L);
+        assertThat(detail.getAppliedRules()).extracting(RateRuleMultiplierDetail.AppliedRateRule::getRateMultiplier)
+                .extracting(BigDecimal::toPlainString)
+                .containsExactly("1.1", "2.0");
+    }
+
+    @Test
+    void calcMultiplierDetail_datePriorityOverrides_appliedRulesOnlyPriority() {
+        TieredPricingRateRule priority = datePriority("10-01", "10-07", new BigDecimal("0.8"), 0, 0);
+        TieredPricingRateRule timeSlot = timeSlot("07:00", "11:30", new BigDecimal("2.0"), 0, 0);
+        priority.setId(1L);
+        timeSlot.setId(2L);
+
+        RateRuleMultiplierDetail detail = RateRuleCalculator.calcMultiplierDetail(
+                Arrays.asList(priority, timeSlot), parseDateTime("10-02 09:00"));
+
+        // date_priority 命中即直接返回，不乘 time_slot
+        assertThat(detail.getMultiplier()).isEqualByComparingTo(new BigDecimal("0.8"));
+        assertThat(detail.getAppliedRules()).hasSize(1);
+        assertThat(detail.getAppliedRules().get(0).getRuleType()).isEqualTo("date_priority");
+        assertThat(detail.getAppliedRules().get(0).getId()).isEqualTo(1L);
+    }
+
+    @Test
+    void calcMultiplierDetail_noHit_multiplierOneAndEmptyRules() {
+        List<TieredPricingRateRule> rules = Arrays.asList(
+                datePriority("10-01", "10-07", new BigDecimal("0.8"), 0, 0),
+                timeSlot("07:00", "11:30", new BigDecimal("2.0"), 0, 0)
+        );
+        // 请求时间 03-15 20:00 均不命中
+        RateRuleMultiplierDetail detail = RateRuleCalculator.calcMultiplierDetail(
+                rules, parseDateTime("03-15 20:00"));
+
+        assertThat(detail.getMultiplier()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(detail.getAppliedRules()).isEmpty();
+    }
+
+    @Test
+    void calcMultiplierDetail_noRightHandMatch_dayOnly() {
+        // date_regular 命中但 time_slot 未命中 → 只应用 date_regular
+        TieredPricingRateRule dateRegular = dateRegular("06-01", "09-30", new BigDecimal("1.1"), 0, 0);
+        TieredPricingRateRule timeSlot = timeSlot("07:00", "08:00", new BigDecimal("2.0"), 0, 0);
+
+        RateRuleMultiplierDetail detail = RateRuleCalculator.calcMultiplierDetail(
+                Arrays.asList(dateRegular, timeSlot), parseDateTime("08-10 20:00"));
+
+        assertThat(detail.getMultiplier()).isEqualByComparingTo(new BigDecimal("1.1"));
+        assertThat(detail.getAppliedRules()).hasSize(1);
+        assertThat(detail.getAppliedRules().get(0).getRuleType()).isEqualTo("date_regular");
     }
 }

@@ -11,6 +11,8 @@ import com.newapi.yzjs.dto.openai.Usage;
 import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.entity.Log;
 import com.newapi.yzjs.entity.User;
+import com.newapi.yzjs.entity.dto.BillingBreakdown;
+import com.newapi.yzjs.entity.dto.BillingDetailItem;
 import com.newapi.yzjs.entity.dto.OpenAIModelsResponse;
 import com.newapi.yzjs.entity.dto.PricingContext;
 import com.newapi.yzjs.enums.ModelCategoryEnum;
@@ -810,6 +812,7 @@ public class RelayNewController {
             }
             logRecord.setPromptTokens(actualUsage.getPromptTokens());
             logRecord.setCompletionTokens(actualUsage.getCompletionTokens());
+            logRecord.setCacheReadTokens(extractCacheReadTokens(actualUsage));
             log.info("[{}] Set logRecord tokens: prompt={}, completion={}", requestId,
                     logRecord.getPromptTokens(), logRecord.getCompletionTokens());
 
@@ -852,18 +855,40 @@ public class RelayNewController {
                 String hStr = (h != null && h > 0) ? h.toString() : "n/a";
                 log.info("[{}] ImageGenBillingParams|n={}|size={}x{}|preEstimate=false", requestId, nStr, wStr, hStr);
             }
-            BigDecimal tieredActualCost = tieredBillingService.calculateActualCost(modelName, channel.getId(), actualContext);
+            BillingBreakdown billingBreakdown = tieredBillingService.calculateActualCostDetail(modelName, null, actualContext);
 
-            if (tieredActualCost != null) {
-                actualQuota = tieredActualCost;
+            BigDecimal breakdownTotal = (billingBreakdown != null) ? billingBreakdown.getTotalCost() : null;
+
+            if (breakdownTotal != null) {
+                actualQuota = breakdownTotal;
             } else {
                 log.warn("[{}] Tiered billing actual calculate returned null, using pre-consumed quota as fallback: {}", requestId, modelName);
                 actualQuota = preConsumedQuota;
             }
 
+            if (billingBreakdown != null) {
+                log.debug("[{}] Tiered billing breakdown total_cost={}", requestId, billingBreakdown.getTotalCost());
+                if (billingBreakdown.getItems() != null) {
+                    for (BillingDetailItem item : billingBreakdown.getItems()) {
+                        log.debug("[{}] BillingDetailItem|feeType={}|sourceId={}|usage={}|unitPrice={}|coefficient={}|amount={}",
+                                requestId,
+                                Objects.toString(item.getFeeType(), "-"),
+                                Objects.toString(item.getSourceId(), "-"),
+                                Objects.toString(item.getUsage(), "-"),
+                                Objects.toString(item.getUnitPrice(), "-"),
+                                Objects.toString(item.getCoefficient(), "-"),
+                                Objects.toString(item.getAmount(), "-"));
+                    }
+                }
+            }
+
             billingService.settle(userId, tokenId, actualQuota, preConsumedQuota, null);
             // 生成 other 信息
-            String otherInfo = JsonUtil.toJson(actualContext);;
+            Map<String, Object> otherMap = JsonUtil.toMap(JsonUtil.toJson(actualContext));
+            if (billingBreakdown != null) {
+                otherMap.put("billing_details", billingBreakdown);
+            }
+            String otherInfo = JsonUtil.toJson(otherMap);
             logRecord.setOther(otherInfo);
             logRecord.setChannelId(channel.getId());
             logRecord.setQuota(actualQuota);
@@ -984,6 +1009,7 @@ public class RelayNewController {
         if (estimatedUsage != null) {
             builder.inputTokens(estimatedUsage.getPromptTokens() != null ? estimatedUsage.getPromptTokens().longValue() : 100L);
             builder.outputTokens(estimatedUsage.getCompletionTokens() != null ? estimatedUsage.getCompletionTokens() : 50);
+            builder.cacheReadTokens(extractCacheReadTokens(estimatedUsage));
         }
 
         if (request != null && request.getEffectiveMaxTokens() != null) {
@@ -997,6 +1023,7 @@ public class RelayNewController {
                     .imageHeight(dims[1]);
         }
 
+        builder.requestTime(new Date());
         return builder.build();
     }
 
@@ -1008,9 +1035,29 @@ public class RelayNewController {
         if (actualUsage != null) {
             builder.inputTokens(actualUsage.getPromptTokens() != null ? actualUsage.getPromptTokens().longValue() : 0L);
             builder.outputTokens(actualUsage.getCompletionTokens() != null ? actualUsage.getCompletionTokens() : 0);
+            builder.cacheReadTokens(extractCacheReadTokens(actualUsage));
         }
-
+        builder.requestTime(new Date());
         return builder.build();
+    }
+
+    /**
+     * 从上游 Usage 中提取缓存读取 Token 数，优先级：prompt_cache_hit_tokens > input_tokens_details.cached_tokens > prompt_tokens_details.cached_tokens
+     */
+    private long extractCacheReadTokens(Usage usage) {
+        if (usage == null) {
+            return 0L;
+        }
+        if (usage.getPromptCacheHitTokens() != null) {
+            return usage.getPromptCacheHitTokens().longValue();
+        }
+        if (usage.getInputTokensDetails() != null && usage.getInputTokensDetails().getCachedTokens() != null) {
+            return usage.getInputTokensDetails().getCachedTokens().longValue();
+        }
+        if (usage.getPromptTokensDetails() != null && usage.getPromptTokensDetails().getCachedTokens() != null) {
+            return usage.getPromptTokensDetails().getCachedTokens().longValue();
+        }
+        return 0L;
     }
 
     private void sendError(HttpServletResponse response, HttpStatus status, String message) {

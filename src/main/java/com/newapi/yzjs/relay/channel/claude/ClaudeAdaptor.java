@@ -227,6 +227,7 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
                     usage.setCompletionTokens(claudeResp.getUsage().getOutputTokens());
                     usage.setTotalTokens((claudeResp.getUsage().getInputTokens() != null ? claudeResp.getUsage().getInputTokens() : 0) + 
                                          (claudeResp.getUsage().getOutputTokens() != null ? claudeResp.getUsage().getOutputTokens() : 0));
+                    usage.setPromptCacheHitTokens(claudeResp.getUsage().getCacheReadInputTokens());
                     info.setUsage(usage);
                 }
             } catch (Exception e) {
@@ -292,6 +293,7 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
         int lineCount = 0;
         Integer inputTokens = null;
         Integer outputTokens = null;
+        Integer cacheReadTokens = null;
 
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(httpResponse.body(), java.nio.charset.StandardCharsets.UTF_8));
@@ -322,6 +324,9 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
                                 cn.hutool.json.JSONObject usageJson = message.getJSONObject("usage");
                                 if (usageJson != null) {
                                     inputTokens = usageJson.getInt("input_tokens");
+                                    if (usageJson.containsKey("cache_read_input_tokens")) {
+                                        cacheReadTokens = usageJson.getInt("cache_read_input_tokens");
+                                    }
                                     log.info("[{}] Parsed Claude input_tokens: {}", info.getRequestId(), inputTokens);
                                 }
                             }
@@ -349,6 +354,7 @@ public class ClaudeAdaptor extends BaseChannelAdaptor {
             streamUsage.setPromptTokens(inputTokens != null ? inputTokens : 0);
             streamUsage.setCompletionTokens(outputTokens != null ? outputTokens : 0);
             streamUsage.setTotalTokens((inputTokens != null ? inputTokens : 0) + (outputTokens != null ? outputTokens : 0));
+            streamUsage.setPromptCacheHitTokens(cacheReadTokens != null ? cacheReadTokens : 0);
             info.setUsage(streamUsage);
             log.info("[{}] Set Claude stream usage to RelayInfo: prompt={}, completion={}, total={}",
                     info.getRequestId(), streamUsage.getPromptTokens(),

@@ -3,9 +3,12 @@ package com.newapi.yzjs.util;
 import com.newapi.yzjs.entity.TieredPricingDuration;
 import com.newapi.yzjs.entity.TieredPricingResolution;
 import com.newapi.yzjs.entity.TieredPricingTier;
+import com.newapi.yzjs.entity.dto.BillingDetailItem;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
@@ -699,5 +702,375 @@ public class TieredPricingCalculator {
             // 非Token计价（如时长）：直接数量 × 单价
             return amountBD.multiply(unitPrice);
         }
+    }
+
+    // ==================== 逐行计费明细生成 ====================
+
+    /**
+     * 生成分段累进阶梯的逐行计费明细
+     * <p>
+     * 与 {@link #calcProgressiveTier(long, List, boolean, Function)} 分档逻辑完全一致，
+     * 每个生效档位生成一行明细，amount 保持原始值不 setScale。
+     * </p>
+     *
+     * @param totalAmount    总量
+     * @param tiers          已按升序排列的阶梯列表
+     * @param isTokenPricing 是否为Token计价
+     * @param feeTypePrefix  费用类型前缀
+     * @param unit           单位（token=Token计价；s/张=非Token计价）
+     * @param priceExtractor 从 tier 中提取价格的函数
+     * @return 逐行计费明细列表
+     */
+    public static List<BillingDetailItem> buildTierItemsProgressive(long totalAmount, List<TieredPricingTier> tiers,
+                                                                    boolean isTokenPricing, String feeTypePrefix,
+                                                                    String unit,
+                                                                    Function<TieredPricingTier, BigDecimal> priceExtractor) {
+        if (totalAmount <= 0 || tiers == null || tiers.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<BillingDetailItem> items = new ArrayList<>();
+        long remaining = totalAmount;
+
+        for (TieredPricingTier tier : tiers) {
+            if (remaining <= 0) {
+                break;
+            }
+
+            long minTokens = tier.getMinTokens() != null ? tier.getMinTokens() : 0L;
+            long maxTokens = tier.getMaxTokens() != null ? tier.getMaxTokens() : 0L;
+            BigDecimal price = priceExtractor.apply(tier);
+            if (price == null) {
+                continue;
+            }
+
+            long effectiveMax = (maxTokens == -1) ? UNLIMITED_MAX : maxTokens;
+            long tierAmount = Math.min(remaining, effectiveMax - minTokens);
+
+            if (tierAmount > 0) {
+                BigDecimal amount = calculateTierCost(tierAmount, price, isTokenPricing);
+                items.add(buildTierItem(tier, feeTypePrefix, minTokens, maxTokens, tierAmount,
+                        minTokens + tierAmount, unit, isTokenPricing, price, amount));
+                remaining -= tierAmount;
+            }
+        }
+
+        return items;
+    }
+
+    /**
+     * 生成全额阶梯的逐行计费明细
+     * <p>
+     * 与 {@link #calcFlatTier(long, List, boolean, Function)} 匹配逻辑完全一致，
+     * 找到总量命中的档位仅生成一行明细（amount 保持原始值不 setScale）。
+     * </p>
+     *
+     * @param totalAmount    总量
+     * @param tiers          已按升序排列的阶梯列表
+     * @param isTokenPricing 是否为Token计价
+     * @param feeTypePrefix  费用类型前缀
+     * @param unit           单位（token=Token计价；s/张=非Token计价）
+     * @param priceExtractor 从 tier 中提取价格的函数
+     * @return 逐行计费明细列表
+     */
+    public static List<BillingDetailItem> buildTierItemsFlat(long totalAmount, List<TieredPricingTier> tiers,
+                                                             boolean isTokenPricing, String feeTypePrefix,
+                                                             String unit,
+                                                             Function<TieredPricingTier, BigDecimal> priceExtractor) {
+        if (totalAmount <= 0 || tiers == null || tiers.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        for (TieredPricingTier tier : tiers) {
+            long minTokens = tier.getMinTokens() != null ? tier.getMinTokens() : 0L;
+            long maxTokens = tier.getMaxTokens() != null ? tier.getMaxTokens() : 0L;
+            long effectiveMax = (maxTokens == -1) ? UNLIMITED_MAX : maxTokens;
+
+            if (totalAmount >= minTokens && (maxTokens == -1 || totalAmount < effectiveMax)) {
+                BigDecimal price = priceExtractor.apply(tier);
+                if (price == null) {
+                    return Collections.emptyList();
+                }
+                BigDecimal amount = calculateTierCost(totalAmount, price, isTokenPricing);
+                List<BillingDetailItem> items = new ArrayList<>();
+                // 全额模式统一使用该档单价，标签上限取 maxTokens
+                items.add(buildTierItem(tier, feeTypePrefix, minTokens, maxTokens, totalAmount,
+                        maxTokens, unit, isTokenPricing, price, amount));
+                return items;
+            }
+        }
+
+        return Collections.emptyList();
+    }
+
+    /**
+     * 文本LLM模型逐行计费明细（带缓存命中计费）
+     * <p>
+     * 与 {@link #calcTextModelCost(long, long, List, List, boolean, long, long)} 语义一致，
+     * 输入打"文本输入"行；输出按 缓存读取(cacheRead) 命中拆分"文本输出"/"缓存读取"行；
+     * 缓存写入(cacheWrite)>0 时追加"缓存写入"行（复用 outputTiers 结构）。
+     * </p>
+     */
+    public static List<BillingDetailItem> buildTextModelCostItems(long inputTokens, long outputTokens,
+                                                                  List<TieredPricingTier> inputTiers,
+                                                                  List<TieredPricingTier> outputTiers,
+                                                                  boolean isProgressive,
+                                                                  long cacheWriteTokens, long cacheReadTokens) {
+        List<BillingDetailItem> items = new ArrayList<>();
+
+        // 文本输入（基础价）
+        items.addAll(isProgressive
+                ? buildTierItemsProgressive(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice)
+                : buildTierItemsFlat(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice));
+
+        // 输出部分：缓存命中部分用缓存读取价，未命中部分用基础输出价
+        long effectiveRead = Math.max(cacheReadTokens, 0L);
+        if (effectiveRead > 0 && outputTokens > 0) {
+            long hitTokens = Math.min(effectiveRead, outputTokens);
+            long missTokens = outputTokens - hitTokens;
+            items.addAll(isProgressive
+                    ? buildTierItemsProgressive(missTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice)
+                    : buildTierItemsFlat(missTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice));
+            items.addAll(isProgressive
+                    ? buildTierItemsProgressive(hitTokens, outputTiers, true, "缓存读取", "token", TieredPricingTier::getCacheReadPrice)
+                    : buildTierItemsFlat(hitTokens, outputTiers, true, "缓存读取", "token", TieredPricingTier::getCacheReadPrice));
+        } else {
+            items.addAll(isProgressive
+                    ? buildTierItemsProgressive(outputTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice)
+                    : buildTierItemsFlat(outputTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice));
+        }
+
+        // 缓存写入（复用 outputTiers 结构，cacheWritePrice 提取）
+        long effectiveWrite = Math.max(cacheWriteTokens, 0L);
+        if (effectiveWrite > 0) {
+            items.addAll(isProgressive
+                    ? buildTierItemsProgressive(effectiveWrite, outputTiers, true, "缓存写入", "token", TieredPricingTier::getCacheWritePrice)
+                    : buildTierItemsFlat(effectiveWrite, outputTiers, true, "缓存写入", "token", TieredPricingTier::getCacheWritePrice));
+        }
+
+        return items;
+    }
+
+    /**
+     * 语音模型（TTS）逐行计费明细
+     * <p>
+     * 与 {@link #calcVoiceModelCost(long, int, List, List, boolean)} 语义一致：
+     * 输入打"文本输入"行（token 计价），输出秒打"音频输出"行（按 s 计价，不除以1000）。
+     * </p>
+     */
+    public static List<BillingDetailItem> buildVoiceModelCostItems(long inputTokens, int outputSeconds,
+                                                                   List<TieredPricingTier> inputTiers,
+                                                                   List<TieredPricingTier> voiceOutputTiers,
+                                                                   boolean isProgressive) {
+        List<BillingDetailItem> items = new ArrayList<>();
+
+        // 文本输入（Token计价）
+        items.addAll(isProgressive
+                ? buildTierItemsProgressive(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice)
+                : buildTierItemsFlat(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice));
+
+        // 音频输出（按秒计价，不除以1000）
+        items.addAll(isProgressive
+                ? buildTierItemsProgressive(outputSeconds, voiceOutputTiers, false, "音频输出", "s", TieredPricingTier::getUnitPrice)
+                : buildTierItemsFlat(outputSeconds, voiceOutputTiers, false, "音频输出", "s", TieredPricingTier::getUnitPrice));
+
+        return items;
+    }
+
+    /**
+     * 图片生成模型逐行计费明细（文生图、图生图）
+     * <p>
+     * 与 {@link #calcImageModelCost(long, long, long, BigDecimal, List, List, BigDecimal, boolean)} 语义一致：
+     * <ul>
+     *   <li>先按张打"图片输入"行（inputImageCount>0 且有 imageInputTiers 时）</li>
+     *   <li>再打"文本输入"行（token 计价）</li>
+     *   <li>输出部分：resolutionPricePerImage!=null 且 outputImageCount>0 时仅打一行"图片输出按张"；
+     *       否则打"图片输出"base 行，resolutionMultiplier!=1 时追加"图片分辨率溢价"行</li>
+     * </ul>
+     * 按张模式不含 base 输出行与溢价行。
+     * </p>
+     */
+    public static List<BillingDetailItem> buildImageModelCostItems(long inputTokens, long outputTokens,
+                                                                   long inputImageCount, long outputImageCount,
+                                                                   BigDecimal resolutionPricePerImage,
+                                                                   Long resolutionId, String resolutionTierName,
+                                                                   List<TieredPricingTier> imageInputTiers,
+                                                                   List<TieredPricingTier> inputTiers,
+                                                                   List<TieredPricingTier> outputTiers,
+                                                                   BigDecimal resolutionMultiplier,
+                                                                   boolean isProgressive) {
+        List<BillingDetailItem> items = new ArrayList<>();
+
+        // 图片输入按张计价（不除以1000）
+        if (inputImageCount > 0 && imageInputTiers != null && !imageInputTiers.isEmpty()) {
+            items.addAll(isProgressive
+                    ? buildTierItemsProgressive(inputImageCount, imageInputTiers, false, "图片输入", "张", TieredPricingTier::getUnitPrice)
+                    : buildTierItemsFlat(inputImageCount, imageInputTiers, false, "图片输入", "张", TieredPricingTier::getUnitPrice));
+        }
+
+        // 文本输入
+        items.addAll(isProgressive
+                ? buildTierItemsProgressive(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice)
+                : buildTierItemsFlat(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice));
+
+        // 输出：按张价模式 或 Token基础价+分辨率溢价模式
+        if (resolutionPricePerImage != null && outputImageCount > 0) {
+            items.add(BillingDetailItem.builder()
+                    .feeType("图片输出按张")
+                    .sourceId("res-" + (resolutionId != null ? resolutionId : "?"))
+                    .usage(outputImageCount + " 张")
+                    .unitPrice(resolutionPricePerImage)
+                    .coefficient(BigDecimal.ONE)
+                    .amount(BigDecimal.valueOf(outputImageCount).multiply(resolutionPricePerImage))
+                    .build());
+        } else {
+            List<BillingDetailItem> baseOutputItems = isProgressive
+                    ? buildTierItemsProgressive(outputTokens, outputTiers, true, "图片输出", "token", TieredPricingTier::getUnitPrice)
+                    : buildTierItemsFlat(outputTokens, outputTiers, true, "图片输出", "token", TieredPricingTier::getUnitPrice);
+            items.addAll(baseOutputItems);
+
+            // 分辨率溢价行（amount = base输出行金额之和 × (系数-1)）
+            if (resolutionMultiplier != null && resolutionMultiplier.compareTo(BigDecimal.ONE) != 0) {
+                BigDecimal baseOutputAmount = sumAmounts(baseOutputItems);
+                items.add(BillingDetailItem.builder()
+                        .feeType("图片分辨率溢价-" + (resolutionTierName != null ? resolutionTierName : ""))
+                        .sourceId("res-" + (resolutionId != null ? resolutionId : "?"))
+                        .usage("1 张")
+                        .unitPrice(null)
+                        .coefficient(resolutionMultiplier)
+                        .amount(baseOutputAmount.multiply(resolutionMultiplier.subtract(BigDecimal.ONE)))
+                        .build());
+            }
+        }
+
+        return items;
+    }
+
+    /**
+     * 视频生成模型逐行计费明细（文生视频、图生视频）
+     * <p>
+     * 与 {@link #calcVideoModelCost(long, long, int, List, List, BigDecimal, BigDecimal, boolean)}
+     * 的 base×时长系数×分辨率系数 级联语义一致：
+     * 文本输入行 + 视频输出 base 行 + 时长溢价行（系数-1）+ 分辨率溢价行（系数-1，按 base×时长 级联）。
+     * </p>
+     */
+    public static List<BillingDetailItem> buildVideoModelCostItems(long inputTokens, long outputTokens, int videoSeconds,
+                                                                   List<TieredPricingTier> inputTiers,
+                                                                   List<TieredPricingTier> outputTiers,
+                                                                   BigDecimal durationMultiplier, Long durationId,
+                                                                   Integer durationMinSeconds, Integer durationMaxSeconds,
+                                                                   BigDecimal resolutionMultiplier, Long resolutionId,
+                                                                   String resolutionTierName, boolean isProgressive) {
+        List<BillingDetailItem> items = new ArrayList<>();
+
+        // 文本输入
+        items.addAll(isProgressive
+                ? buildTierItemsProgressive(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice)
+                : buildTierItemsFlat(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice));
+
+        // 视频输出 base 行（原始金额）
+        List<BillingDetailItem> baseOutputItems = isProgressive
+                ? buildTierItemsProgressive(outputTokens, outputTiers, true, "视频输出", "token", TieredPricingTier::getUnitPrice)
+                : buildTierItemsFlat(outputTokens, outputTiers, true, "视频输出", "token", TieredPricingTier::getUnitPrice);
+        items.addAll(baseOutputItems);
+        BigDecimal baseOutputAmount = sumAmounts(baseOutputItems);
+
+        // 时长溢价行（amount = base × (系数-1)）
+        BigDecimal durMultiplier = durationMultiplier != null ? durationMultiplier : BigDecimal.ONE;
+        if (durMultiplier.compareTo(BigDecimal.ONE) != 0) {
+            int durationUpper = (durationMaxSeconds != null && durationMaxSeconds != -1)
+                    ? durationMaxSeconds : videoSeconds;
+            items.add(BillingDetailItem.builder()
+                    .feeType("视频时长溢价 (" + (durationMinSeconds != null ? durationMinSeconds : 0)
+                            + "-" + durationUpper + "s)")
+                    .sourceId("duration-" + (durationId != null ? durationId : "?"))
+                    .usage(null)
+                    .coefficient(durMultiplier)
+                    .amount(baseOutputAmount.multiply(durMultiplier.subtract(BigDecimal.ONE)))
+                    .build());
+        }
+
+        // 分辨率溢价行（amount = base × 时长系数 × (系数-1)，按序级联）
+        BigDecimal resMultiplier = resolutionMultiplier != null ? resolutionMultiplier : BigDecimal.ONE;
+        if (resMultiplier.compareTo(BigDecimal.ONE) != 0) {
+            items.add(BillingDetailItem.builder()
+                    .feeType("视频分辨率溢价-" + (resolutionTierName != null ? resolutionTierName : ""))
+                    .sourceId("res-" + (resolutionId != null ? resolutionId : "?"))
+                    .usage(null)
+                    .coefficient(resMultiplier)
+                    .amount(baseOutputAmount.multiply(durMultiplier).multiply(resMultiplier.subtract(BigDecimal.ONE)))
+                    .build());
+        }
+
+        return items;
+    }
+
+    /**
+     * 向量模型（Embedding）逐行计费明细
+     * <p>
+     * 与 {@link #calcEmbeddingModelCost(long, List, boolean)} 语义一致，
+     * 仅输入计费，前缀"向量输入"（token 计价）。
+     * </p>
+     */
+    public static List<BillingDetailItem> buildEmbeddingModelCostItems(long inputTokens,
+                                                                       List<TieredPricingTier> inputTiers,
+                                                                       boolean isProgressive) {
+        return isProgressive
+                ? buildTierItemsProgressive(inputTokens, inputTiers, true, "向量输入", "token", TieredPricingTier::getUnitPrice)
+                : buildTierItemsFlat(inputTokens, inputTiers, true, "向量输入", "token", TieredPricingTier::getUnitPrice);
+    }
+
+    /**
+     * 构建阶梯标签
+     * <p>
+     * maxTokens=-1 时为 "{prefix} ({min}以上{unit})"；否则为 "{prefix} ({min}-{upperBound}{unit})"。
+     * 分段累进调用方传 upperBound=min+当前档实际用量，全额调用方传 upperBound=maxTokens。
+     * </p>
+     */
+    private static String buildTierLabel(String prefix, long min, long maxTokens, long upperBound, String unit) {
+        if (maxTokens == -1) {
+            return prefix + " (" + min + "以上" + unit + ")";
+        }
+        return prefix + " (" + min + "-" + upperBound + unit + ")";
+    }
+
+    /**
+     * 构建单行阶梯明细（公共行字段组装）
+     */
+    private static BillingDetailItem buildTierItem(TieredPricingTier tier, String prefix, long min, long maxTokens,
+                                                   long usageAmount, long labelUpper, String unit,
+                                                   boolean isTokenPricing, BigDecimal unitPrice, BigDecimal amount) {
+        String usage = isTokenPricing ? String.valueOf(usageAmount) : usageAmount + " " + unit;
+        return BillingDetailItem.builder()
+                .feeType(buildTierLabel(prefix, min, maxTokens, labelUpper, unit))
+                .sourceId(tierSourceId(tier))
+                .usage(usage)
+                .unitPrice(unitPrice)
+                .coefficient(BigDecimal.ONE)
+                .amount(amount)
+                .build();
+    }
+
+    /**
+     * 行明细 sourceId：tier-{id}（id 为 null 使用 tier-?）
+     */
+    private static String tierSourceId(TieredPricingTier tier) {
+        Long id = tier.getId();
+        return "tier-" + (id != null ? id : "?");
+    }
+
+    /**
+     * 汇总明细行金额（本地辅助，忽略 amount 为 null 的行）
+     */
+    private static BigDecimal sumAmounts(List<BillingDetailItem> items) {
+        BigDecimal sum = BigDecimal.ZERO;
+        if (items != null) {
+            for (BillingDetailItem item : items) {
+                if (item.getAmount() != null) {
+                    sum = sum.add(item.getAmount());
+                }
+            }
+        }
+        return sum;
     }
 }

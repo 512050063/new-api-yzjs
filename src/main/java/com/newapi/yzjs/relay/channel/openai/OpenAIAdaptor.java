@@ -339,6 +339,19 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
                                     streamUsage.setPromptTokens(usageJson.getInt("prompt_tokens"));
                                     streamUsage.setCompletionTokens(usageJson.getInt("completion_tokens"));
                                     streamUsage.setTotalTokens(usageJson.getInt("total_tokens"));
+                                    if (usageJson.containsKey("prompt_cache_hit_tokens")) {
+                                        streamUsage.setPromptCacheHitTokens(usageJson.getInt("prompt_cache_hit_tokens"));
+                                    } else {
+                                        JSONObject inputDetails = usageJson.getJSONObject("input_tokens_details");
+                                        if (inputDetails != null && inputDetails.containsKey("cached_tokens")) {
+                                            streamUsage.setPromptCacheHitTokens(inputDetails.getInt("cached_tokens"));
+                                        } else {
+                                            JSONObject promptDetails = usageJson.getJSONObject("prompt_tokens_details");
+                                            if (promptDetails != null && promptDetails.containsKey("cached_tokens")) {
+                                                streamUsage.setPromptCacheHitTokens(promptDetails.getInt("cached_tokens"));
+                                            }
+                                        }
+                                    }
                                     log.info("[{}] Parsed stream usage: prompt={}, completion={}, total={}",
                                             info.getRequestId(),
                                             streamUsage.getPromptTokens(),

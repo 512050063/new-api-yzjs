@@ -5,6 +5,7 @@ import com.newapi.yzjs.entity.TieredPricingDuration;
 import com.newapi.yzjs.entity.TieredPricingResolution;
 import com.newapi.yzjs.entity.TieredPricingTier;
 import com.newapi.yzjs.entity.dto.PricingContext;
+import com.newapi.yzjs.entity.dto.StrategyCostDetail;
 import com.newapi.yzjs.entity.dto.TieredPricingFullDto;
 import com.newapi.yzjs.enums.BillingModeEnum;
 import com.newapi.yzjs.enums.ModelCategoryEnum;
@@ -651,5 +652,124 @@ class PricingStrategyTest {
         assertThatThrownBy(() -> pricingStrategyFactory.getStrategy(null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("不能为空");
+    }
+
+    // ==================== calculateCostDetail 明细求和一致性测试（Task 7.3） ====================
+
+    /**
+     * 汇总明细行金额
+     */
+    private java.math.BigDecimal sumDetailItems(StrategyCostDetail detail) {
+        return detail.getItems().stream()
+                .map(com.newapi.yzjs.entity.dto.BillingDetailItem::getAmount)
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+    }
+
+    @Test
+    void testTextCalculateCostDetail_sumItemsEqualsTotalCost() {
+        TieredPricingFullDto config = buildTextPricingConfig();
+        PricingContext context = PricingContext.builder()
+                .inputTokens(5000L)
+                .outputTokens(2000)
+                .build();
+
+        StrategyCostDetail detail = textPricingStrategy.calculateCostDetail(config, context);
+
+        assertThat(detail.getTotalCost()).isNotNull();
+        assertThat(detail.getItems()).isNotEmpty();
+        // sum(items.amount) 与 totalCost 数值一致（忽略 scale 差异）
+        assertThat(sumDetailItems(detail)).isEqualByComparingTo(detail.getTotalCost());
+    }
+
+    @Test
+    void testEmbeddingCalculateCostDetail_sumItemsEqualsTotalCost() {
+        TieredPricingFullDto config = buildEmbeddingPricingConfig();
+        PricingContext context = PricingContext.builder()
+                .inputTokens(5000L)
+                .build();
+
+        StrategyCostDetail detail = embeddingPricingStrategy.calculateCostDetail(config, context);
+
+        assertThat(detail.getTotalCost()).isNotNull();
+        assertThat(detail.getItems()).isNotEmpty();
+        assertThat(sumDetailItems(detail)).isEqualByComparingTo(detail.getTotalCost());
+    }
+
+    @Test
+    void testVoiceCalculateCostDetail_sumItemsEqualsTotalCost() {
+        TieredPricingFullDto config = buildVoicePricingConfig();
+        PricingContext context = PricingContext.builder()
+                .inputTokens(100L)
+                .outputSeconds(30L)
+                .build();
+
+        StrategyCostDetail detail = voicePricingStrategy.calculateCostDetail(config, context);
+
+        assertThat(detail.getTotalCost()).isNotNull();
+        assertThat(detail.getItems()).isNotEmpty();
+        assertThat(sumDetailItems(detail)).isEqualByComparingTo(detail.getTotalCost());
+    }
+
+    @Test
+    void testVisionImageCalculateCostDetail_sumItemsEqualsTotalCost() {
+        TieredPricingFullDto config = buildVisionImageConfig();
+        PricingContext context = PricingContext.builder()
+                .modelCategory(ModelCategoryEnum.VISION_IMAGE)
+                .inputTokens(1000L)
+                .outputTokens(1)
+                .imageWidth(1024)
+                .imageHeight(1024)
+                .build();
+
+        StrategyCostDetail detail = visionPricingStrategy.calculateCostDetail(config, context);
+
+        assertThat(detail.getTotalCost()).isNotNull();
+        assertThat(detail.getItems()).isNotEmpty();
+        assertThat(sumDetailItems(detail)).isEqualByComparingTo(detail.getTotalCost());
+    }
+
+    @Test
+    void testVisionImageWithPerImageCalculateCostDetail_sumItemsEqualsTotalCost() {
+        TieredPricingFullDto config = buildVisionImageConfigWithPerImage();
+        PricingContext context = PricingContext.builder()
+                .modelCategory(ModelCategoryEnum.VISION_IMAGE)
+                .inputTokens(1000L)
+                .outputTokens(1)
+                .imageWidth(1024)
+                .imageHeight(1024)
+                .outputImageCount(4L)
+                .build();
+
+        StrategyCostDetail detail = visionPricingStrategy.calculateCostDetail(config, context);
+
+        assertThat(detail.getTotalCost()).isNotNull();
+        assertThat(detail.getItems()).isNotEmpty();
+        // 按张模式：应包含"图片输出按张"行且不含 base 输出/溢价行
+        assertThat(detail.getItems())
+                .anySatisfy(item -> assertThat(item.getFeeType()).contains("按张"));
+        assertThat(sumDetailItems(detail)).isEqualByComparingTo(detail.getTotalCost());
+    }
+
+    @Test
+    void testVisionVideoCalculateCostDetail_sumItemsEqualsTotalCost() {
+        TieredPricingFullDto config = buildVisionVideoConfig();
+        PricingContext context = PricingContext.builder()
+                .modelCategory(ModelCategoryEnum.VISION_VIDEO)
+                .inputTokens(1000L)
+                .outputTokens(1)
+                .videoSeconds(30L)
+                .videoWidth(1280)
+                .videoHeight(720)
+                .build();
+
+        StrategyCostDetail detail = visionPricingStrategy.calculateCostDetail(config, context);
+
+        assertThat(detail.getTotalCost()).isNotNull();
+        assertThat(detail.getItems()).isNotEmpty();
+        // 视频 30s 时时长系数为 1.3（(10×1.5+20×1.2)/30），720p 分辨率系数 1.0，
+        // 共生成 文本输入 + 视频输出(base) + 时长溢价 三行
+        assertThat(detail.getItems())
+                .anySatisfy(item -> assertThat(item.getFeeType()).startsWith("视频时长溢价"));
+        assertThat(sumDetailItems(detail)).isEqualByComparingTo(detail.getTotalCost());
     }
 }

@@ -188,6 +188,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
         logInfo.setCreatedAt(new Date());
         logInfo.setPromptTokens(params.getPromptTokens());
         logInfo.setCompletionTokens(params.getCompletionTokens());
+        logInfo.setCacheReadTokens(params.getCacheReadTokens());
         logInfo.setTokenName(params.getTokenName());
         logInfo.setModelName(params.getModelName());
         logInfo.setQuota(params.getQuota());
@@ -480,7 +481,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
 
     private String convertToCsv(List<Log> logs) {
         List<String> csvLines = new ArrayList<>();
-        csvLines.add("ID,用户ID,创建时间,类型,内容,用户名,令牌名称,模型名称,配额,提示词Token,完成Token,用时,流式,渠道ID,令牌ID,组,IP,请求ID,其他");
+        csvLines.add("ID,用户ID,创建时间,类型,内容,用户名,令牌名称,模型名称,配额,提示词Token,完成Token,缓存读取Token,用时,流式,渠道ID,令牌ID,组,IP,请求ID,其他");
 
         for (Log log : logs) {
             csvLines.add(String.join(",",
@@ -495,6 +496,7 @@ public class LogServiceImpl extends ServiceImpl<LogMapper, Log> implements ILogS
                 escapeCsvValue(log.getQuota()),
                 escapeCsvValue(log.getPromptTokens()),
                 escapeCsvValue(log.getCompletionTokens()),
+                escapeCsvValue(log.getCacheReadTokens()),
                 escapeCsvValue(log.getUseTime()),
                 escapeCsvValue(log.getIsStream()),
                 escapeCsvValue(log.getChannelId()),
