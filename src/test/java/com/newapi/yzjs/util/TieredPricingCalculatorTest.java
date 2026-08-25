@@ -999,6 +999,8 @@ class TieredPricingCalculatorTest {
         inputTier.setMinTokens(0L);
         inputTier.setMaxTokens(-1L);
         inputTier.setUnitPrice(new BigDecimal("0.5"));
+        inputTier.setCacheReadPrice(new BigDecimal("0.1"));
+
 
         TieredPricingTier outputTier = new TieredPricingTier();
         outputTier.setMinTokens(0L);
@@ -1010,15 +1012,11 @@ class TieredPricingCalculatorTest {
                 2000, 3000,
                 Collections.singletonList(inputTier),
                 Collections.singletonList(outputTier),
-                true, 500, 1000);
+                true, 0, 1000);
 
-        // inputCost = 2000/1000*0.5 = 1.0
-        // missTokens = 3000 - 1000 = 2000, missCost = 2000/1000*0.6 = 1.2
-        // hitCost = 0 (cacheReadPrice is null)
-        // outputCost = 1.2
-        // cacheWriteCost = 0 (cacheWritePrice is null)
-        // total = 1.0 + 1.2 = 2.2
-        assertThat(result).isEqualByComparingTo(new BigDecimal("2.200000"));
+
+        System.out.println(result);
+        assertThat(result).isEqualByComparingTo(new BigDecimal("2.400000"));
     }
 
     // ==================== 计费明细 build*ModelCostItems 系列测试（Task 7.1） ====================

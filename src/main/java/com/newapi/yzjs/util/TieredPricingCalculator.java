@@ -422,28 +422,29 @@ public class TieredPricingCalculator {
                                                boolean isProgressive,
                                                long cacheWriteTokens, long cacheReadTokens) {
         // 输入费用（不变）
-        BigDecimal inputCost = isProgressive
-                ? calcTokenProgressive(inputTokens, inputTiers)
-                : calcTokenFlat(inputTokens, inputTiers);
+        BigDecimal inputCost;
+        long effectiveRead = Math.max(cacheReadTokens, 0L);
+        if (effectiveRead > 0 && inputTokens > 0) {
+            long hitTokens = Math.min(effectiveRead, inputTokens);
+            long missTokens = inputTokens - hitTokens;
+            BigDecimal missCost = isProgressive
+                    ? calcTokenProgressive(missTokens, inputTiers)
+                    : calcTokenFlat(missTokens, inputTiers);
+            BigDecimal hitCost = isProgressive
+                    ? calcTokenProgressive(hitTokens, inputTiers, TieredPricingTier::getCacheReadPrice)
+                    : calcTokenFlat(hitTokens, inputTiers, TieredPricingTier::getCacheReadPrice);
+            inputCost = missCost.add(hitCost);
+        }else{
+            inputCost = isProgressive
+                    ? calcTokenProgressive(inputTokens, inputTiers)
+                    : calcTokenFlat(inputTokens, inputTiers);
+        }
 
         // 输出费用：缓存读取命中部分用缓存读取价，未命中部分用基础输出价
         BigDecimal outputCost;
-        long effectiveRead = Math.max(cacheReadTokens, 0L);
-        if (effectiveRead > 0 && outputTokens > 0) {
-            long hitTokens = Math.min(effectiveRead, outputTokens);
-            long missTokens = outputTokens - hitTokens;
-            BigDecimal missCost = isProgressive
-                    ? calcTokenProgressive(missTokens, outputTiers)
-                    : calcTokenFlat(missTokens, outputTiers);
-            BigDecimal hitCost = isProgressive
-                    ? calcTokenProgressive(hitTokens, outputTiers, TieredPricingTier::getCacheReadPrice)
-                    : calcTokenFlat(hitTokens, outputTiers, TieredPricingTier::getCacheReadPrice);
-            outputCost = missCost.add(hitCost);
-        } else {
-            outputCost = isProgressive
-                    ? calcTokenProgressive(outputTokens, outputTiers)
-                    : calcTokenFlat(outputTokens, outputTiers);
-        }
+        outputCost = isProgressive
+                ? calcTokenProgressive(outputTokens, outputTiers)
+                : calcTokenFlat(outputTokens, outputTiers);
 
         // 缓存写入费用（按 cacheWriteTokens 计算，写入价按 outputTiers 阶梯）
         BigDecimal cacheWriteCost = BigDecimal.ZERO;
@@ -817,28 +818,27 @@ public class TieredPricingCalculator {
                                                                   boolean isProgressive,
                                                                   long cacheWriteTokens, long cacheReadTokens) {
         List<BillingDetailItem> items = new ArrayList<>();
-
-        // 文本输入（基础价）
-        items.addAll(isProgressive
-                ? buildTierItemsProgressive(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice)
-                : buildTierItemsFlat(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice));
-
-        // 输出部分：缓存命中部分用缓存读取价，未命中部分用基础输出价
+        // 文本输入：缓存命中部分用缓存读取价，未命中部分用基础输出价
         long effectiveRead = Math.max(cacheReadTokens, 0L);
-        if (effectiveRead > 0 && outputTokens > 0) {
-            long hitTokens = Math.min(effectiveRead, outputTokens);
-            long missTokens = outputTokens - hitTokens;
+        if (effectiveRead > 0 && inputTokens > 0) {
+            long hitTokens = Math.min(effectiveRead, inputTokens);
+            long missTokens = inputTokens - hitTokens;
             items.addAll(isProgressive
-                    ? buildTierItemsProgressive(missTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice)
-                    : buildTierItemsFlat(missTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice));
+                    ? buildTierItemsProgressive(missTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice)
+                    : buildTierItemsFlat(missTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice));
             items.addAll(isProgressive
-                    ? buildTierItemsProgressive(hitTokens, outputTiers, true, "缓存读取", "token", TieredPricingTier::getCacheReadPrice)
-                    : buildTierItemsFlat(hitTokens, outputTiers, true, "缓存读取", "token", TieredPricingTier::getCacheReadPrice));
+                    ? buildTierItemsProgressive(hitTokens, inputTiers, true, "缓存读取", "token", TieredPricingTier::getCacheReadPrice)
+                    : buildTierItemsFlat(hitTokens, inputTiers, true, "缓存读取", "token", TieredPricingTier::getCacheReadPrice));
         } else {
             items.addAll(isProgressive
-                    ? buildTierItemsProgressive(outputTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice)
-                    : buildTierItemsFlat(outputTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice));
+                    ? buildTierItemsProgressive(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice)
+                    : buildTierItemsFlat(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice));
         }
+
+        // 文本输出（基础价）
+        items.addAll(isProgressive
+                ? buildTierItemsProgressive(outputTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice)
+                : buildTierItemsFlat(outputTokens, outputTiers, true, "文本输出", "token", TieredPricingTier::getUnitPrice));
 
         // 缓存写入（复用 outputTiers 结构，cacheWritePrice 提取）
         long effectiveWrite = Math.max(cacheWriteTokens, 0L);
