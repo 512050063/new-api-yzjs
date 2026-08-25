@@ -42,7 +42,7 @@ public class TieredPricingTier extends BaseEntity implements Serializable {
     private BigDecimal cacheWritePrice;
 
     @TableField("cache_read_price")
-    @Schema(description = "缓存读取价格 元/千Token，null 表示未配置")
+    @Schema(description = "缓存读取价格 元/MToken，null 表示未配置")
     private BigDecimal cacheReadPrice;
 
     @TableField("is_closed")

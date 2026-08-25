@@ -40,7 +40,7 @@ public class StrategyStatisticsScheduler {
     public static final String DEFAULT_STRATEGY = STRATEGY_SMART;
 
     private static final long STATS_WINDOW_HOURS = 1;
-    private static final long DEFAULT_AVG_LATENCY = 9999L;
+    private static final long DEFAULT_AVG_LATENCY = 0L;
     private static final BigDecimal DEFAULT_COST_SCORE = new BigDecimal("0.5");
     private static final BigDecimal COST_WEIGHT = new BigDecimal("0.4");
     private static final BigDecimal LATENCY_WEIGHT = new BigDecimal("0.4");

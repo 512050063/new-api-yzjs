@@ -29,9 +29,9 @@ class TieredPricingCalculatorTest {
      * <p>
      * 阶梯配置：
      * <ul>
-     *   <li>0~1000: 0.5元/千Token</li>
-     *   <li>1000~10000: 0.4元/千Token</li>
-     *   <li>10000以上: 0.3元/千Token（无上限）</li>
+     *   <li>0~1000: 500元/MToken</li>
+     *   <li>1000~10000: 400元/MToken</li>
+     *   <li>10000以上: 300元/MToken（无上限）</li>
      * </ul>
      * </p>
      *
@@ -41,17 +41,17 @@ class TieredPricingCalculatorTest {
         TieredPricingTier tier1 = new TieredPricingTier();
         tier1.setMinTokens(0L);
         tier1.setMaxTokens(1000L);
-        tier1.setUnitPrice(new BigDecimal("0.5"));
+        tier1.setUnitPrice(new BigDecimal("500"));
 
         TieredPricingTier tier2 = new TieredPricingTier();
         tier2.setMinTokens(1000L);
         tier2.setMaxTokens(10000L);
-        tier2.setUnitPrice(new BigDecimal("0.4"));
+        tier2.setUnitPrice(new BigDecimal("400"));
 
         TieredPricingTier tier3 = new TieredPricingTier();
         tier3.setMinTokens(10000L);
         tier3.setMaxTokens(-1L);
-        tier3.setUnitPrice(new BigDecimal("0.3"));
+        tier3.setUnitPrice(new BigDecimal("300"));
 
         return Arrays.asList(tier1, tier2, tier3);
     }
@@ -59,7 +59,7 @@ class TieredPricingCalculatorTest {
     /**
      * 构建单档无上限Token阶梯（用于输出端测试）
      * <p>
-     * 配置：0以上 0.6元/千Token（单一单价）
+     * 配置：0以上 600元/MToken（单一单价）
      * </p>
      *
      * @return 单档Token阶梯列表
@@ -68,7 +68,7 @@ class TieredPricingCalculatorTest {
         TieredPricingTier tier = new TieredPricingTier();
         tier.setMinTokens(0L);
         tier.setMaxTokens(-1L);
-        tier.setUnitPrice(new BigDecimal("0.6"));
+        tier.setUnitPrice(new BigDecimal("600"));
         return Collections.singletonList(tier);
     }
 
@@ -575,7 +575,7 @@ class TieredPricingCalculatorTest {
      * 测试：结果精度验证 - 保留6位小数，四舍五入
      * <p>
      * 验证BigDecimal精度处理：
-     * 1234 tokens × 0.001元/k = 0.001234元（6位小数）
+     * 1234 tokens × 1元/MToken = 0.001234元（6位小数）
      * </p>
      */
     @Test
@@ -583,14 +583,14 @@ class TieredPricingCalculatorTest {
         TieredPricingTier tier = new TieredPricingTier();
         tier.setMinTokens(0L);
         tier.setMaxTokens(-1L);
-        tier.setUnitPrice(new BigDecimal("0.001"));
+        tier.setUnitPrice(new BigDecimal("1"));
 
         List<TieredPricingTier> tiers = Collections.singletonList(tier);
         BigDecimal result = TieredPricingCalculator.calcTokenProgressive(1234, tiers);
 
         // 验证小数位数为6
         assertThat(result.scale()).isEqualTo(6);
-        // 验证值正确：1234 × 0.001 / 1000 = 0.001234
+        // 验证值正确：1234 × 1 / 1000000 = 0.001234
         assertThat(result).isEqualByComparingTo(new BigDecimal("0.001234"));
     }
 
@@ -601,9 +601,9 @@ class TieredPricingCalculatorTest {
         List<TieredPricingTier> tiers = buildTokenTiers();
         BigDecimal result = TieredPricingCalculator.calcTokenProgressive(10000, tiers);
         BigDecimal expected = new BigDecimal("1000")
-                .multiply(new BigDecimal("0.5"))
-                .add(new BigDecimal("9000").multiply(new BigDecimal("0.4")))
-                .divide(new BigDecimal("1000"), 6, java.math.RoundingMode.HALF_UP);
+                .multiply(new BigDecimal("500"))
+                .add(new BigDecimal("9000").multiply(new BigDecimal("400")))
+                .divide(new BigDecimal("1000000"), 6, java.math.RoundingMode.HALF_UP);
         assertThat(result).isEqualByComparingTo(expected);
     }
 
@@ -805,7 +805,7 @@ class TieredPricingCalculatorTest {
         TieredPricingTier tier = new TieredPricingTier();
         tier.setMinTokens(0L);
         tier.setMaxTokens(-1L);
-        tier.setUnitPrice(new BigDecimal("0.001"));
+        tier.setUnitPrice(new BigDecimal("1"));
         return Collections.singletonList(tier);
     }
 
@@ -813,7 +813,7 @@ class TieredPricingCalculatorTest {
         TieredPricingTier tier = new TieredPricingTier();
         tier.setMinTokens(0L);
         tier.setMaxTokens(-1L);
-        tier.setUnitPrice(new BigDecimal("0.02"));
+        tier.setUnitPrice(new BigDecimal("20"));
         return Collections.singletonList(tier);
     }
 
@@ -852,7 +852,7 @@ class TieredPricingCalculatorTest {
      * 测试：缓存读取全命中
      * <p>
      * 场景：outputTokens=2000，cacheReadTokens=2000（全命中），
-     * inputTiers: unitPrice=0.5，outputTiers: unitPrice=0.6、cacheReadPrice=0.3。
+     * inputTiers: unitPrice=500，outputTiers: unitPrice=600、cacheReadPrice=300。
      * 预期：inputCost=1.0，outputCost（全命中用缓存读取价）=0.6，总计=1.6
      * </p>
      */
@@ -861,13 +861,13 @@ class TieredPricingCalculatorTest {
         TieredPricingTier inputTier = new TieredPricingTier();
         inputTier.setMinTokens(0L);
         inputTier.setMaxTokens(-1L);
-        inputTier.setUnitPrice(new BigDecimal("0.5"));
+        inputTier.setUnitPrice(new BigDecimal("500"));
 
         TieredPricingTier outputTier = new TieredPricingTier();
         outputTier.setMinTokens(0L);
         outputTier.setMaxTokens(-1L);
-        outputTier.setUnitPrice(new BigDecimal("0.6"));
-        outputTier.setCacheReadPrice(new BigDecimal("0.3"));
+        outputTier.setUnitPrice(new BigDecimal("600"));
+        outputTier.setCacheReadPrice(new BigDecimal("300"));
 
         BigDecimal result = TieredPricingCalculator.calcTextModelCost(
                 2000, 2000,
@@ -882,8 +882,8 @@ class TieredPricingCalculatorTest {
      * 测试：缓存读取部分命中
      * <p>
      * 场景：outputTokens=3000，cacheReadTokens=1000（部分命中），
-     * inputTokens=1000，inputTiers: unitPrice=0.5，
-     * outputTiers: unitPrice=0.6、cacheReadPrice=0.3。
+     * inputTokens=1000，inputTiers: unitPrice=500，
+     * outputTiers: unitPrice=600、cacheReadPrice=300。
      * 预期：missCost=1.2，hitCost=0.3，outputCost=1.5，inputCost=0.5，总计=2.0
      * </p>
      */
@@ -892,13 +892,13 @@ class TieredPricingCalculatorTest {
         TieredPricingTier inputTier = new TieredPricingTier();
         inputTier.setMinTokens(0L);
         inputTier.setMaxTokens(-1L);
-        inputTier.setUnitPrice(new BigDecimal("0.5"));
+        inputTier.setUnitPrice(new BigDecimal("500"));
 
         TieredPricingTier outputTier = new TieredPricingTier();
         outputTier.setMinTokens(0L);
         outputTier.setMaxTokens(-1L);
-        outputTier.setUnitPrice(new BigDecimal("0.6"));
-        outputTier.setCacheReadPrice(new BigDecimal("0.3"));
+        outputTier.setUnitPrice(new BigDecimal("600"));
+        outputTier.setCacheReadPrice(new BigDecimal("300"));
 
         BigDecimal result = TieredPricingCalculator.calcTextModelCost(
                 1000, 3000,
@@ -913,7 +913,7 @@ class TieredPricingCalculatorTest {
      * 测试：缓存写入计费
      * <p>
      * 场景：outputTokens=0，cacheWriteTokens=5000，
-     * outputTiers: unitPrice=0.6、cacheWritePrice=0.1。
+     * outputTiers: unitPrice=600、cacheWritePrice=100。
      * 预期：cacheWriteCost=0.5，outputCost=0，inputCost=0，总计=0.5
      * </p>
      */
@@ -922,8 +922,8 @@ class TieredPricingCalculatorTest {
         TieredPricingTier outputTier = new TieredPricingTier();
         outputTier.setMinTokens(0L);
         outputTier.setMaxTokens(-1L);
-        outputTier.setUnitPrice(new BigDecimal("0.6"));
-        outputTier.setCacheWritePrice(new BigDecimal("0.1"));
+        outputTier.setUnitPrice(new BigDecimal("600"));
+        outputTier.setCacheWritePrice(new BigDecimal("100"));
 
         BigDecimal result = TieredPricingCalculator.calcTextModelCost(
                 0, 0,
@@ -938,7 +938,7 @@ class TieredPricingCalculatorTest {
      * 测试：缓存读取+写入同时存在
      * <p>
      * 场景：inputTokens=1000，outputTokens=2000，cacheWriteTokens=500，cacheReadTokens=1500，
-     * inputTiers: unitPrice=0.5；outputTiers: unitPrice=0.6，cacheReadPrice=0.3，cacheWritePrice=0.1。
+     * inputTiers: unitPrice=500；outputTiers: unitPrice=600，cacheReadPrice=300，cacheWritePrice=100。
      * 预期：inputCost=0.5，missTokens=500，missCost=0.3，hitCost=0.45，outputCost=0.75，
      * cacheWriteCost=0.05，总计=1.3
      * </p>
@@ -948,14 +948,14 @@ class TieredPricingCalculatorTest {
         TieredPricingTier inputTier = new TieredPricingTier();
         inputTier.setMinTokens(0L);
         inputTier.setMaxTokens(-1L);
-        inputTier.setUnitPrice(new BigDecimal("0.5"));
+        inputTier.setUnitPrice(new BigDecimal("500"));
 
         TieredPricingTier outputTier = new TieredPricingTier();
         outputTier.setMinTokens(0L);
         outputTier.setMaxTokens(-1L);
-        outputTier.setUnitPrice(new BigDecimal("0.6"));
-        outputTier.setCacheReadPrice(new BigDecimal("0.3"));
-        outputTier.setCacheWritePrice(new BigDecimal("0.1"));
+        outputTier.setUnitPrice(new BigDecimal("600"));
+        outputTier.setCacheReadPrice(new BigDecimal("300"));
+        outputTier.setCacheWritePrice(new BigDecimal("100"));
 
         BigDecimal result = TieredPricingCalculator.calcTextModelCost(
                 1000, 2000,
@@ -998,14 +998,14 @@ class TieredPricingCalculatorTest {
         TieredPricingTier inputTier = new TieredPricingTier();
         inputTier.setMinTokens(0L);
         inputTier.setMaxTokens(-1L);
-        inputTier.setUnitPrice(new BigDecimal("0.5"));
-        inputTier.setCacheReadPrice(new BigDecimal("0.1"));
+        inputTier.setUnitPrice(new BigDecimal("500"));
+        inputTier.setCacheReadPrice(new BigDecimal("100"));
 
 
         TieredPricingTier outputTier = new TieredPricingTier();
         outputTier.setMinTokens(0L);
         outputTier.setMaxTokens(-1L);
-        outputTier.setUnitPrice(new BigDecimal("0.6"));
+        outputTier.setUnitPrice(new BigDecimal("600"));
         // cacheReadPrice 和 cacheWritePrice 均为 null
 
         BigDecimal result = TieredPricingCalculator.calcTextModelCost(
@@ -1074,7 +1074,7 @@ class TieredPricingCalculatorTest {
     /**
      * 测试：文本模型明细 - 缓存读取全命中时输出拆分
      * <p>
-     * outputTiers 配置 cacheReadPrice=0.3，cacheReadTokens=2000 全命中输出，
+     * outputTiers 配置 cacheReadPrice=300，cacheReadTokens=2000 全命中输出，
      * 输出部分生成"缓存读取"行（不再生成"文本输出"未命中行），
      * sum(items.amount) 与 calcTextModelCost(..., 0, 2000) 一致（1.0 + 0.6 = 1.6）。
      * </p>
@@ -1084,13 +1084,13 @@ class TieredPricingCalculatorTest {
         TieredPricingTier inputTier = new TieredPricingTier();
         inputTier.setMinTokens(0L);
         inputTier.setMaxTokens(-1L);
-        inputTier.setUnitPrice(new BigDecimal("0.5"));
+        inputTier.setUnitPrice(new BigDecimal("500"));
 
         TieredPricingTier outputTier = new TieredPricingTier();
         outputTier.setMinTokens(0L);
         outputTier.setMaxTokens(-1L);
-        outputTier.setUnitPrice(new BigDecimal("0.6"));
-        outputTier.setCacheReadPrice(new BigDecimal("0.3"));
+        outputTier.setUnitPrice(new BigDecimal("600"));
+        outputTier.setCacheReadPrice(new BigDecimal("300"));
 
         List<BillingDetailItem> items = TieredPricingCalculator.buildTextModelCostItems(
                 2000, 2000,

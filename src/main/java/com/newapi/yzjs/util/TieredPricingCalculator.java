@@ -38,8 +38,8 @@ public class TieredPricingCalculator {
     /** 舍入模式：四舍五入 */
     private static final RoundingMode ROUNDING_MODE = RoundingMode.HALF_UP;
 
-    /** 千Token换算常量 */
-    private static final BigDecimal THOUSAND = new BigDecimal("1000");
+    /** MToken换算常量（1 MToken = 1,000,000 Token） */
+    private static final BigDecimal MILLION = new BigDecimal("1000000");
 
     /** 无上限区间的最大值（代替-1用于计算） */
     private static final long UNLIMITED_MAX = 999999999L;
@@ -54,13 +54,13 @@ public class TieredPricingCalculator {
      * 通用分段累进阶梯计费计算
      * <p>
      * 类似个税计算方式：将总量拆分到每个阶梯区间，分别按区间单价计费，最后累加总和。
-     * 例如：0~1k: 0.5元/k；1k~10k: 0.4元/k；＞10k: 0.3元/k
-     * 12000 tokens = 1000*0.5/1000 + 9000*0.4/1000 + 2000*0.3/1000 = 4.7元
+     * 例如：0~1k: 500元/M；1k~10k: 400元/M；＞10k: 300元/M
+     * 12000 tokens = 1000*500/1000000 + 9000*400/1000000 + 2000*300/1000000 = 4.7元
      * </p>
      *
      * @param totalAmount    总量（Token数 或 时长秒数）
      * @param tiers          已按升序排列的阶梯列表
-     * @param isTokenPricing 是否为Token计价（true=除以1000换算千Token，false=直接按数量计价）
+     * @param isTokenPricing 是否为Token计价（true=除以1000000换算MToken，false=直接按数量计价）
      * @return 阶梯总费用（元），保留6位小数
      */
     public static BigDecimal calcProgressiveTier(long totalAmount, List<TieredPricingTier> tiers, boolean isTokenPricing) {
@@ -106,13 +106,13 @@ public class TieredPricingCalculator {
      * 通用全额阶梯计费计算
      * <p>
      * 按量打包优惠模式：总数量落在哪个区间，全部统一使用该区间单价。
-     * 例如：0~1k: 0.5元/k；1k~10k: 0.4元/k；＞10k: 0.3元/k
-     * 12000 tokens 落在＞10k区间，全额按0.3元/k计算 = 3.6元
+     * 例如：0~1k: 500元/M；1k~10k: 400元/M；＞10k: 300元/M
+     * 12000 tokens 落在＞10k区间，全额按300元/M计算 = 3.6元
      * </p>
      *
      * @param totalAmount    总量（Token数 或 时长秒数）
      * @param tiers          已按升序排列的阶梯列表
-     * @param isTokenPricing 是否为Token计价（true=除以1000换算千Token，false=直接按数量计价）
+     * @param isTokenPricing 是否为Token计价（true=除以1000000换算MToken，false=直接按数量计价）
      * @return 阶梯总费用（元），保留6位小数
      */
     public static BigDecimal calcFlatTier(long totalAmount, List<TieredPricingTier> tiers, boolean isTokenPricing) {
@@ -212,11 +212,11 @@ public class TieredPricingCalculator {
     /**
      * Token分段累进计费（便捷方法）
      * <p>
-     * 自动除以1000换算为千Token单价计算。
+     * 自动除以1000000换算为MToken单价计算。
      * </p>
      *
      * @param tokens Token数量
-     * @param tiers  阶梯列表（单价单位：元/千Token）
+     * @param tiers  阶梯列表（单价单位：元/MToken）
      * @return 总费用（元）
      */
     public static BigDecimal calcTokenProgressive(long tokens, List<TieredPricingTier> tiers) {
@@ -226,11 +226,11 @@ public class TieredPricingCalculator {
     /**
      * Token全额阶梯计费（便捷方法）
      * <p>
-     * 自动除以1000换算为千Token单价计算。
+     * 自动除以1000000换算为MToken单价计算。
      * </p>
      *
      * @param tokens Token数量
-     * @param tiers  阶梯列表（单价单位：元/千Token）
+     * @param tiers  阶梯列表（单价单位：元/MToken）
      * @return 总费用（元）
      */
     public static BigDecimal calcTokenFlat(long tokens, List<TieredPricingTier> tiers) {
@@ -497,7 +497,7 @@ public class TieredPricingCalculator {
                 ? calcTokenProgressive(inputTokens, inputTiers)
                 : calcTokenFlat(inputTokens, inputTiers);
 
-        // 计算输出时长费用（按秒计价，不除以1000）
+        // 计算输出时长费用（按秒计价，不按Token换算）
         BigDecimal outputCost = isProgressive
                 ? calcProgressiveTier(outputSeconds, voiceOutputTiers, false)
                 : calcFlatTier(outputSeconds, voiceOutputTiers, false);
@@ -661,7 +661,7 @@ public class TieredPricingCalculator {
     /**
      * 按件（张/个）分段累进计费
      * <p>
-     * 便捷方法：直接按数量累进，不除以1000。
+     * 便捷方法：直接按数量累进，不按Token换算。
      * </p>
      *
      * @param count 总数量（张/个）
@@ -675,7 +675,7 @@ public class TieredPricingCalculator {
     /**
      * 按件（张/个）全额阶梯计费
      * <p>
-     * 便捷方法：直接按数量全额，不除以1000。
+     * 便捷方法：直接按数量全额，不按Token换算。
      * </p>
      *
      * @param count 总数量（张/个）
@@ -691,14 +691,14 @@ public class TieredPricingCalculator {
      *
      * @param amount         数量（Token数 或 秒数）
      * @param unitPrice      单价
-     * @param isTokenPricing 是否为Token计价（true=除以1000，false=直接相乘）
+     * @param isTokenPricing 是否为Token计价（true=除以1000000，false=直接相乘）
      * @return 该区间的费用
      */
     private static BigDecimal calculateTierCost(long amount, BigDecimal unitPrice, boolean isTokenPricing) {
         BigDecimal amountBD = BigDecimal.valueOf(amount);
         if (isTokenPricing) {
-            // Token计价：先换算成千Token，再乘以单价
-            return amountBD.divide(THOUSAND, SCALE, ROUNDING_MODE).multiply(unitPrice);
+            // Token计价：先换算成MToken，再乘以单价
+            return amountBD.divide(MILLION, SCALE, ROUNDING_MODE).multiply(unitPrice);
         } else {
             // 非Token计价（如时长）：直接数量 × 单价
             return amountBD.multiply(unitPrice);
@@ -855,7 +855,7 @@ public class TieredPricingCalculator {
      * 语音模型（TTS）逐行计费明细
      * <p>
      * 与 {@link #calcVoiceModelCost(long, int, List, List, boolean)} 语义一致：
-     * 输入打"文本输入"行（token 计价），输出秒打"音频输出"行（按 s 计价，不除以1000）。
+     * 输入打"文本输入"行（token 计价），输出秒打"音频输出"行（按 s 计价，不按Token换算）。
      * </p>
      */
     public static List<BillingDetailItem> buildVoiceModelCostItems(long inputTokens, int outputSeconds,
@@ -869,7 +869,7 @@ public class TieredPricingCalculator {
                 ? buildTierItemsProgressive(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice)
                 : buildTierItemsFlat(inputTokens, inputTiers, true, "文本输入", "token", TieredPricingTier::getUnitPrice));
 
-        // 音频输出（按秒计价，不除以1000）
+        // 音频输出（按秒计价，不按Token换算）
         items.addAll(isProgressive
                 ? buildTierItemsProgressive(outputSeconds, voiceOutputTiers, false, "音频输出", "s", TieredPricingTier::getUnitPrice)
                 : buildTierItemsFlat(outputSeconds, voiceOutputTiers, false, "音频输出", "s", TieredPricingTier::getUnitPrice));
@@ -901,7 +901,7 @@ public class TieredPricingCalculator {
                                                                    boolean isProgressive) {
         List<BillingDetailItem> items = new ArrayList<>();
 
-        // 图片输入按张计价（不除以1000）
+        // 图片输入按张计价（不按Token换算）
         if (inputImageCount > 0 && imageInputTiers != null && !imageInputTiers.isEmpty()) {
             items.addAll(isProgressive
                     ? buildTierItemsProgressive(inputImageCount, imageInputTiers, false, "图片输入", "张", TieredPricingTier::getUnitPrice)
