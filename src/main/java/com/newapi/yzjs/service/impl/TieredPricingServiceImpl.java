@@ -271,6 +271,9 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         if (dto.getChannelId() != null) {
             updateWrapper.set(TieredPricing::getChannelId, dto.getChannelId());
         }
+        if (dto.getForwardStrategy() != null) {
+            updateWrapper.set(TieredPricing::getForwardStrategy, dto.getForwardStrategy());
+        }
 
         updateWrapper.set(TieredPricing::getUpdatedAt, new Date());
 

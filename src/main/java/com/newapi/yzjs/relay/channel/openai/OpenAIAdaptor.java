@@ -150,6 +150,13 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
             return baseUrl + path;
         }
 
+        if (apiType == ApiType.VOLCENGINE) {
+            if (path.startsWith("/v1/")) {
+                path = path.substring(4);
+            }
+            return baseUrl +"/"+ path;
+        }
+
         if (apiType == ApiType.OLLAMA) {
             return baseUrl + "/v1/chat/completions";
         }

@@ -17,7 +17,7 @@ public class ChannelModelStats {
 
     private Long channelId;
 
-    private Long avgLatency;
+    private BigDecimal avgLatency;
 
     private Long callCount;
 }

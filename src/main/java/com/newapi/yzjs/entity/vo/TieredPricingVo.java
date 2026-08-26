@@ -111,6 +111,9 @@ public class TieredPricingVo implements Serializable {
     @Schema(description = "关联渠道ID")
     private Long channelId;
 
+    @Schema(description = "转发策略: cost_first-成本优先, latency_first-延迟优先, smart-智能加权(默认)")
+    private String forwardStrategy;
+
     @Schema(description = "关联渠道名称(LEFT JOIN channels表补)")
     private String channelName;
 

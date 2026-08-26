@@ -39,12 +39,14 @@ public class StrategyStatisticsScheduler {
     public static final String STRATEGY_SMART = "smart";
     public static final String DEFAULT_STRATEGY = STRATEGY_SMART;
 
-    private static final long STATS_WINDOW_HOURS = 1;
-    private static final long DEFAULT_AVG_LATENCY = 0L;
+    private static final long STATS_WINDOW_HOURS = 24;
+    private static final BigDecimal DEFAULT_AVG_LATENCY = BigDecimal.ZERO;
     private static final BigDecimal DEFAULT_COST_SCORE = new BigDecimal("0.5");
     private static final BigDecimal COST_WEIGHT = new BigDecimal("0.4");
     private static final BigDecimal LATENCY_WEIGHT = new BigDecimal("0.4");
     private static final BigDecimal BASE_SCORE = new BigDecimal("0.2");
+    /** 无日志数据渠道的延迟中性分 */
+    private static final BigDecimal NO_LOG_LATENCY_SCORE = new BigDecimal("0.5");
 
     /**
      * 定时统计任务：启动后30秒首次执行，之后每30分钟执行一次
@@ -61,6 +63,7 @@ public class StrategyStatisticsScheduler {
             // ========== Step 1: 获取启用渠道 ==========
             log.info("【Step 1/6】获取所有启用状态的渠道...");
             List<Channel> enabledChannels = channelService.getEnabledChannels();
+
             if (enabledChannels.isEmpty()) {
                 log.warn("  ✗ 未找到启用状态的渠道，跳过本次统计");
                 log.info("【任务结束】总耗时: {}ms", System.currentTimeMillis() - taskStartTime);
@@ -131,61 +134,86 @@ public class StrategyStatisticsScheduler {
                 statsMap.put(key, stat);
             }
 
-            // ========== Step 4: 为每个配置的模型构建渠道候选列表，计算成本/延迟得分 ==========
+            // ========== Step 4: 从日志统计迭代，确保有实际调用数据的模型+渠道被正确统计 ==========
             log.info("【Step 4/6】计算各渠道成本分、延迟分、综合分...");
             List<StrategyStatistics> allResults = new ArrayList<>();
+            Set<String> processedModelChannels = new HashSet<>();
+            Map<String, List<ChannelModelEntry>> modelEntriesMap = new LinkedHashMap<>();
 
+            // --- 4a: 从日志统计迭代（有真实调用数据的模型+渠道） ---
+            for (ChannelModelStats stat : logStats) {
+                String logModelName = stat.getModelName();
+                Long statChannelId = stat.getChannelId();
+
+                if (!StringUtils.hasText(logModelName) || statChannelId == null) {
+                    continue;
+                }
+
+                // 获取该模型的配置策略和品类（无配置则使用默认策略）
+                String strategy = modelStrategyMap.getOrDefault(logModelName, DEFAULT_STRATEGY);
+                ModelCategoryEnum category = modelCategoryMap.getOrDefault(logModelName, ModelCategoryEnum.TEXT);
+
+                // 验证渠道存在且支持该模型
+                Channel channel = channelMap.get(statChannelId);
+                if (channel == null || !channelSupportsModel(channel, logModelName)) {
+                    log.debug("    ✗ 渠道[{}]不存在或不支持模型[{}]，跳过", statChannelId, logModelName);
+                    continue;
+                }
+
+                String pcKey = logModelName + ":" + statChannelId;
+                if (processedModelChannels.contains(pcKey)) {
+                    continue;
+                }
+                processedModelChannels.add(pcKey);
+
+                BigDecimal avgLatency = stat.getAvgLatency() != null ? stat.getAvgLatency() : BigDecimal.ZERO;
+                long callCount = stat.getCallCount() != null ? stat.getCallCount() : 0L;
+
+                // 多点采样加权成本计算
+                BigDecimal rawCost = channelCostCalculator.calculateWeightedCost(statChannelId, logModelName, category);
+                log.info("    ○ 渠道[{}]({}) 模型[{}]: 加权成本={}元, 平均耗时={}ms, 调用次数={}",
+                        statChannelId, channel.getName(), logModelName,
+                        rawCost != null ? rawCost.toPlainString() : "N/A",
+                        avgLatency.toPlainString(), callCount);
+
+                // 按模型分组进行归一化：收集同一模型的所有渠道条目
+                // 先临时存储，后续统一归一化
+                ChannelModelEntry entry = new ChannelModelEntry(logModelName, statChannelId, avgLatency,
+                        callCount, rawCost, channel.getName(), true);
+                // 暂存到按模型分组的map中
+                modelEntriesMap.computeIfAbsent(logModelName, k -> new ArrayList<>()).add(entry);
+            }
+
+            // --- 4b: 补充无日志数据的配置模型（确保所有配置模型都有统计条目） ---
             for (String modelId : modelsNeedingStats) {
-                long modelStart = System.currentTimeMillis();
+                List<ChannelModelEntry> modelEntries = modelEntriesMap.get(modelId);
+                if (modelEntries == null) {
+                    modelEntries = new ArrayList<>();
+                }
+                // 该模型完全没有日志数据，为所有支持的渠道生成默认条目
+                for (Channel channel : enabledChannels) {
+                    if (!channelSupportsModel(channel, modelId)) continue;
+                    long count =  modelEntries.stream().filter(x->x.channelId.equals(channel.getId())).count();
+                    if (count > 0L) continue;
+                    BigDecimal defaultLatency = BigDecimal.ZERO;
+                    ChannelModelEntry entry = new ChannelModelEntry(modelId, channel.getId(), defaultLatency,
+                            0L, null, channel.getName(), false);
+                    modelEntries.add(entry);
+                }
+            }
+
+            // --- 4c: 对每个模型的渠道条目进行归一化计算 ---
+            for (Map.Entry<String, List<ChannelModelEntry>> modelEntry : modelEntriesMap.entrySet()) {
+                String modelId = modelEntry.getKey();
+                List<ChannelModelEntry> modelEntries = modelEntry.getValue();
                 String configuredStrategy = modelStrategyMap.getOrDefault(modelId, DEFAULT_STRATEGY);
-                ModelCategoryEnum category = modelCategoryMap.getOrDefault(modelId, ModelCategoryEnum.TEXT);
+
+                if (modelEntries.isEmpty()) continue;
 
                 log.info("");
                 log.info("┌──────────────────────────────────────────────────────────────────────────────┐");
-                log.info("│  处理模型: [{}], 配置策略: [{}], 品类: [{}]", modelId, configuredStrategy, category.getCode());
+                log.info("│  处理模型: [{}], 渠道数: {}, 配置策略: [{}]", modelId, modelEntries.size(), configuredStrategy);
                 log.info("└──────────────────────────────────────────────────────────────────────────────┘");
-
-                List<ChannelModelEntry> modelEntries = new ArrayList<>();
-
-                // 遍历所有渠道，筛选支持该模型的
-                for (Channel channel : enabledChannels) {
-                    if (!channelSupportsModel(channel, modelId)) {
-                        log.debug("    ✗ 渠道[{}]({})不支持模型[{}]，跳过", channel.getId(), channel.getName(), modelId);
-                        continue;
-                    }
-
-                    String key = buildKey(modelId, channel.getId());
-                    ChannelModelStats logStat = statsMap.get(key);
-
-                    long avgLatency;
-                    long callCount = 0;
-                    if (logStat != null && logStat.getAvgLatency() != null && logStat.getCallCount() != null && logStat.getCallCount() > 0) {
-                        avgLatency = logStat.getAvgLatency();
-                        callCount = logStat.getCallCount();
-                    } else {
-                        // 无历史数据时使用渠道配置的响应时间或默认值
-                        avgLatency = channel.getResponseTime() != null
-                                ? channel.getResponseTime().longValue()
-                                : DEFAULT_AVG_LATENCY;
-                        log.debug("    ⚠ 渠道[{}]({})近{}小时无调用记录，使用默认/配置响应时间: {}ms",
-                                channel.getId(), channel.getName(), STATS_WINDOW_HOURS, avgLatency);
-                    }
-
-                    // 计算标准参考请求成本
-                    BigDecimal rawCost = channelCostCalculator.calculateStandardCost(channel.getId(), modelId, category);
-                    log.info("    ○ 渠道[{}]({}): 原始成本={}元, 平均耗时={}ms, 调用次数={}",
-                            channel.getId(), channel.getName(),
-                            rawCost != null ? rawCost.toPlainString() : "N/A(未配置定价)",
-                            avgLatency, callCount);
-
-                    modelEntries.add(new ChannelModelEntry(modelId, channel.getId(), avgLatency, callCount, rawCost, channel.getName()));
-                }
-
-                if (modelEntries.isEmpty()) {
-                    log.warn("    ✗ 模型[{}]没有找到任何支持的渠道，跳过", modelId);
-                    continue;
-                }
-                log.info("    ✓ 共 {} 个渠道支持该模型", modelEntries.size());
 
                 // ========== 归一化成本分(成本越低分越高) ==========
                 List<BigDecimal> costs = modelEntries.stream()
@@ -196,36 +224,52 @@ public class StrategyStatisticsScheduler {
                     modelEntries.get(i).setCostScore(costScores[i] != null ? costScores[i] : DEFAULT_COST_SCORE);
                 }
 
-                // ========== 归一化延迟分(延迟越低分越高) ==========
-                long maxLatency = modelEntries.stream()
-                        .mapToLong(ChannelModelEntry::getAvgLatency)
-                        .max()
-                        .orElse(DEFAULT_AVG_LATENCY);
-                long minLatency = modelEntries.stream()
-                        .mapToLong(ChannelModelEntry::getAvgLatency)
-                        .min()
-                        .orElse(0L);
-                long latencyRange = maxLatency - minLatency;
+                // ========== 归一化延迟分(置信度加权) ==========
+                BigDecimal maxLogLatency = modelEntries.stream()
+                        .filter(ChannelModelEntry::isHasLogData)
+                        .map(ChannelModelEntry::getAvgLatency)
+                        .max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+                BigDecimal minLogLatency = modelEntries.stream()
+                        .filter(ChannelModelEntry::isHasLogData)
+                        .map(ChannelModelEntry::getAvgLatency)
+                        .min(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+                BigDecimal logLatencyRange = maxLogLatency.subtract(minLogLatency);
+                long maxCallCount = modelEntries.stream()
+                        .filter(ChannelModelEntry::isHasLogData)
+                        .mapToLong(ChannelModelEntry::getCallCount)
+                        .max().orElse(0L);
 
                 for (ChannelModelEntry entry : modelEntries) {
                     BigDecimal latencyScore;
-                    if (latencyRange == 0) {
+                    if (!entry.isHasLogData()) {
+                        latencyScore = NO_LOG_LATENCY_SCORE;
+                    } else if (logLatencyRange.compareTo(BigDecimal.ZERO) == 0) {
                         latencyScore = new BigDecimal("0.5");
                     } else {
-                        long normalized = (maxLatency - entry.getAvgLatency()) * 10000 / latencyRange;
-                        latencyScore = new BigDecimal(normalized).divide(new BigDecimal("10000"), 4, RoundingMode.HALF_UP);
+                        // 基础归一化: 延迟越低分越高
+                        BigDecimal inverted = maxLogLatency.subtract(entry.getAvgLatency());
+                        BigDecimal baseLatencyScore = inverted.divide(logLatencyRange, 4, RoundingMode.HALF_UP);
+
+                        // 置信度因子
+                        BigDecimal confidence = BigDecimal.valueOf(entry.getCallCount())
+                                .divide(BigDecimal.valueOf(maxCallCount), 4, RoundingMode.HALF_UP);
+
+                        latencyScore = confidence.multiply(baseLatencyScore)
+                                .add(BigDecimal.ONE.subtract(confidence).multiply(NO_LOG_LATENCY_SCORE))
+                                .setScale(4, RoundingMode.HALF_UP);
                     }
                     entry.setLatencyScore(latencyScore);
 
-                    // smart综合得分 = 成本*0.4 + 延迟*0.4 + 基础分0.2
                     BigDecimal smartScore = COST_WEIGHT.multiply(entry.getCostScore())
                             .add(LATENCY_WEIGHT.multiply(entry.getLatencyScore()))
                             .add(BASE_SCORE);
                     entry.setSmartScore(smartScore.setScale(4, RoundingMode.HALF_UP));
 
-                    log.info("      → 成本分: {}, 延迟分: {}, smart综合分: {}",
+                    log.info("      → 渠道[{}]({}): 成本分={}, 延迟分={}{}, smart综合分={}",
+                            entry.getChannelId(), entry.getChannelName(),
                             entry.getCostScore().toPlainString(),
                             entry.getLatencyScore().toPlainString(),
+                            entry.isHasLogData() ? "" : "(无日志,中性分)",
                             entry.getSmartScore().toPlainString());
                 }
 
@@ -236,18 +280,18 @@ public class StrategyStatisticsScheduler {
                         sortedEntries.sort((a, b) -> {
                             int cmp = b.getCostScore().compareTo(a.getCostScore());
                             if (cmp != 0) return cmp;
-                            return Long.compare(a.getAvgLatency(), b.getAvgLatency());
+                            return a.getAvgLatency().compareTo(b.getAvgLatency());
                         });
-                        log.info("    ▶ 按[成本优先]策略排序结果：");
+                        log.info("    ▶ 按[成本优先]策略排序");
                         break;
                     case STRATEGY_LATENCY_FIRST:
-                        sortedEntries.sort(Comparator.comparingLong(ChannelModelEntry::getAvgLatency));
-                        log.info("    ▶ 按[延迟优先]策略排序结果：");
+                        sortedEntries.sort(Comparator.comparing(ChannelModelEntry::getAvgLatency));
+                        log.info("    ▶ 按[延迟优先]策略排序");
                         break;
                     case STRATEGY_SMART:
                     default:
                         sortedEntries.sort((a, b) -> b.getSmartScore().compareTo(a.getSmartScore()));
-                        log.info("    ▶ 按[智能加权]策略排序结果：");
+                        log.info("    ▶ 按[智能加权]策略排序");
                         break;
                 }
 
@@ -260,7 +304,7 @@ public class StrategyStatisticsScheduler {
                             scoreDesc = "成本分=" + entry.getCostScore().toPlainString();
                             break;
                         case STRATEGY_LATENCY_FIRST:
-                            scoreDesc = "耗时=" + entry.getAvgLatency() + "ms";
+                            scoreDesc = "耗时=" + entry.getAvgLatency().toPlainString() + "ms";
                             break;
                         case STRATEGY_SMART:
                         default:
@@ -275,14 +319,11 @@ public class StrategyStatisticsScheduler {
                     stat.setPriorityOrder(priority);
                     stat.setChannelId(entry.getChannelId());
                     stat.setAvgLatency(entry.getAvgLatency());
-                    stat.setChannelCost(entry.getCostScore());
+                    stat.setChannelCost(entry.getRawCost());
                     stat.setCallCount(entry.getCallCount());
                     allResults.add(stat);
                     priority++;
                 }
-
-                long modelCostTime = System.currentTimeMillis() - modelStart;
-                log.info("    ✓ 模型[{}]处理完成，耗时: {}ms", modelId, modelCostTime);
             }
 
             // ========== Step 5: 全量替换统计表数据 ==========
@@ -342,21 +383,25 @@ public class StrategyStatisticsScheduler {
         private String modelId;
         private Long channelId;
         private String channelName;
-        private Long avgLatency;
+        private BigDecimal avgLatency;
         private Long callCount;
         private BigDecimal rawCost;
         private BigDecimal costScore;
         private BigDecimal latencyScore;
         private BigDecimal smartScore;
+        /** 是否有真实日志调用数据（用于置信度加权） */
+        private boolean hasLogData;
 
-        public ChannelModelEntry(String modelId, Long channelId, Long avgLatency,
-                                 Long callCount, BigDecimal rawCost, String channelName) {
+        public ChannelModelEntry(String modelId, Long channelId, BigDecimal avgLatency,
+                                 Long callCount, BigDecimal rawCost, String channelName,
+                                 boolean hasLogData) {
             this.modelId = modelId;
             this.channelId = channelId;
             this.channelName = channelName;
             this.avgLatency = avgLatency;
             this.callCount = callCount;
             this.rawCost = rawCost;
+            this.hasLogData = hasLogData;
         }
     }
 }

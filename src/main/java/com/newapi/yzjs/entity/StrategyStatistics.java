@@ -40,10 +40,10 @@ public class StrategyStatistics implements Serializable {
 
     @TableField("avg_latency")
     @Schema(description = "平均响应耗时(ms)")
-    private Long avgLatency;
+    private BigDecimal avgLatency;
 
     @TableField("channel_cost")
-    @Schema(description = "渠道成本分值, 分值越高成本越低(0~1)")
+    @Schema(description = "平均实际成本(元/次), 基于多点采样加权计算")
     private BigDecimal channelCost;
 
     @TableField("call_count")

@@ -103,4 +103,7 @@ public class TieredPricingDto implements Serializable {
     @Schema(description = "关联渠道ID(pricing_scope=1时必填)")
     private Long channelId;
 
+    @Schema(description = "转发策略: cost_first-成本优先, latency_first-延迟优先, smart-智能加权(默认)")
+    private String forwardStrategy;
+
 }
