@@ -2,7 +2,7 @@ package com.newapi.yzjs.job;
 
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
-import com.newapi.util.JsonUtil;
+
 import com.newapi.yzjs.entity.Channel;
 import com.newapi.yzjs.entity.Log;
 import com.newapi.yzjs.entity.User;
@@ -12,6 +12,7 @@ import com.newapi.yzjs.service.IChannelService;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.service.ITieredBillingService;
 import com.newapi.yzjs.service.IUserService;
+import com.newapi.yzjs.util.JsonUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;

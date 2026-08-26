@@ -19,7 +19,8 @@ import com.newapi.yzjs.entity.vo.MultiKeyStatusResponse;
 import com.newapi.exception.BusinessException;
 import com.newapi.yzjs.mapper.ChannelMapper;
 import com.newapi.yzjs.service.IChannelService;
-import com.newapi.util.JsonUtil;
+
+import com.newapi.yzjs.util.JsonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;

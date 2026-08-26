@@ -6,10 +6,11 @@ import cn.hutool.json.JSONUtil;
 import com.newapi.yzjs.dto.openai.*;
 
 
-import com.newapi.util.JsonUtil;
+
 import com.newapi.yzjs.relay.channel.BaseChannelAdaptor;
 import com.newapi.yzjs.relay.common.RelayInfo;
 import com.newapi.yzjs.relay.constant.ApiType;
+import com.newapi.yzjs.util.JsonUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -254,7 +255,7 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         if (body instanceof String) {
             jsonBody = (String) body;
         } else {
-            jsonBody = JsonUtil.toJson(body);
+            jsonBody = JsonUtil.toJsonNON_NULL(body);
         }
 
         HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()

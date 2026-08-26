@@ -1,7 +1,8 @@
 
-package com.newapi.util;
+package com.newapi.yzjs.util;
 
 import cn.hutool.json.JSONUtil;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.type.TypeFactory;
@@ -13,12 +14,25 @@ import java.util.Map;
 @Slf4j
 public class JsonUtil {
 
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = new ObjectMapper();;
 
     public static String toJson(Object obj) {
         if (obj == null) {
             return null;
         }
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (JsonProcessingException e) {
+            log.error("Object to json error", e);
+            return JSONUtil.toJsonStr(obj);
+        }
+    }
+
+    public static String toJsonNON_NULL(Object obj) {
+        if (obj == null) {
+            return null;
+        }
+        ObjectMapper objectMapper = new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL);
         try {
             return objectMapper.writeValueAsString(obj);
         } catch (JsonProcessingException e) {

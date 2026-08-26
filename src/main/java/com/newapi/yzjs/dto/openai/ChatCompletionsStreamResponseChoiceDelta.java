@@ -1,5 +1,6 @@
 package com.newapi.yzjs.dto.openai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
@@ -10,6 +11,7 @@ public class ChatCompletionsStreamResponseChoiceDelta {
     @JsonProperty("content")
     private String content;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("reasoning_content")
     private String reasoningContent;
 

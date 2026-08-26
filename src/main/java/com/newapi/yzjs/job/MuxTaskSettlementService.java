@@ -11,6 +11,7 @@ import com.newapi.yzjs.service.IChannelService;
 import com.newapi.yzjs.service.ILogService;
 import com.newapi.yzjs.relay.common.MuxApiUrl;
 import com.newapi.yzjs.service.ITieredBillingService;
+import com.newapi.yzjs.util.JsonUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;
@@ -310,9 +311,9 @@ public class MuxTaskSettlementService {
         // 避免 Hutool JSONUtil.toBean 的 EnumConverter 走 getByCode 时因历史 code=vision 重名或拼写差异抛 ConvertException。
         PricingContext actualContext;
         try {
-            actualContext = com.newapi.util.JsonUtil.toObject(other, PricingContext.class);
+            actualContext = JsonUtil.toObject(other, PricingContext.class);
             actualContext.setOutputTokens(outToken);
-            logEntry.setOther(com.newapi.util.JsonUtil.toJson(actualContext));
+            logEntry.setOther(JsonUtil.toJson(actualContext));
         } catch (Exception e) {
             log.warn("[VideoTaskPolling] PricingContext JSON 解析失败，降级 Hutool + 手动兜底，logId={}, err={}",
                     logEntry.getId(), e.getMessage());

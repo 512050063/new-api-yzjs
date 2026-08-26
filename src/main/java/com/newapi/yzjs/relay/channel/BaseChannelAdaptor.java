@@ -3,9 +3,10 @@ package com.newapi.yzjs.relay.channel;
 
 import com.newapi.yzjs.entity.Channel;
 
-import com.newapi.util.JsonUtil;
+
 import com.newapi.yzjs.relay.common.RelayInfo;
 import com.newapi.yzjs.relay.constant.ApiType;
+import com.newapi.yzjs.util.JsonUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -138,7 +139,7 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
         if (body instanceof String) {
             requestEntity = new HttpEntity((String) body, headers);
         } else {
-            requestEntity = new HttpEntity(JsonUtil.toJson(body), headers);
+            requestEntity = new HttpEntity(JsonUtil.toJsonNON_NULL(body), headers);
         }
 
         return restTemplate.exchange(url, org.springframework.http.HttpMethod.POST, requestEntity, String.class);
