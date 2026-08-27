@@ -39,7 +39,7 @@ public class StrategyStatisticsScheduler {
     public static final String STRATEGY_SMART = "smart";
     public static final String DEFAULT_STRATEGY = STRATEGY_SMART;
 
-    private static final long STATS_WINDOW_HOURS = 24;
+    private static final long STATS_WINDOW_HOURS = 72;
     private static final BigDecimal DEFAULT_AVG_LATENCY = BigDecimal.ZERO;
     private static final BigDecimal DEFAULT_COST_SCORE = new BigDecimal("0.5");
     private static final BigDecimal COST_WEIGHT = new BigDecimal("0.4");
@@ -87,10 +87,10 @@ public class StrategyStatisticsScheduler {
             // modelId -> forwardStrategy 配置映射
             Map<String, String> modelStrategyMap = new HashMap<>();
             Map<String, ModelCategoryEnum> modelCategoryMap = new HashMap<>();
-            Set<String> modelsNeedingStats = new LinkedHashSet<>();
+            Set<TieredPricing> modelsNeedingStats = new LinkedHashSet<>();
 
             for (TieredPricing p : globalPricings) {
-                String modelName = p.getModelName() != null ? p.getModelName() : p.getModelId();
+                String modelName = p.getModelName() ;
                 if (!StringUtils.hasText(modelName)) {
                     continue;
                 }
@@ -105,7 +105,7 @@ public class StrategyStatisticsScheduler {
                 }
                 modelStrategyMap.put(modelName, strategy);
                 modelCategoryMap.put(modelName, ModelCategoryEnum.getByCode(p.getModelCategory()));
-                modelsNeedingStats.add(modelName);
+                modelsNeedingStats.add(p);
                 log.info("  ✓ 模型[{}] 配置策略: [{}], 品类: [{}]", modelName, strategy, p.getModelCategory());
             }
 
@@ -185,10 +185,13 @@ public class StrategyStatisticsScheduler {
             }
 
             // --- 4b: 补充无日志数据的配置模型（确保所有配置模型都有统计条目） ---
-            for (String modelId : modelsNeedingStats) {
-                List<ChannelModelEntry> modelEntries = modelEntriesMap.get(modelId);
+            for (TieredPricing model : modelsNeedingStats) {
+                String modelName = model.getModelName();
+                String modelId = model.getModelId();
+                List<ChannelModelEntry> modelEntries = modelEntriesMap.get(modelName);
                 if (modelEntries == null) {
                     modelEntries = new ArrayList<>();
+                    modelEntriesMap.put(modelName, modelEntries);
                 }
                 // 该模型完全没有日志数据，为所有支持的渠道生成默认条目
                 for (Channel channel : enabledChannels) {
@@ -196,7 +199,7 @@ public class StrategyStatisticsScheduler {
                     long count =  modelEntries.stream().filter(x->x.channelId.equals(channel.getId())).count();
                     if (count > 0L) continue;
                     BigDecimal defaultLatency = BigDecimal.ZERO;
-                    ChannelModelEntry entry = new ChannelModelEntry(modelId, channel.getId(), defaultLatency,
+                    ChannelModelEntry entry = new ChannelModelEntry(modelName, channel.getId(), defaultLatency,
                             0L, null, channel.getName(), false);
                     modelEntries.add(entry);
                 }

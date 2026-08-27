@@ -1,6 +1,7 @@
 package com.newapi.yzjs.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newapi.yzjs.common.Result;
 import com.newapi.yzjs.entity.StrategyStatistics;
 import com.newapi.yzjs.service.IStrategyStatisticsService;
@@ -12,6 +13,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -24,9 +26,11 @@ public class StrategyStatisticsController {
 
     @Operation(summary = "查询策略统计数据")
     @GetMapping("/strategy-statistics")
-    public Result<List<StrategyStatistics>> listStrategyStatistics(
+    public Result<Page<StrategyStatistics>> listStrategyStatistics(
             @RequestParam(required = false) String modelId,
-            @RequestParam(required = false) String strategyEnum) {
+            @RequestParam(required = false) String strategyEnum,
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "10") long pageSize) {
         LambdaQueryWrapper<StrategyStatistics> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(modelId)) {
             wrapper.eq(StrategyStatistics::getModelId, modelId);
@@ -35,7 +39,18 @@ public class StrategyStatisticsController {
             wrapper.eq(StrategyStatistics::getStrategyEnum, strategyEnum);
         }
         wrapper.orderByAsc(StrategyStatistics::getModelId, StrategyStatistics::getPriorityOrder);
-        List<StrategyStatistics> list = strategyStatisticsService.list(wrapper);
-        return Result.ok(list);
+        Page<StrategyStatistics> resultPage = strategyStatisticsService.page(Page.of(page, pageSize), wrapper);
+        return Result.ok(resultPage);
+    }
+
+    @Operation(summary = "查询全部模型ID")
+    @GetMapping("/strategy-statistics/model-ids")
+    public Result<List<String>> listModelIds() {
+        List<String> modelIds = strategyStatisticsService.list().stream()
+                .map(StrategyStatistics::getModelId)
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+        return Result.ok(modelIds);
     }
 }
