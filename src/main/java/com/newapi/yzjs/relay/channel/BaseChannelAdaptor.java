@@ -5,15 +5,18 @@ import com.newapi.yzjs.entity.Channel;
 
 
 import com.newapi.yzjs.relay.common.RelayInfo;
-import com.newapi.yzjs.relay.constant.ApiType;
+
 import com.newapi.yzjs.util.JsonUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+
+
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
@@ -38,6 +41,7 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
 
 
     static {
+
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(600*1000); // 连接超时（毫秒）
         factory.setReadTimeout(500*1000);
@@ -142,6 +146,12 @@ public abstract class BaseChannelAdaptor implements ChannelAdaptor {
             requestEntity = new HttpEntity(JsonUtil.toJsonNON_NULL(body), headers);
         }
 
+        return restTemplate.exchange(url, org.springframework.http.HttpMethod.POST, requestEntity, String.class);
+    }
+
+    protected ResponseEntity doHttpPostMultipart(String url, HttpHeaders headers, org.springframework.util.MultiValueMap<String, Object> parts) throws Exception {
+        headers.setContentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA);
+        HttpEntity<org.springframework.util.MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(parts, headers);
         return restTemplate.exchange(url, org.springframework.http.HttpMethod.POST, requestEntity, String.class);
     }
 

@@ -81,6 +81,7 @@ public class StrategyStatisticsScheduler {
             log.info("【Step 2/6】读取全局阶梯定价配置(pricing_scope=0)获取模型转发策略...");
             LambdaQueryWrapper<TieredPricing> pricingWrapper = new LambdaQueryWrapper<>();
             pricingWrapper.eq(TieredPricing::getPricingStatus, 1)
+                    .eq(TieredPricing::getModelId,"deepseek-v4-pro")
                     .eq(TieredPricing::getPricingScope, 0);
             List<TieredPricing> globalPricings = tieredPricingMapper.selectList(pricingWrapper);
 

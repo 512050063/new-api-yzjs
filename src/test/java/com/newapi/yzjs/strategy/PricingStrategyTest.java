@@ -9,6 +9,7 @@ import com.newapi.yzjs.entity.dto.StrategyCostDetail;
 import com.newapi.yzjs.entity.dto.TieredPricingFullDto;
 import com.newapi.yzjs.enums.BillingModeEnum;
 import com.newapi.yzjs.enums.ModelCategoryEnum;
+import com.newapi.yzjs.util.ChannelCostCalculator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +30,7 @@ class PricingStrategyTest {
     private VoicePricingStrategy voicePricingStrategy;
     private VisionPricingStrategy visionPricingStrategy;
     private PricingStrategyFactory pricingStrategyFactory;
+    private  ChannelCostCalculator channelCostCalculator;
 
     @BeforeEach
     void setUp() {
@@ -36,6 +38,7 @@ class PricingStrategyTest {
         embeddingPricingStrategy = new EmbeddingPricingStrategy();
         voicePricingStrategy = new VoicePricingStrategy();
         visionPricingStrategy = new VisionPricingStrategy();
+        channelCostCalculator = new ChannelCostCalculator();
 
         pricingStrategyFactory = new PricingStrategyFactory();
         Map<String, PricingStrategy> strategyMap = new HashMap<>();
@@ -772,4 +775,9 @@ class PricingStrategyTest {
                 .anySatisfy(item -> assertThat(item.getFeeType()).startsWith("视频时长溢价"));
         assertThat(sumDetailItems(detail)).isEqualByComparingTo(detail.getTotalCost());
     }
+
+
+
+
+
 }

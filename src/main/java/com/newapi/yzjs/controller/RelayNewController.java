@@ -21,6 +21,7 @@ import com.newapi.yzjs.relay.channel.ChannelAdaptor;
 import com.newapi.yzjs.relay.channel.ChannelRuntimeState;
 import com.newapi.yzjs.relay.channel.ChannelRuntimeStateManager;
 import com.newapi.yzjs.relay.channel.ChannelSelector;
+import com.newapi.yzjs.relay.common.MultipartFormData;
 import com.newapi.yzjs.relay.common.RelayInfo;
 import com.newapi.yzjs.relay.constant.ApiType;
 import com.newapi.yzjs.relay.constant.RelayMode;
@@ -32,6 +33,7 @@ import com.newapi.yzjs.service.IUserService;
 import com.newapi.yzjs.util.JsonUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Part;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;
@@ -607,10 +609,18 @@ public class RelayNewController {
             logRecord.setIp(clientIp);
 
             request.setCharacterEncoding("UTF-8");
-            String requestBody = request.getReader().lines().reduce("", (acc, line) -> acc + line);
+            String requestBody;
             GeneralOpenAIRequest openAIRequest = null;
             String modelName = null;
             boolean isStream = false;
+            MultipartFormData multipartFormData = null;
+
+            if (isMultipartRequest(request)) {
+                multipartFormData = readMultipartFormData(request);
+                requestBody = buildMultipartBillingJson(multipartFormData);
+            } else {
+                requestBody = request.getReader().lines().reduce("", (acc, line) -> acc + line);
+            }
 
             try {
                 openAIRequest = JsonUtil.toObject(requestBody, GeneralOpenAIRequest.class);
@@ -688,6 +698,7 @@ public class RelayNewController {
             info.setRequestUrl(request.getRequestURL().toString());
             info.setRequestPath(request.getRequestURI());
             info.setRequestBody(requestBody);
+            info.setMultipartFormData(multipartFormData);
             info.setStream(isStream);
 
             log.info("[{}] Relay request: {} {} -> Channel: {}, Model: {}",
@@ -1237,6 +1248,56 @@ public class RelayNewController {
             // ignore parse errors, fall through to nulls
         }
         return new Object[]{n, size};
+    }
+
+    private boolean isMultipartRequest(HttpServletRequest request) {
+        String contentType = request.getContentType();
+        return contentType != null && contentType.toLowerCase().startsWith("multipart/form-data");
+    }
+
+    private MultipartFormData readMultipartFormData(HttpServletRequest request) throws Exception {
+        MultipartFormData formData = new MultipartFormData();
+        for (Part part : request.getParts()) {
+            String name = part.getName();
+            if (part.getSubmittedFileName() != null) {
+                byte[] content = part.getInputStream().readAllBytes();
+                formData.addFile(new MultipartFormData.FilePart(name, part.getSubmittedFileName(), part.getContentType(), content));
+            } else {
+                formData.addField(name, readPartValue(part));
+            }
+        }
+        return formData;
+    }
+
+    private String readPartValue(Part part) throws IOException {
+        try (java.io.InputStream is = part.getInputStream()) {
+            return new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    private String buildMultipartBillingJson(MultipartFormData formData) {
+        cn.hutool.json.JSONObject json = new cn.hutool.json.JSONObject();
+        String model = formData.getField("model");
+        if (model != null && !model.isEmpty()) {
+            json.set("model", model);
+        }
+        String prompt = formData.getField("prompt");
+        if (prompt != null) {
+            json.set("prompt", prompt);
+        }
+        String nStr = formData.getField("n");
+        if (nStr != null && !nStr.trim().isEmpty()) {
+            try {
+                json.set("n", Long.parseLong(nStr.trim()));
+            } catch (Exception ignored) {
+                // ignore invalid n, fall through to defaults
+            }
+        }
+        String size = formData.getField("size");
+        if (size != null && !size.isEmpty()) {
+            json.set("size", size);
+        }
+        return json.toString();
     }
 
     /**

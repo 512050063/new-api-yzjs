@@ -31,6 +31,7 @@ public class RelayInfo {
     private Integer receivedResponseCount;
     private Object streamStatus;
     private Usage usage;
+    private MultipartFormData multipartFormData;
 
     public RelayInfo() {
         this.context = new HashMap<>();

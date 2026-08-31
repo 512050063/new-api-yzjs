@@ -8,6 +8,7 @@ import com.newapi.yzjs.dto.openai.*;
 
 
 import com.newapi.yzjs.relay.channel.BaseChannelAdaptor;
+import com.newapi.yzjs.relay.common.MultipartFormData;
 import com.newapi.yzjs.relay.common.RelayInfo;
 import com.newapi.yzjs.relay.constant.ApiType;
 import com.newapi.yzjs.util.JsonUtil;
@@ -224,6 +225,20 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
         setupRequestHeaders(request, headers, info);
 
         log.info("[{}] Relaying {} request to: {}", info.getRequestId(), info.getRequestPath(), url);
+
+        if (info.getMultipartFormData() != null) {
+            HttpHeaders multipartHeaders = new HttpHeaders();
+            setupRequestHeaders(request, multipartHeaders, info);
+            multipartHeaders.setContentType(MediaType.MULTIPART_FORM_DATA);
+            MultipartFormData formData = info.getMultipartFormData();
+            if (info.getUpstreamModelName() != null && !info.getUpstreamModelName().isEmpty()) {
+                formData.getFields().put("model", info.getUpstreamModelName());
+            }
+            log.info("[{}] Relaying multipart {} request to: {}", info.getRequestId(), info.getRequestPath(), url);
+
+
+            return doHttpPostMultipart(url, multipartHeaders, formData.toMultiValueMap());
+        }
 
         boolean isStream = false;
         if (requestBody instanceof GeneralOpenAIRequest) {
