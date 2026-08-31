@@ -53,6 +53,9 @@ public class UserDto implements Serializable {
     @Schema(description = "邀请人ID")
     private Long inviterId;
 
+    @Schema(description = "推广码")
+    private String aff;
+
     @Schema(description = "备注")
     private String remark;
 

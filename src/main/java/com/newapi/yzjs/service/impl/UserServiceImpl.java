@@ -106,6 +106,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             }
         }
 
+        // 解析邀请人（优先通过推广码查询，兼容直接传入 inviterId）
+        Long inviterId = userDto.getInviterId();
+        if (StringUtils.hasText(userDto.getAff())) {
+            User affInviter = getUserByAffCode(userDto.getAff());
+            if (affInviter == null) {
+                throw new BusinessException("推广码无效");
+            }
+            inviterId = affInviter.getId();
+        }
+
         // 创建新用户
         User user = new User();
         user.setUsername(userDto.getUsername());
@@ -121,15 +131,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         user.setAffCount(0);
         user.setAffQuota(0);
         user.setAffHistoryQuota(0);
-        user.setInviterId(userDto.getInviterId());
+        user.setInviterId(inviterId);
         user.setAffCode(CryptoUtil.generateRandomString(4));
         user.setTwoFaEnabled(false);
 
         // 处理邀请人
-        if (userDto.getInviterId() != null) {
-            User inviter = this.getById(userDto.getInviterId());
+        if (inviterId != null) {
+            User inviter = this.getById(inviterId);
             if (inviter != null) {
                 inviter.setAffCount(inviter.getAffCount() + 1);
+                inviter.setAffQuota(inviter.getAffQuota() + 1);
                 // 这里可以添加邀请奖励逻辑
                 this.updateById(inviter);
             }
