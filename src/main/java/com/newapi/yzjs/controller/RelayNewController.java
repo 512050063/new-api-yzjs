@@ -756,7 +756,7 @@ public class RelayNewController {
                 String hStr = (h != null && h > 0) ? h.toString() : "n/a";
                 log.info("[{}] ImageGenBillingParams|n={}|size={}x{}|preEstimate=true", requestId, nStr, wStr, hStr);
             }
-            BigDecimal tieredPreCost = tieredBillingService.calculatePreEstimateCost(modelName, channel.getId(), preEstimateContext);
+            BigDecimal tieredPreCost = tieredBillingService.calculatePreEstimateCost(modelName,  preEstimateContext);
 
             if (tieredPreCost == null) {
                 sendError(response, HttpStatus.PAYMENT_REQUIRED, "模型 " + modelName + " 未配置阶梯定价，请先在后台配置");

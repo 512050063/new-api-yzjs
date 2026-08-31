@@ -190,6 +190,7 @@ public class BillingServiceImpl implements IBillingService {
         }
 
         user.setQuota(userQuota.subtract(quota));
+        user.setUsedQuota(user.getUsedQuota() == null ? BigDecimal.ZERO : user.getUsedQuota().add(quota));
         userMapper.updateById(user);
 
         if (token != null && token.getUnlimitedQuota() != null && !token.getUnlimitedQuota()) {
