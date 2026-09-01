@@ -756,6 +756,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
         user.setAffQuota(user.getAffQuota() - quota);
         user.setQuota((user.getQuota() != null ? user.getQuota() : BigDecimal.ZERO).add(BigDecimal.valueOf(quota)));
+        user.setAffHistoryQuota((user.getAffHistoryQuota() != null ? user.getAffHistoryQuota() : 0) + quota);
         return this.updateById(user);
     }
 
