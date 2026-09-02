@@ -97,11 +97,14 @@ public class TieredPricingDto implements Serializable {
     @Schema(description = "费率规则列表")
     private List<TieredPricingRateRuleDto> rateRules;
 
-    @Schema(description = "定价范围: 0-全局阶梯(默认), 1-渠道阶梯")
+    @Schema(description = "定价范围: -1官方参考定价, 0-全局阶梯(默认), 1-渠道阶梯")
     private Integer pricingScope;
 
     @Schema(description = "关联渠道ID(pricing_scope=1时必填)")
     private Long channelId;
+
+    @Schema(description = "关联的官方参考定价主表ID(pricing_scope=-1)")
+    private Long officialRefId;
 
     @Schema(description = "转发策略: cost_first-成本优先, latency_first-延迟优先, smart-智能加权(默认)")
     private String forwardStrategy;

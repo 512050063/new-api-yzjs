@@ -31,6 +31,7 @@ import com.newapi.yzjs.entity.vo.TieredPricingRateRuleVo;
 import com.newapi.yzjs.entity.vo.TieredPricingResolutionVo;
 import com.newapi.yzjs.entity.vo.TieredPricingTierVo;
 import com.newapi.yzjs.entity.vo.TieredPricingVo;
+import com.newapi.yzjs.entity.vo.ModelSquareCompareVo;
 import com.newapi.yzjs.mapper.TieredPricingDurationMapper;
 import com.newapi.yzjs.mapper.TieredPricingHistoryMapper;
 import com.newapi.yzjs.mapper.TieredPricingMapper;
@@ -96,6 +97,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         } else if (dto.getPricingScope() == 1) {
             checkWrapper.eq(TieredPricing::getPricingScope, 1);
             checkWrapper.eq(TieredPricing::getChannelId, dto.getChannelId());
+        } else if (dto.getPricingScope() == -1) {
+            checkWrapper.eq(TieredPricing::getPricingScope, -1);
         }
         TieredPricing existingPricing = this.getOne(checkWrapper);
         if (existingPricing != null) {
@@ -199,6 +202,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             } else if (dtoScope == 1) {
                 checkWrapper.eq(TieredPricing::getPricingScope, 1);
                 checkWrapper.eq(TieredPricing::getChannelId, dtoChannelId);
+            } else if (dtoScope == -1) {
+                checkWrapper.eq(TieredPricing::getPricingScope, -1);
             }
             TieredPricing existingPricing = this.getOne(checkWrapper);
             if (existingPricing != null) {
@@ -475,6 +480,121 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
         return resultPage;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void bindOfficialPricing(Long id, Long officialPricingId) {
+        if (id == null) {
+            throw new BusinessException("平台定价ID不能为空");
+        }
+        if (officialPricingId == null) {
+            throw new BusinessException("官方参考定价ID不能为空");
+        }
+
+        TieredPricing platform = this.getById(id);
+        if (platform == null) {
+            throw new BusinessException("平台定价不存在");
+        }
+        if (platform.getPricingScope() != null && platform.getPricingScope() != 0) {
+            throw new BusinessException("仅平台定价(pricing_scope=0)支持关联官方定价");
+        }
+
+        TieredPricing official = this.getById(officialPricingId);
+        if (official == null) {
+            throw new BusinessException("官方参考定价不存在");
+        }
+        if (official.getPricingScope() == null || official.getPricingScope() != -1) {
+            throw new BusinessException("关联目标必须是官方参考定价(pricing_scope=-1)");
+        }
+
+        LambdaUpdateWrapper<TieredPricing> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.eq(TieredPricing::getId, id);
+        updateWrapper.set(TieredPricing::getOfficialRefId, officialPricingId);
+        updateWrapper.set(TieredPricing::getUpdatedAt, new Date());
+        this.update(updateWrapper);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unbindOfficialPricing(Long id) {
+        if (id == null) {
+            throw new BusinessException("平台定价ID不能为空");
+        }
+
+        TieredPricing platform = this.getById(id);
+        if (platform == null) {
+            throw new BusinessException("平台定价不存在");
+        }
+        if (platform.getPricingScope() != null && platform.getPricingScope() != 0) {
+            throw new BusinessException("仅平台定价(pricing_scope=0)支持解绑官方定价");
+        }
+
+        LambdaUpdateWrapper<TieredPricing> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.eq(TieredPricing::getId, id);
+        updateWrapper.set(TieredPricing::getOfficialRefId, null);
+        updateWrapper.set(TieredPricing::getUpdatedAt, new Date());
+        this.update(updateWrapper);
+    }
+
+    @Override
+    public Page<ModelSquareCompareVo> modelSquareCompare(TieredPricingQo qo, int pageNum, int pageSize) {
+        LambdaQueryWrapper<TieredPricing> queryWrapper = buildQueryWrapper(qo);
+        queryWrapper.orderByDesc(TieredPricing::getId);
+
+        Page<TieredPricing> page = new Page<>(pageNum, pageSize);
+        IPage<TieredPricing> pricingPage = page(page, queryWrapper);
+
+        Page<ModelSquareCompareVo> resultPage = new Page<>(pricingPage.getCurrent(), pricingPage.getSize(), pricingPage.getTotal());
+        List<ModelSquareCompareVo> voList = pricingPage.getRecords().stream().map(p -> {
+            ModelSquareCompareVo vo = new ModelSquareCompareVo();
+            vo.setPlatform(convertToDetailVo(p));
+            TieredPricing official = resolveOfficialPricing(p);
+            if (official != null) {
+                vo.setOfficial(convertToDetailVo(official));
+                vo.setLinkedExplicitly(p.getOfficialRefId() != null);
+            } else {
+                vo.setOfficial(null);
+                vo.setLinkedExplicitly(false);
+            }
+            return vo;
+        }).collect(Collectors.toList());
+        resultPage.setRecords(voList);
+        return resultPage;
+    }
+
+    private TieredPricing resolveOfficialPricing(TieredPricing platform) {
+        if (platform.getOfficialRefId() != null) {
+            TieredPricing official = this.getById(platform.getOfficialRefId());
+            if (official != null && official.getPricingScope() != null && official.getPricingScope() == -1) {
+                return official;
+            }
+        }
+        if (StringUtils.hasText(platform.getModelId())) {
+            TieredPricing byId = findOfficialBy(platform.getModelId(), null);
+            if (byId != null) {
+                return byId;
+            }
+        }
+        if (StringUtils.hasText(platform.getModelName())) {
+            return findOfficialBy(null, platform.getModelName());
+        }
+        return null;
+    }
+
+    private TieredPricing findOfficialBy(String modelId, String modelName) {
+        LambdaQueryWrapper<TieredPricing> w = new LambdaQueryWrapper<>();
+        w.eq(TieredPricing::getPricingScope, -1);
+        w.eq(TieredPricing::getPricingStatus, 1);
+        if (modelId != null) {
+            w.eq(TieredPricing::getModelId, modelId);
+        }
+        if (modelName != null) {
+            w.eq(TieredPricing::getModelName, modelName);
+        }
+        w.orderByDesc(TieredPricing::getId);
+        w.last("LIMIT 1");
+        return this.getOne(w);
+    }
+
     private TieredPricingVo convertToVo(TieredPricing pricing) {
         TieredPricingVo vo = new TieredPricingVo();
         org.springframework.beans.BeanUtils.copyProperties(pricing, vo);
@@ -629,6 +749,8 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
                     wrapper.and(w -> w.eq(TieredPricing::getPricingScope, 0).or().isNull(TieredPricing::getPricingScope));
                 } else if (qo.getPricingScope() == 1) {
                     wrapper.eq(TieredPricing::getPricingScope, 1);
+                } else if (qo.getPricingScope() == -1) {
+                    wrapper.eq(TieredPricing::getPricingScope, -1);
                 }
             }
             if (qo.getChannelId() != null) {
@@ -649,6 +771,10 @@ public class TieredPricingServiceImpl extends ServiceImpl<TieredPricingMapper, T
             }
         } else if (expectedScope == 1) {
             if (pricing.getPricingScope() == null || pricing.getPricingScope() != 1) {
+                throw new BusinessException("scope不匹配，禁止操作");
+            }
+        } else if (expectedScope == -1) {
+            if (pricing.getPricingScope() == null || pricing.getPricingScope() != -1) {
                 throw new BusinessException("scope不匹配，禁止操作");
             }
         }

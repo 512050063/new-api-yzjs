@@ -20,10 +20,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
+import java.io.*;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -292,153 +289,179 @@ public class OpenAIAdaptor extends BaseChannelAdaptor {
 
         HttpRequest request = requestBuilder.build();
 
-        HttpResponse<InputStream> httpResponse = httpClient.send(request, 
-                HttpResponse.BodyHandlers.ofInputStream());
+        int maxRetries = 3;
+        int retryCount = 0;
+        while (retryCount < maxRetries) {
+            try {
+                HttpResponse<InputStream> httpResponse = httpClient.send(request, 
+                        HttpResponse.BodyHandlers.ofInputStream());
 
-        log.info("[{}] Received response from upstream with status: {}", info.getRequestId(), httpResponse.statusCode());
-        
-        response.setStatus(httpResponse.statusCode());
-        
-        // 先设置我们自己需要的头
-        response.setContentType("text/event-stream");
-        response.setCharacterEncoding("UTF-8");
-        response.setHeader("Cache-Control", "no-cache");
-        response.setHeader("Connection", "keep-alive");
-        
-        // 然后设置上游的头（除了我们已经设置的），过滤无效头
-        for (Map.Entry<String, List<String>> header : httpResponse.headers().map().entrySet()) {
-            String headerName = header.getKey();
-            // Skip invalid headers that might cause "Invalid header token" errors
-            if (headerName == null || headerName.trim().isEmpty()) continue;
-            // Only allow valid header characters (letters, numbers, -, _)
-            if (!headerName.matches("^[a-zA-Z0-9-_]+$")) continue;
-            
-            if (!"Content-Length".equalsIgnoreCase(headerName) && 
-                !"Transfer-Encoding".equalsIgnoreCase(headerName) &&
-                !"Content-Type".equalsIgnoreCase(headerName)) {
-                for (String value : header.getValue()) {
-                    if (value != null) {
-                        response.addHeader(headerName, value);
-                    }
-                }
-            }
-        }
-
-        info.setFirstResponseTime();
-
-        StringBuilder streamResponseBuilder = new StringBuilder();
-        StringBuilder contentBuilder = new StringBuilder(); // 用于收集输出内容
-        int lineCount = 0;
-        Usage streamUsage = null;
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(httpResponse.body(), StandardCharsets.UTF_8));
-             PrintWriter writer = response.getWriter()) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                writer.println(line);
-                log.info("[{}] Line: {}", info.getRequestId(), line);
-                writer.flush();
-                lineCount++;
-                info.incrementReceivedResponseCount();
-                // 收集流式响应
-                if (streamResponseBuilder.length() > 0) {
-                    streamResponseBuilder.append("\n");
-                }
-                streamResponseBuilder.append(line);
-
-                // 解析 SSE 数据中的 usage 信息和内容
-                if (line.startsWith("data:") && line.contains("completion_tokens")) {
-                    String data = line.substring(5);
-                    if (!"[DONE]".equals(data)) {
-                        try {
-                            // 使用 cn.hutool.json.JSONObject 解析
-                            JSONObject jsonData = JSONUtil.parseObj(data);
-                            
-                            // 解析 usage 信息
-                            if (jsonData.containsKey("usage")) {
-                                JSONObject usageJson = jsonData.getJSONObject("usage");
-                                if (usageJson != null) {
-                                    streamUsage = new Usage();
-                                    streamUsage.setPromptTokens(usageJson.getInt("prompt_tokens"));
-                                    streamUsage.setCompletionTokens(usageJson.getInt("completion_tokens"));
-                                    streamUsage.setTotalTokens(usageJson.getInt("total_tokens"));
-                                    if (usageJson.containsKey("prompt_cache_hit_tokens")) {
-                                        streamUsage.setPromptCacheHitTokens(usageJson.getInt("prompt_cache_hit_tokens"));
-                                    } else {
-                                        JSONObject inputDetails = usageJson.getJSONObject("input_tokens_details");
-                                        if (inputDetails != null && inputDetails.containsKey("cached_tokens")) {
-                                            streamUsage.setPromptCacheHitTokens(inputDetails.getInt("cached_tokens"));
-                                        } else {
-                                            JSONObject promptDetails = usageJson.getJSONObject("prompt_tokens_details");
-                                            if (promptDetails != null && promptDetails.containsKey("cached_tokens")) {
-                                                streamUsage.setPromptCacheHitTokens(promptDetails.getInt("cached_tokens"));
-                                            }
-                                        }
-                                    }
-                                    log.info("[{}] Parsed stream usage: prompt={}, completion={}, total={}",
-                                            info.getRequestId(),
-                                            streamUsage.getPromptTokens(),
-                                            streamUsage.getCompletionTokens(),
-                                            streamUsage.getTotalTokens());
-                                }
+                log.info("[{}] Received response from upstream with status: {}", info.getRequestId(), httpResponse.statusCode());
+                
+                response.setStatus(httpResponse.statusCode());
+                
+                // 先设置我们自己需要的头
+                response.setContentType("text/event-stream");
+                response.setCharacterEncoding("UTF-8");
+                response.setHeader("Cache-Control", "no-cache");
+                response.setHeader("Connection", "keep-alive");
+                
+                // 然后设置上游的头（除了我们已经设置的），过滤无效头
+                for (Map.Entry<String, List<String>> header : httpResponse.headers().map().entrySet()) {
+                    String headerName = header.getKey();
+                    // Skip invalid headers that might cause "Invalid header token" errors
+                    if (headerName == null || headerName.trim().isEmpty()) continue;
+                    // Only allow valid header characters (letters, numbers, -, _)
+                    if (!headerName.matches("^[a-zA-Z0-9-_]+$")) continue;
+                    
+                    if (!"Content-Length".equalsIgnoreCase(headerName) && 
+                        !"Transfer-Encoding".equalsIgnoreCase(headerName) &&
+                        !"Content-Type".equalsIgnoreCase(headerName)) {
+                        for (String value : header.getValue()) {
+                            if (value != null) {
+                                response.addHeader(headerName, value);
                             }
-                            
-                            // 收集输出内容（用于估算 completion tokens）
-                            if (jsonData.containsKey("choices")) {
-                                JSONArray choices = jsonData.getJSONArray("choices");
-                                if (choices != null && !choices.isEmpty()) {
-                                    JSONObject choice = choices.getJSONObject(0);
-                                    if (choice != null && choice.containsKey("delta")) {
-                                        JSONObject delta = choice.getJSONObject("delta");
-                                        if (delta != null && delta.containsKey("content")) {
-                                            String content = delta.getStr("content");
-                                            if (content != null) {
-                                                contentBuilder.append(content);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (Exception e) {
-                            // 忽略解析错误，继续处理下一行
-                            log.debug("[{}] Failed to parse SSE data: {}", info.getRequestId(), e.getMessage());
                         }
                     }
                 }
-            }
-            log.info("[{}] Stream completed, sent {} lines to client", info.getRequestId(), lineCount);
-        }
 
-        // 设置解析后的 usage 到 RelayInfo
-        if (streamUsage != null && streamUsage.getCompletionTokens() != null && streamUsage.getCompletionTokens() > 0) {
-            info.setUsage(streamUsage);
-            log.info("[{}] Set stream usage to RelayInfo", info.getRequestId());
-        } else {
-            // 如果上游没有返回 usage 或 completion_tokens 为 0，从内容中估算
-            String outputContent = contentBuilder.toString();
-            int estimatedCompletionTokens = estimateTokenCount(outputContent);
-            
-            if (streamUsage != null && streamUsage.getPromptTokens() != null) {
-                // 有 prompt_tokens，只估算 completion_tokens
-                streamUsage.setCompletionTokens(estimatedCompletionTokens);
-                streamUsage.setTotalTokens(streamUsage.getPromptTokens() + estimatedCompletionTokens);
-                info.setUsage(streamUsage);
-                log.info("[{}] Estimated completion tokens from content: {} (content length: {})", 
-                        info.getRequestId(), estimatedCompletionTokens, outputContent.length());
-            } else {
-                // 完全没有 usage 信息，创建一个新的 Usage 对象
-                streamUsage = new Usage();
-                streamUsage.setPromptTokens(0); // prompt tokens 需要从请求中计算，这里暂时设为 0
-                streamUsage.setCompletionTokens(estimatedCompletionTokens);
-                streamUsage.setTotalTokens(estimatedCompletionTokens);
-                info.setUsage(streamUsage);
-                log.info("[{}] Fully estimated usage from content: prompt=0, completion={}, total={}", 
-                        info.getRequestId(), estimatedCompletionTokens, estimatedCompletionTokens);
+                info.setFirstResponseTime();
+
+                StringBuilder streamResponseBuilder = new StringBuilder();
+                StringBuilder contentBuilder = new StringBuilder(); // 用于收集输出内容
+                int lineCount = 0;
+                Usage streamUsage = null;
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(httpResponse.body(), StandardCharsets.UTF_8));
+                     PrintWriter writer = response.getWriter()) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        writer.println(line);
+                        log.info("[{}] Line: {}", info.getRequestId(), line);
+                        writer.flush();
+                        lineCount++;
+                        info.incrementReceivedResponseCount();
+                        // 收集流式响应
+                        if (streamResponseBuilder.length() > 0) {
+                            streamResponseBuilder.append("\n");
+                        }
+                        streamResponseBuilder.append(line);
+
+                        // 解析 SSE 数据中的 usage 信息和内容
+                        if (line.startsWith("data:") && line.contains("completion_tokens")) {
+                            String data = line.substring(5);
+                            if (!"[DONE]".equals(data)) {
+                                try {
+                                    // 使用 cn.hutool.json.JSONObject 解析
+                                    JSONObject jsonData = JSONUtil.parseObj(data);
+                                    
+                                    // 解析 usage 信息
+                                    if (jsonData.containsKey("usage")) {
+                                        JSONObject usageJson = jsonData.getJSONObject("usage");
+                                        if (usageJson != null) {
+                                            streamUsage = new Usage();
+                                            streamUsage.setPromptTokens(usageJson.getInt("prompt_tokens"));
+                                            streamUsage.setCompletionTokens(usageJson.getInt("completion_tokens"));
+                                            streamUsage.setTotalTokens(usageJson.getInt("total_tokens"));
+                                            if (usageJson.containsKey("prompt_cache_hit_tokens")) {
+                                                streamUsage.setPromptCacheHitTokens(usageJson.getInt("prompt_cache_hit_tokens"));
+                                            } else {
+                                                JSONObject inputDetails = usageJson.getJSONObject("input_tokens_details");
+                                                if (inputDetails != null && inputDetails.containsKey("cached_tokens")) {
+                                                    streamUsage.setPromptCacheHitTokens(inputDetails.getInt("cached_tokens"));
+                                                } else {
+                                                    JSONObject promptDetails = usageJson.getJSONObject("prompt_tokens_details");
+                                                    if (promptDetails != null && promptDetails.containsKey("cached_tokens")) {
+                                                        streamUsage.setPromptCacheHitTokens(promptDetails.getInt("cached_tokens"));
+                                                    }
+                                                }
+                                            }
+                                            log.info("[{}] Parsed stream usage: prompt={}, completion={}, total={}",
+                                                    info.getRequestId(),
+                                                    streamUsage.getPromptTokens(),
+                                                    streamUsage.getCompletionTokens(),
+                                                    streamUsage.getTotalTokens());
+                                        }
+                                    }
+                                    
+                                    // 收集输出内容（用于估算 completion tokens）
+                                    if (jsonData.containsKey("choices")) {
+                                        JSONArray choices = jsonData.getJSONArray("choices");
+                                        if (choices != null && !choices.isEmpty()) {
+                                            JSONObject choice = choices.getJSONObject(0);
+                                            if (choice != null && choice.containsKey("delta")) {
+                                                JSONObject delta = choice.getJSONObject("delta");
+                                                if (delta != null && delta.containsKey("content")) {
+                                                    String content = delta.getStr("content");
+                                                    if (content != null) {
+                                                        contentBuilder.append(content);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (Exception e) {
+                                    // 忽略解析错误，继续处理下一行
+                                    log.debug("[{}] Failed to parse SSE data: {}", info.getRequestId(), e.getMessage());
+                                }
+                            }
+                        }
+                    }
+                    log.info("[{}] Stream completed, sent {} lines to client", info.getRequestId(), lineCount);
+                }
+
+                // 设置解析后的 usage 到 RelayInfo
+                if (streamUsage != null && streamUsage.getCompletionTokens() != null && streamUsage.getCompletionTokens() > 0) {
+                    info.setUsage(streamUsage);
+                    log.info("[{}] Set stream usage to RelayInfo", info.getRequestId());
+                } else {
+                    // 如果上游没有返回 usage 或 completion_tokens 为 0，从内容中估算
+                    String outputContent = contentBuilder.toString();
+                    int estimatedCompletionTokens = estimateTokenCount(outputContent);
+                    
+                    if (streamUsage != null && streamUsage.getPromptTokens() != null) {
+                        // 有 prompt_tokens，只估算 completion_tokens
+                        streamUsage.setCompletionTokens(estimatedCompletionTokens);
+                        streamUsage.setTotalTokens(streamUsage.getPromptTokens() + estimatedCompletionTokens);
+                        info.setUsage(streamUsage);
+                        log.info("[{}] Estimated completion tokens from content: {} (content length: {})", 
+                                info.getRequestId(), estimatedCompletionTokens, outputContent.length());
+                    } else {
+                        // 完全没有 usage 信息，创建一个新的 Usage 对象
+                        streamUsage = new Usage();
+                        streamUsage.setPromptTokens(0); // prompt tokens 需要从请求中计算，这里暂时设为 0
+                        streamUsage.setCompletionTokens(estimatedCompletionTokens);
+                        streamUsage.setTotalTokens(estimatedCompletionTokens);
+                        info.setUsage(streamUsage);
+                        log.info("[{}] Fully estimated usage from content: prompt=0, completion={}, total={}", 
+                                info.getRequestId(), estimatedCompletionTokens, estimatedCompletionTokens);
+                    }
+                }
+
+                // 成功完成，返回
+                return;
+
+            } catch (IOException e) {
+                // 检查是否为 GOAWAY 错误
+                if (e.getMessage() != null && e.getMessage().contains("GOAWAY")) {
+                    retryCount++;
+                    log.warn("[{}] GOAWAY received, retry {}/{}", info.getRequestId(), retryCount, maxRetries);
+                    if (retryCount < maxRetries) {
+                        try {
+                            Thread.sleep(100L * retryCount);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("Retry interrupted", ie);
+                        }
+                        continue;
+                    }
+                }
+                // 其他 IOException 或重试次数用尽，直接抛出
+                throw e;
             }
         }
-
-        // 保存流式响应到 RelayInfo
-//        info.setResponseBody(streamResponseBuilder.toString());
+        // 理论上不会到达，但以防万一
+        throw new IOException("Failed after " + maxRetries + " retries");
     }
 
     @Override

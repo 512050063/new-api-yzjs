@@ -8,6 +8,7 @@ import com.newapi.yzjs.entity.dto.TieredPricingDto;
 import com.newapi.yzjs.entity.qo.TieredPricingQo;
 import com.newapi.yzjs.entity.vo.TieredPricingHistoryVo;
 import com.newapi.yzjs.entity.vo.TieredPricingVo;
+import com.newapi.yzjs.entity.vo.ModelSquareCompareVo;
 import com.newapi.yzjs.service.ITieredPricingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -66,6 +67,31 @@ public class TieredPricingController {
         qo.setPricingScope(0);
         Page<TieredPricingVo> page = tieredPricingService.modelSquare(qo, pageEntity.getPageNum(), pageEntity.getPageSize());
         return Result.ok(page);
+    }
+
+    @Operation(summary = "获取模型广场对比列表（平台定价+官方参考定价，分页）")
+    @PostMapping("/tiered-pricing/modelSquareCompare")
+    public Result<Page<ModelSquareCompareVo>> modelSquareCompare(@RequestBody PageEntity<TieredPricingQo> pageEntity) {
+        TieredPricingQo qo = pageEntity.getEntity();
+        if (qo == null) qo = new TieredPricingQo();
+        qo.setPricingScope(0);
+        qo.setPricingStatus(1);
+        Page<ModelSquareCompareVo> page = tieredPricingService.modelSquareCompare(qo, pageEntity.getPageNum(), pageEntity.getPageSize());
+        return Result.ok(page);
+    }
+
+    @Operation(summary = "关联官方参考定价（记录引用模式）")
+    @PutMapping("/tiered-pricing/{id}/official-ref")
+    public Result<Void> bindOfficialPricing(@PathVariable Long id, @RequestParam Long officialPricingId) {
+        tieredPricingService.bindOfficialPricing(id, officialPricingId);
+        return Result.ok(null);
+    }
+
+    @Operation(summary = "解绑官方参考定价")
+    @DeleteMapping("/tiered-pricing/{id}/official-ref")
+    public Result<Void> unbindOfficialPricing(@PathVariable Long id) {
+        tieredPricingService.unbindOfficialPricing(id);
+        return Result.ok(null);
     }
 
     @Operation(summary = "获取阶梯定价列表（分页）")

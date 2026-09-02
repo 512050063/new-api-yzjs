@@ -756,6 +756,20 @@ public class RelayNewController {
                 String hStr = (h != null && h > 0) ? h.toString() : "n/a";
                 log.info("[{}] ImageGenBillingParams|n={}|size={}x{}|preEstimate=true", requestId, nStr, wStr, hStr);
             }
+            // VOICE: inject audio billing params (TTS input tokens + estimated output seconds)
+            if (modelCategory == ModelCategoryEnum.VOICE) {
+                Object[] audioParams = parseAudioBillingParams(requestBody, multipartFormData, relayMode);
+                Long audioInputTokens = (Long) audioParams[0];
+                Long audioMaxSeconds = (Long) audioParams[1];
+                if (audioInputTokens != null && audioInputTokens > 0) {
+                    preEstimateContext.setInputTokens(audioInputTokens);
+                }
+                if (audioMaxSeconds != null && audioMaxSeconds > 0) {
+                    preEstimateContext.setMaxOutputSeconds(audioMaxSeconds);
+                }
+                log.info("[{}] AudioBillingParams|inputTokens={}|maxOutputSeconds={}|preEstimate=true",
+                        requestId, audioInputTokens, audioMaxSeconds);
+            }
             BigDecimal tieredPreCost = tieredBillingService.calculatePreEstimateCost(modelName,  preEstimateContext);
 
             if (tieredPreCost == null) {
@@ -866,6 +880,20 @@ public class RelayNewController {
                 String wStr = (w != null && w > 0) ? w.toString() : "n/a";
                 String hStr = (h != null && h > 0) ? h.toString() : "n/a";
                 log.info("[{}] ImageGenBillingParams|n={}|size={}x{}|preEstimate=false", requestId, nStr, wStr, hStr);
+            }
+            // VOICE: inject actual audio billing params (same estimate as pre-estimate, upstream returns no usage)
+            if (modelCategory == ModelCategoryEnum.VOICE) {
+                Object[] audioParams = parseAudioBillingParams(requestBody, multipartFormData, relayMode);
+                Long audioInputTokens = (Long) audioParams[0];
+                Long audioSeconds = (Long) audioParams[1];
+                if (audioInputTokens != null && audioInputTokens > 0) {
+                    actualContext.setInputTokens(audioInputTokens);
+                }
+                if (audioSeconds != null && audioSeconds > 0) {
+                    actualContext.setOutputSeconds(audioSeconds);
+                }
+                log.info("[{}] AudioBillingParams|inputTokens={}|outputSeconds={}|preEstimate=false",
+                        requestId, audioInputTokens, audioSeconds);
             }
             BillingBreakdown billingBreakdown = tieredBillingService.calculateActualCostDetail(modelName, null, actualContext);
 
@@ -1248,6 +1276,85 @@ public class RelayNewController {
             // ignore parse errors, fall through to nulls
         }
         return new Object[]{n, size};
+    }
+
+    /**
+     * 解析音频请求的计费参数。
+     * <p>
+     * TTS（AUDIO_SPEECH）：输入为 JSON 请求体，按 input 文本估算输入 Token 数，
+     * 并按文本长度与 speed 估算输出音频时长（秒）。
+     * 转录/翻译（AUDIO_TRANSCRIPTIONS / AUDIO_TRANSLATIONS）：输入为 multipart 音频文件，
+     * 输入不按 Token 计费（inputTokens=0），音频时长由文件大小估算
+     * （按 16kHz/16bit/单声道 PCM 约 32000 字节/秒，与 OpenAI whisper 惯例一致，时长估算偏向保守）。
+     * </p>
+     * 返回 2 元素 Object 数组：[0]=Long inputTokens，[1]=Long outputSeconds（预估算与实算复用同一估算值，
+     * 因语音类上游响应通常不返回 usage，无法获得真实用量）。
+     */
+    Object[] parseAudioBillingParams(String requestBody, MultipartFormData formData, RelayMode relayMode) {
+        if (relayMode == RelayMode.AUDIO_SPEECH) {
+            String input = extractStringField(requestBody, "input");
+            if (input == null || input.isBlank()) {
+                return new Object[]{0L, 60L};
+            }
+            Double speed = 1.0;
+            try {
+                if (requestBody != null && !requestBody.isEmpty()) {
+                    cn.hutool.json.JSONObject json = JSONUtil.parseObj(requestBody);
+                    if (json.containsKey("speed")) {
+                        speed = json.getDouble("speed", 1.0);
+                    }
+                }
+            } catch (Exception e) {
+                // ignore parse errors, fall back to default speed
+            }
+            if (speed == null || speed <= 0) {
+                speed = 1.0;
+            }
+            return new Object[]{estimateVoiceInputTokens(input), estimateSpeechSeconds(input, speed)};
+        }
+        // 转录/翻译：multipart 音频文件按字节估算时长
+        if (formData != null && !formData.getFiles().isEmpty()) {
+            byte[] content = formData.getFiles().get(0).getContent();
+            long fileBytes = content != null ? content.length : 0L;
+            if (fileBytes > 0) {
+                long seconds = Math.max(1L, fileBytes / 32000L);
+                return new Object[]{0L, Math.min(seconds, 14400L)};
+            }
+        }
+        return new Object[]{0L, 60L};
+    }
+
+    /**
+     * 估算文本对应的 Token 数：CJK 字符 1 字≈1 Token，其余约 4 字符≈1 Token。
+     */
+    private long estimateVoiceInputTokens(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0L;
+        }
+        int cjk = 0;
+        int other = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN) {
+                cjk++;
+            } else {
+                other++;
+            }
+        }
+        long tokens = cjk + (other + 3) / 4;
+        return Math.max(1L, tokens);
+    }
+
+    /**
+     * 按文本长度与语速估算 TTS 输出音频时长（秒）。
+     * 默认语速约 12 字符/秒，下限 1 秒，上限 4 小时（14400 秒）。
+     */
+    private long estimateSpeechSeconds(String text, double speed) {
+        if (text == null || text.isEmpty()) {
+            return 60L;
+        }
+        long seconds = Math.max(1L, (long) Math.ceil(text.length() / (12.0 * speed)));
+        return Math.min(seconds, 14400L);
     }
 
     private boolean isMultipartRequest(HttpServletRequest request) {
