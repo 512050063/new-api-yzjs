@@ -665,6 +665,7 @@ public class RelayNewController {
                 sendError(response, HttpStatus.NOT_FOUND, "未找到合适的渠道: " + modelName);
                 logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("未找到合适的渠道");
+                logRecord.setCallStatus("FAILED");
                 logService.recordLog(logRecord);
                 return;
             }
@@ -679,6 +680,7 @@ public class RelayNewController {
                 sendError(response, HttpStatus.TOO_MANY_REQUESTS, "渠道限流，请稍后重试");
                 logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("渠道QPS限流");
+                logRecord.setCallStatus("FAILED");
                 logService.recordLog(logRecord);
                 return;
             }
@@ -776,6 +778,7 @@ public class RelayNewController {
                 sendError(response, HttpStatus.PAYMENT_REQUIRED, "模型 " + modelName + " 未配置阶梯定价，请先在后台配置");
                 logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("模型未配置阶梯定价: " + modelName);
+                logRecord.setCallStatus("FAILED");
                 logService.recordLog(logRecord);
                 return;
             }
@@ -786,6 +789,7 @@ public class RelayNewController {
                 sendError(response, HttpStatus.PAYMENT_REQUIRED, "配额不足");
                 logRecord.setQuota(BigDecimal.ZERO);
                 logRecord.setContent("配额不足");
+                logRecord.setCallStatus("FAILED");
                 logService.recordLog(logRecord);
                 return;
             }
@@ -932,6 +936,7 @@ public class RelayNewController {
             logRecord.setOther(otherInfo);
             logRecord.setChannelId(channel.getId());
             logRecord.setQuota(actualQuota);
+            logRecord.setCallStatus("SUCCESS");
             logService.recordConsumeLog(logRecord);
 
             log.info("[{}] Request completed in {}ms, Quota: {}", requestId, useTime, actualQuota);
@@ -973,7 +978,7 @@ public class RelayNewController {
                 if (preConsumedQuota.compareTo(BigDecimal.ZERO) > 0) {
                     billingService.refund(userId, tokenId, preConsumedQuota, null);
                 }
-
+                logRecord.setCallStatus("FAILED");
                 logService.recordLog(logRecord);
             } catch (Exception ex) {
                 log.error("Failed to save log or refund: {}", ex.getMessage());

@@ -248,7 +248,7 @@
         SELECT 
             model_name as modelName,
             channel_id as channelId,
-            ROUND(AVG(use_time) * 1000) as avgLatency,
+            ROUND(AVG(IF(call_status='FAILED',60*60,use_time)) * 1000) as avgLatency,
             COUNT(*) as callCount
         FROM logs
         WHERE created_at >= #{startTime}
