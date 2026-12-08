@@ -26,6 +26,7 @@ spring:
 mybatis-plus:
   mapper-locations: classpath:mapper/**/*.xml
   type-aliases-package: com.newapi.yzjs.entity
+  type-handlers-package: com.newapi.yzjs.handler
   configuration:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
@@ -37,7 +38,7 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 jwt:
-  secret: new-api-secret-key-for-jwt-token-generation-please-change-in-production-environment
+  secret: ${JWT_SECRET:CHANGE_ME_JWT_SECRET_IN_PRODUCTION}
   expiration: 86400000
 
 newapi:
@@ -97,9 +98,9 @@ smtp:
   # 重试间隔毫秒
   retry-delay-ms: 1000
   # 完整邮箱账号，例如：no-reply@yourdomain.com
-  account: no-replay@gxaqhbzx.com
+  account: ${SMTP_ACCOUNT:CHANGE_ME_SMTP_ACCOUNT}
   # 客户端授权密码（不是登录密码）
-  token: u2W58y8a86Zl3lRd
+  token: ${SMTP_TOKEN:CHANGE_ME_SMTP_TOKEN}
   # 发件人显示地址，留空则与 account 相同
   from:
   # 图片校验

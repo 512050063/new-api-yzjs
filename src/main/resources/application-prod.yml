@@ -20,13 +20,13 @@ spring:
         master:
           type: ${spring.datasource.type}
           driver-class-name: com.mysql.cj.jdbc.Driver
-          url: jdbc:mysql://10.10.1.23:3306/newapi1?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
-          username: root
-          password: root
+          url: ${DB_URL:jdbc:mysql://YOUR_DB_HOST:3306/YOUR_DB_NAME?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false}
+          username: ${DB_USERNAME:YOUR_DB_USER}
+          password: ${DB_PASSWORD:YOUR_DB_PASSWORD}
 
   data:
     redis:
-      host: 10.10.1.23
+      host: ${REDIS_HOST:YOUR_REDIS_HOST}
       port: 6379
      # password:
       database: 0
@@ -38,7 +38,9 @@ spring:
           min-idle: 0
 # 文件服务器
 minio:
-  url: http://10.10.1.125:9000
-  bucket: new-api-services
-  accessKey: minio
-  secretKey: minio@321
+  url: ${MINIO_URL:http://YOUR_MINIO_HOST:9000}
+  # 对外素材直链前缀：部署到云服务器后改为公网 HTTPS 域名（灵境要求 https）
+  public-url: ${MINIO_PUBLIC_URL:http://YOUR_MINIO_HOST:9000}
+  bucket: ${MINIO_BUCKET:new-api-services}
+  accessKey: ${MINIO_ACCESS_KEY:YOUR_MINIO_ACCESS_KEY}
+  secretKey: ${MINIO_SECRET_KEY:YOUR_MINIO_SECRET_KEY}

@@ -52,7 +52,7 @@ public class MySwaggerConfig {
 
     private SecurityScheme securityScheme() {
         OAuthFlow clientCredential = new OAuthFlow();
-        clientCredential.setTokenUrl("http://10.10.1.175:8701/ccs/sys/login/login");
+        clientCredential.setTokenUrl(System.getenv().getOrDefault("SWAGGER_OAUTH_TOKEN_URL", "http://YOUR_OAUTH_HOST/ccs/sys/login/login"));
         clientCredential.setScopes(new Scopes().addString("admin", "admin123"));
         OAuthFlows oauthFlows = new OAuthFlows();
         oauthFlows.password(clientCredential);

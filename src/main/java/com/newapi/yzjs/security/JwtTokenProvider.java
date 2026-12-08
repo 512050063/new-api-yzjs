@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 @Component
 public class JwtTokenProvider {
 
-    @Value("${jwt.secret:new-api-secret-key-for-jwt-token-generation-please-change-in-production-environment}")
+    @Value("${jwt.secret:CHANGE_ME_JWT_SECRET_IN_PRODUCTION}")
     private String jwtSecret;
 
     @Value("${jwt.expiration:86400000}")

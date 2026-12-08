@@ -1,5 +1,22 @@
-.idea/
-logs/YZJS-ONE-API.2026-05-27.log
-logs/YZJS-ONE-API.2026-05-28.log
+# ===== Java 后端 =====
 target/
+*.class
 logs/
+*.log
+.idea/
+*.iml
+
+# ===== 前端 web-vue =====
+web-vue/node_modules/
+web-vue/dist/
+web-vue/dist-ssr/
+web-vue/visual-qa/
+web-vue/visual-qa-report/
+web-vue/.vscode/
+web-vue/*.local
+web-vue/dist.zip
+
+# ===== 通用 =====
+.DS_Store
+Thumbs.db
+*.swp

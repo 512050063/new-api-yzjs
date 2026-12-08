@@ -69,6 +69,7 @@ public class SecurityConfig {
                                 "/api/user/password/reset",
                                 "/api/user/epay/notify",
                                 "/api/subscription/epay/**",
+                                "/api/subscription/plans",
                                 "/api/option/public",
                                 "/api/health",
                                 "/api/payment/**",
@@ -89,6 +90,10 @@ public class SecurityConfig {
                                 "/api/custom-oauth-provider/**",
                                 "/api/performance/**",
                                 "/api/ratio_sync/**",
+                                "/api/price-source/**",
+                                "/api/price-sync/**",
+                                "/api/channel-balance/**",
+                                "/api/task-plugin/**",
                                 "/api/root/**"
                         ).hasRole("ROOT")
                         // 用户认证接口

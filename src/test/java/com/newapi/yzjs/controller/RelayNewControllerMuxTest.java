@@ -25,7 +25,10 @@ class RelayNewControllerMuxTest {
                 mock(IUserService.class),
                 mock(ITieredBillingService.class),
                 mock(IBillingService.class),
-                mock(ILogService.class)
+                mock(ILogService.class),
+                mock(com.newapi.yzjs.service.ITaskPluginService.class),
+                java.util.Collections.emptyList(),
+                mock(com.newapi.yzjs.task.adapter.MediaParamsNormalizer.class)
         );
 
     }

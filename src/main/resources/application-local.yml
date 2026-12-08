@@ -21,8 +21,8 @@ spring:
           type: ${spring.datasource.type}
           driver-class-name: com.mysql.cj.jdbc.Driver
           url: jdbc:mysql://127.0.0.1:3306/newapi_local?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-          username: root
-          password: root
+          username: ${DB_USERNAME:root}
+          password: ${DB_PASSWORD:root}
 
   data:
     redis:
@@ -35,3 +35,21 @@ spring:
           max-active: 16
           max-idle: 16
           min-idle: 0
+
+# 本地开发专用对象存储配置，凭证仅用于本机
+minio:
+  url: http://127.0.0.1:9000
+  public-url: http://127.0.0.1:9000
+  bucket: new-api-services
+  accessKey: ${MINIO_ACCESS_KEY:localdev}
+  secretKey: ${MINIO_SECRET_KEY:CHANGE_ME_LOCAL_MINIO_SECRET}
+
+# 价格同步：本地开发放行私网来源；倍率接口默认不暴露
+price-source:
+  allow-private-network: true
+  expose-ratio-config: false
+  timeout-seconds: 10
+
+# 渠道余额定时更新周期（分钟），0=不启用自动更新
+channel:
+  update-frequency-minutes: 0

@@ -2,6 +2,7 @@ package com.newapi.yzjs.entity;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.newapi.yzjs.handler.BigintToDateTypeHandler;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -34,15 +35,15 @@ public class Token extends BaseEntity implements Serializable {
     @Schema(description = "名称")
     private String name;
 
-    @TableField("created_time")
+    @TableField(value = "created_time", typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "创建时间")
     private Date createdTime;
 
-    @TableField("accessed_time")
+    @TableField(value = "accessed_time", typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "访问时间")
     private Date accessedTime;
 
-    @TableField("expired_time")
+    @TableField(value = "expired_time", typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "过期时间")
     private Date expiredTime;
 

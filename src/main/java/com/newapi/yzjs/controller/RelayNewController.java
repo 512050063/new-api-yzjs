@@ -59,6 +59,9 @@ public class RelayNewController {
     private final ITieredBillingService tieredBillingService;
     private final IBillingService billingService;
     private final ILogService logService;
+    private final com.newapi.yzjs.service.ITaskPluginService taskPluginService;
+    private final java.util.List<com.newapi.yzjs.task.adapter.TaskPluginAdapter> taskPluginAdapters;
+    private final com.newapi.yzjs.task.adapter.MediaParamsNormalizer mediaParamsNormalizer;
 
     // ==================== Chat APIs ====================
 
@@ -659,27 +662,35 @@ public class RelayNewController {
                 return;
             }
 
-            Channel channel = channelSelector.selectChannel(modelName, tokenGroup);
-            selectedChannel = channel;
-            if (channel == null) {
-                sendError(response, HttpStatus.NOT_FOUND, "未找到合适的渠道: " + modelName);
-                logRecord.setQuota(BigDecimal.ZERO);
-                logRecord.setContent("未找到合适的渠道");
-                logRecord.setCallStatus("FAILED");
-                logService.recordLog(logRecord);
-                return;
+            // 跨渠道重试（F5）：按优先级遍历候选渠道，跳过 QPS 超限的渠道
+            Channel channel = null;
+            ChannelRuntimeState runtimeState = null;
+            boolean allQpsLimited = false;
+            java.util.List<Channel> candidates = channelSelector.selectCandidateChannels(modelName, tokenGroup);
+            if (candidates != null && !candidates.isEmpty()) {
+                for (Channel candidate : candidates) {
+                    ChannelRuntimeState state = runtimeStateManager.getOrCreate(candidate.getId());
+                    int limit = channelSelector.getChannelQpsLimit(candidate);
+                    if (state != null && !state.tryAcquireQps(limit)) {
+                        log.warn("[{}] Channel {} QPS limited (limit={}), trying next channel",
+                                requestId, candidate.getId(), limit);
+                        continue;
+                    }
+                    channel = candidate;
+                    runtimeState = state;
+                    break;
+                }
+                allQpsLimited = channel == null;
             }
-
-            // QPS限流检查
-            ChannelRuntimeState runtimeState = runtimeStateManager.getOrCreate(channel.getId());
+            selectedChannel = channel;
             selectedRuntimeState = runtimeState;
-            int qpsLimit = channelSelector.getChannelQpsLimit(channel);
-            if (runtimeState != null && !runtimeState.tryAcquireQps(qpsLimit)) {
-                log.warn("[{}] Channel {} QPS limited, limit: {}", requestId, channel.getId(), qpsLimit);
-                // 简单处理：QPS超限直接返回错误，后续可扩展重试其他渠道
-                sendError(response, HttpStatus.TOO_MANY_REQUESTS, "渠道限流，请稍后重试");
+            if (channel == null) {
+                String msg = allQpsLimited ? "所有渠道限流，请稍后重试" : "未找到合适的渠道: " + modelName;
+                HttpStatus status = allQpsLimited ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.NOT_FOUND;
+                log.warn("[{}] {}", requestId, msg);
+                sendError(response, status, msg);
                 logRecord.setQuota(BigDecimal.ZERO);
-                logRecord.setContent("渠道QPS限流");
+                logRecord.setContent(msg);
                 logRecord.setCallStatus("FAILED");
                 logService.recordLog(logRecord);
                 return;
@@ -687,6 +698,15 @@ public class RelayNewController {
 
             logRecord.setChannelId(channel.getId());
             logRecord.setChannelName(channel.getName());
+
+            // 任务型媒体模型：若该模型属于任务插件且命中其绑定渠道，交给插件链路处理（异步任务语义）
+            if (isTaskMediaMode(relayMode) && taskPluginAdapters != null) {
+                com.newapi.yzjs.entity.TaskPlugin plugin = findPluginForModel(modelName, channel);
+                if (plugin != null) {
+                    handleTaskPluginRelay(request, response, plugin, modelName, requestBody, userId, tokenId, logRecord);
+                    return;
+                }
+            }
 
             String upstreamModelName = channelSelector.getUpstreamModelName(channel, modelName);
 
@@ -800,7 +820,8 @@ public class RelayNewController {
 
             Object thirdParam;
             if (isRawPassthroughMode(relayMode)) {
-                String requestBodyToUse = requestBody;
+                String requestBodyToUse = RelayMode.MUX_CREATE == relayMode
+                        ? mediaParamsNormalizer.normalizeForMux(requestBody) : requestBody;
                 if (upstreamModelName != null) {
                     try {
                         String originalModel = JSONUtil.parseObj(requestBody).getStr("model");
@@ -983,6 +1004,119 @@ public class RelayNewController {
             } catch (Exception ex) {
                 log.error("Failed to save log or refund: {}", ex.getMessage());
             }
+        }
+    }
+
+    /**
+     * 判断当前转发模式是否为任务型媒体端点（图片/视频/音频）。
+     */
+    private boolean isTaskMediaMode(RelayMode relayMode) {
+        return relayMode == RelayMode.IMAGES_GENERATIONS
+                || relayMode == RelayMode.IMAGES_EDITS
+                || relayMode == RelayMode.VIDEO_GENERATIONS
+                || relayMode == RelayMode.VIDEOS_GENERATIONS_PLURAL
+                || relayMode == RelayMode.VIDEOS
+                || relayMode == RelayMode.AUDIO_SPEECH
+                || relayMode == RelayMode.JIMENG
+                || relayMode == RelayMode.KLING;
+    }
+
+    /**
+     * 找到能处理该模型的任务插件：插件 models 列表包含该模型（或映射的对外名），且插件绑定渠道命中当前渠道。
+     */
+    private com.newapi.yzjs.entity.TaskPlugin findPluginForModel(String modelName, Channel channel) {
+        if (modelName == null) return null;
+        java.util.List<com.newapi.yzjs.entity.TaskPlugin> plugins = taskPluginService.listEnabled();
+        if (plugins == null) return null;
+        for (com.newapi.yzjs.entity.TaskPlugin plugin : plugins) {
+            if (plugin.getAdapterType() == null) continue;
+            // 绑定渠道必须匹配（插件走自己的渠道密钥）
+            if (plugin.getChannelId() != null && !plugin.getChannelId().equals(channel.getId())) continue;
+            boolean hasAdapter = taskPluginAdapters.stream().anyMatch(a ->
+                    plugin.getAdapterType().equalsIgnoreCase(a.adapterType()));
+            if (!hasAdapter) continue;
+            if (pluginSupportsModel(plugin, modelName)) return plugin;
+        }
+        return null;
+    }
+
+    private boolean pluginSupportsModel(com.newapi.yzjs.entity.TaskPlugin plugin, String modelName) {
+        String models = plugin.getModels();
+        if (models == null || models.isBlank()) return false;
+        for (String line : models.split("[,\\r\\n]+")) {
+            String m = line.trim();
+            if (m.isEmpty()) continue;
+            // 支持 "public=upstream" 映射，也支持裸模型名
+            if (m.contains("=")) {
+                String pub = m.substring(0, m.indexOf('=')).trim();
+                String up = m.substring(m.indexOf('=') + 1).trim();
+                if (pub.equals(modelName) || up.equals(modelName)) return true;
+            } else if (m.equals(modelName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 把标准媒体请求转成任务插件任务，返回 task_id（异步语义）。
+     */
+    private void handleTaskPluginRelay(HttpServletRequest request, HttpServletResponse response,
+                                       com.newapi.yzjs.entity.TaskPlugin plugin, String modelName,
+                                       String requestBody, Long userId, Long tokenId, Log logRecord) {
+        com.newapi.yzjs.task.adapter.TaskPluginAdapter adapter = taskPluginAdapters.stream()
+                .filter(a -> plugin.getAdapterType().equalsIgnoreCase(a.adapterType()))
+                .findFirst().orElse(null);
+        if (adapter == null) {
+            sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "任务插件适配器不可用");
+            return;
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        try {
+            cn.hutool.json.JSONObject req = JSONUtil.parseObj(requestBody);
+            for (String key : req.keySet()) body.put(key, req.get(key));
+        } catch (Exception ignore) { }
+        // 解析对外名到上游名
+        String upstreamModel = modelName;
+        String models = plugin.getModels();
+        if (models != null) {
+            for (String line : models.split("[,\\r\\n]+")) {
+                String m = line.trim();
+                int sep = m.indexOf('=');
+                if (sep > 0 && m.substring(0, sep).trim().equals(modelName)) {
+                    upstreamModel = m.substring(sep + 1).trim();
+                    break;
+                }
+            }
+        }
+        body.put("model", upstreamModel);
+        try {
+            com.newapi.yzjs.task.adapter.TaskCreateResult created = adapter.create(plugin, body);
+            logRecord.setQuota(BigDecimal.ZERO);
+            logRecord.setContent("task_id=" + created.getTaskId());
+            logRecord.setCallStatus("SUCCESS");
+            logService.recordLog(logRecord);
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("task_id", created.getTaskId());
+            result.put("task_ids", created.safeTaskIds());
+            result.put("model", modelName);
+            result.put("async", true);
+            result.put("status_endpoint", "/v1/tasks/" + plugin.getPluginKey() + "/{taskId}");
+            writeJsonResponse(response, HttpStatus.OK, result);
+        } catch (Exception e) {
+            log.error("[TaskPluginRelay] 创建任务失败 model={}: {}", modelName, e.getMessage());
+            sendError(response, HttpStatus.INTERNAL_SERVER_ERROR, "创建任务失败: " + e.getMessage());
+        }
+    }
+
+    private void writeJsonResponse(HttpServletResponse response, HttpStatus status, Object body) {
+        try {
+            response.setStatus(status.value());
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write(JSONUtil.toJsonStr(body));
+            response.getWriter().flush();
+        } catch (IOException e) {
+            log.error("写入响应失败", e);
         }
     }
 

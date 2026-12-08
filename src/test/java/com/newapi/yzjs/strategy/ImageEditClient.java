@@ -14,7 +14,7 @@ public class ImageEditClient {
         RestTemplate restTemplate = new RestTemplate();
 
         String url = "https://us-api.x5m5x.com/v1/images/edits";
-        String token = "sk-075d65c7e0dad311b49d6a0221a941b0d940daa4a7e78144712c4e5d4995195c";
+        String token = System.getenv().getOrDefault("IMAGE_EDIT_API_KEY", "YOUR_API_KEY_HERE");
         // 本地图片路径
         String imagePath = "C:/Users/Administrator/Desktop/图标/u=4223700574,383607370&fm=253&app=120&f=JPEG.jpg";
 

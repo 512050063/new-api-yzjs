@@ -2,6 +2,7 @@ package com.newapi.yzjs.entity;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.newapi.yzjs.handler.BigintToDateTypeHandler;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -45,11 +46,11 @@ public class Channel extends BaseEntity implements Serializable {
     @Schema(description = "权重")
     private Integer weight;
 
-    @TableField("created_time")
+    @TableField(value = "created_time", typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "创建时间")
     private Date createdTime;
 
-    @TableField("test_time")
+    @TableField(value = "test_time", typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "测试时间")
     private Date testTime;
 
@@ -69,7 +70,7 @@ public class Channel extends BaseEntity implements Serializable {
     @Schema(description = "余额")
     private Double balance;
 
-    @TableField("balance_updated_time")
+    @TableField(value = "balance_updated_time", typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "余额更新时间")
     private Date balanceUpdatedTime;
 

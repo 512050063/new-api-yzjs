@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.newapi.yzjs.handler.BigintToDateTypeHandler;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -21,11 +22,11 @@ public class BaseEntity implements Serializable {
     @Schema(description = "主键ID")
     private Long id;
 
-    @TableField(fill = FieldFill.INSERT)
+    @TableField(value = "created_at", fill = FieldFill.INSERT, typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "创建时间")
     private Date createdAt;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
+    @TableField(value = "updated_at", fill = FieldFill.INSERT_UPDATE, typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "更新时间")
     private Date updatedAt;
 

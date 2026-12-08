@@ -1,7 +1,11 @@
 package com.newapi.yzjs.service.impl;
 
+import com.newapi.yzjs.billing.BillingExpressionEngine;
+import com.newapi.yzjs.entity.Pricing;
 import com.newapi.yzjs.entity.TieredPricing;
 import com.newapi.yzjs.entity.TieredPricingRateRule;
+import com.newapi.yzjs.mapper.PricingMapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newapi.yzjs.entity.dto.BillingBreakdown;
 import com.newapi.yzjs.entity.dto.BillingDetailItem;
 import com.newapi.yzjs.entity.dto.PricingContext;
@@ -37,6 +41,12 @@ public class TieredBillingServiceImpl implements ITieredBillingService {
     @Autowired
     private PricingStrategyFactory pricingStrategyFactory;
 
+    @Autowired
+    private PricingMapper pricingMapper;
+
+    @Autowired
+    private BillingExpressionEngine expressionEngine;
+
     @Override
     public boolean isTieredPricingEnabled(String modelName) {
         return tieredPricingQueryService.hasTieredPricing(modelName);
@@ -53,6 +63,15 @@ public class TieredBillingServiceImpl implements ITieredBillingService {
             if (!StringUtils.hasText(modelName) || context == null) {
                 log.warn("计算费用参数不合法，modelName: {}, channelId: {}, context: {}", modelName, channelId, context);
                 return null;
+            }
+
+            // F4 表达式定价：若 pricing 表配置了 billing_expr，优先使用表达式计费
+            Pricing pricingRow = pricingMapper.selectOne(new LambdaQueryWrapper<Pricing>()
+                    .eq(Pricing::getModelName, modelName).eq(Pricing::getDeleted, 0).last("LIMIT 1"));
+            if (pricingRow != null && expressionEngine.isEnabled(pricingRow.getBillingExpr())) {
+                BigDecimal exprCost = expressionEngine.evaluate(pricingRow.getBillingExpr(), context);
+                log.debug("模型[{}]使用计费表达式，费用: {}", modelName, exprCost);
+                return exprCost;
             }
 
             TieredPricingFullDto pricingConfig = tieredPricingQueryService.getFullPricingByModelNameAndChannel(modelName, channelId);

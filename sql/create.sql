@@ -1,10 +1,10 @@
 /*
  Navicat Premium Dump SQL
 
- Source Server         : 10.10.1.23
+ Source Server         : YOUR_DB_HOST
  Source Server Type    : MySQL
  Source Server Version : 50744 (5.7.44-log)
- Source Host           : 10.10.1.23:3306
+ Source Host           : YOUR_DB_HOST:3306
  Source Schema         : newapi1
 
  Target Server Type    : MySQL

@@ -3,6 +3,7 @@ package com.newapi.yzjs.service.impl;
 
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.newapi.exception.BusinessException;
@@ -707,11 +708,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
     @Override
     public void updateLastLoginAt(Long id) {
-        User user = this.getById(id);
-        if (user != null) {
-            user.setLastLoginAt(new Date());
-            this.updateById(user);
-        }
+        UpdateWrapper<User> wrapper = new UpdateWrapper<>();
+        wrapper.eq("id", id)
+                .set("last_login_at", System.currentTimeMillis() / 1000);
+        baseMapper.update(null, wrapper);
     }
 
     @Override

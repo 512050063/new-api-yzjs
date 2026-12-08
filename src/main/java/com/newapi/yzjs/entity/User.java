@@ -3,6 +3,7 @@ package com.newapi.yzjs.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.newapi.yzjs.handler.BigintToDateTypeHandler;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -121,7 +122,7 @@ public class User extends BaseEntity implements Serializable {
     @Schema(description = "Stripe客户ID")
     private String stripeCustomer;
 
-    @TableField("last_login_at")
+    @TableField(value = "last_login_at", typeHandler = BigintToDateTypeHandler.class)
     @Schema(description = "最后登录时间")
     private Date lastLoginAt;
 

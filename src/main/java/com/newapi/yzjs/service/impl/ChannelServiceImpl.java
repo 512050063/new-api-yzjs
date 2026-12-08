@@ -372,7 +372,7 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
                 models = fetchGeminiModels(url, apiKey);
             } else {
                 // 默认使用 OpenAI 格式
-                models = fetchOpenAIModels(url, apiKey);
+                models = fetchOpenAIModels(url, apiKey, type);
             }
         } catch (Exception e) {
             log.error("获取模型列表失败", e);
@@ -380,7 +380,7 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         return models;
     }
 
-    private List<String> fetchOpenAIModels(String baseUrl, String apiKey) {
+    private List<String> fetchOpenAIModels(String baseUrl, String apiKey, Integer type) {
         List<String> models = new java.util.ArrayList<>();
         try {
             String url = baseUrl + "/v1/models";
@@ -401,7 +401,159 @@ public class ChannelServiceImpl extends ServiceImpl<ChannelMapper, Channel> impl
         } catch (Exception e) {
             log.error("获取 OpenAI 格式模型列表失败", e);
         }
+        // 灵境：/v1/models 只返回 model-xxx 代称，改用其公开目录接口附加中文展示名，
+        // 以 "code|displayName" 形式返回，前端据此生成“中文名=model-xxx”映射。
+        if (isLingjingBaseUrl(baseUrl)) {
+            List<String> named = fetchLingjingModelsWithDisplayName(baseUrl, type);
+            if (named != null && !named.isEmpty()) return named;
+        }
+        // 元启：/v1/models 返回全部模型但不分类；改用 /v1/skills/models 取全部模型并带类型标注，
+        // 以 "name|【类型】display_name" 形式返回，便于按对话/图片/视频/音频分类接入。
+        if (isYuanqiBaseUrl(baseUrl)) {
+            List<String> yuanqiModels = fetchYuanqiModels(baseUrl, apiKey);
+            if (yuanqiModels != null && !yuanqiModels.isEmpty()) return yuanqiModels;
+        }
+        // 看海：私有 API，模型接口是 base_url + /models（不是 /v1/models）。
+        if (isKanhaiBaseUrl(baseUrl)) {
+            List<String> kanhaiModels = fetchKanhaiModels(baseUrl, apiKey);
+            if (kanhaiModels != null && !kanhaiModels.isEmpty()) return kanhaiModels;
+        }
         return models;
+    }
+
+    private boolean isLingjingBaseUrl(String baseUrl) {
+        return baseUrl != null && (baseUrl.contains("ljvideo.cn") || baseUrl.contains("lingjing"));
+    }
+
+    private boolean isYuanqiBaseUrl(String baseUrl) {
+        return baseUrl != null && (baseUrl.contains("lk888.ai") || baseUrl.contains("lingkeai"));
+    }
+
+    private boolean isKanhaiBaseUrl(String baseUrl) {
+        return baseUrl != null && baseUrl.contains("yioapp.top");
+    }
+
+    /**
+     * 看海模型：GET /models（base_url 已含 /openapi/v1）。
+     * 只取 enabled=true 且非维护中的模型，返回 "code|【类型】displayName"。
+     */
+    private List<String> fetchKanhaiModels(String baseUrl, String apiKey) {
+        List<String> result = new java.util.ArrayList<>();
+        try {
+            String url = baseUrl.replaceAll("/+$", "") + "/models";
+            String response = cn.hutool.http.HttpUtil.createGet(url)
+                    .header("Authorization", "Bearer " + apiKey)
+                    .timeout(30000).execute().body();
+            com.alibaba.fastjson2.JSONObject root = com.alibaba.fastjson2.JSON.parseObject(response);
+            if (root == null) return result;
+            com.alibaba.fastjson2.JSONArray data = root.getJSONArray("models");
+            if (data == null) return result;
+            for (int i = 0; i < data.size(); i++) {
+                com.alibaba.fastjson2.JSONObject item = data.getJSONObject(i);
+                boolean enabled = item.getBooleanValue("enabled");
+                boolean maintenance = item.getBooleanValue("maintenance");
+                if (!enabled || maintenance) continue;
+                String code = item.getString("code");
+                if (code == null || code.trim().isEmpty()) code = item.getString("id");
+                if (code == null || code.trim().isEmpty()) continue;
+                String displayName = item.getString("displayName");
+                String label = displayName != null && !displayName.trim().isEmpty()
+                        ? displayName.trim() : code;
+                String modelType = item.getString("type");
+                String typeLabel = "video".equals(modelType) ? "视频"
+                        : "image".equals(modelType) ? "图片"
+                        : "audio".equals(modelType) ? "音频" : "其他";
+                result.add(code.trim() + "|【" + typeLabel + "】" + label);
+            }
+            log.info("看海可用模型列表获取成功，共 {} 个", result.size());
+        } catch (Exception e) {
+            log.warn("获取看海模型失败，回退到默认模型列表: {}", e.getMessage());
+        }
+        return result;
+    }
+
+    /**
+     * 元启全部模型：GET /v1/skills/models。
+     * 返回 "name|【类型】display_name"，类型来自接口的 type 字段（chat/image/video/audio），
+     * 前端据此生成“中文名=模型名”映射，并按分类接入对话渠道或任务插件。
+     */
+    private List<String> fetchYuanqiModels(String baseUrl, String apiKey) {
+        List<String> result = new java.util.ArrayList<>();
+        try {
+            java.net.URI uri = java.net.URI.create(baseUrl);
+            String origin = uri.getScheme() + "://" + uri.getAuthority();
+            String url = origin + "/v1/skills/models";
+            String response = cn.hutool.http.HttpUtil.createGet(url)
+                    .header("Authorization", "Bearer " + apiKey)
+                    .timeout(30000).execute().body();
+            com.alibaba.fastjson2.JSONObject root = com.alibaba.fastjson2.JSON.parseObject(response);
+            if (root == null) return result;
+            com.alibaba.fastjson2.JSONArray data = root.getJSONArray("models");
+            if (data == null) return result;
+            for (int i = 0; i < data.size(); i++) {
+                com.alibaba.fastjson2.JSONObject item = data.getJSONObject(i);
+                String name = item.getString("name");
+                String displayName = item.getString("display_name");
+                String modelType = item.getString("type");
+                if (name == null || name.trim().isEmpty()) continue;
+                String label = displayName != null && !displayName.trim().isEmpty()
+                        ? displayName.trim() : name;
+                // 带可读分类前缀，便于用户按类型区分接入
+                String typeLabel = switch (modelType == null ? "" : modelType) {
+                    case "chat" -> "对话";
+                    case "image" -> "图片";
+                    case "video" -> "视频";
+                    case "audio" -> "音频";
+                    default -> "其他";
+                };
+                result.add(name + "|【" + typeLabel + "】" + label);
+            }
+            log.info("元启全量模型列表获取成功，共 {} 个", result.size());
+        } catch (Exception e) {
+            log.warn("获取元启分类模型失败，回退到默认模型列表: {}", e.getMessage());
+        }
+        return result;
+    }
+
+    /**
+     * 灵境公开模型目录：GET /api/models/external（无需鉴权）。
+     * 返回 code（model-xxx，API 调用值）与 displayName（模型广场中文名）。
+     */
+    private List<String> fetchLingjingModelsWithDisplayName(String baseUrl, Integer type) {
+        List<String> result = new java.util.ArrayList<>();
+        try {
+            java.net.URI uri = java.net.URI.create(baseUrl);
+            String origin = uri.getScheme() + "://" + uri.getAuthority();
+            String url = origin + "/api/models/external";
+            String response = cn.hutool.http.HttpUtil.createGet(url).timeout(30000).execute().body();
+            com.alibaba.fastjson2.JSONObject root = com.alibaba.fastjson2.JSON.parseObject(response);
+            if (root == null) return result;
+            com.alibaba.fastjson2.JSONArray data = root.getJSONArray("data");
+            if (data == null) return result;
+            // type=59(Seedance) 视频渠道只取 VIDEO* 类；OpenAI 渠道只取 IMAGE/LLM 类，避免两个渠道模型重复。
+            boolean videoChannel = type != null && type == 59;
+            for (int i = 0; i < data.size(); i++) {
+                com.alibaba.fastjson2.JSONObject item = data.getJSONObject(i);
+                String code = item.getString("code");
+                String category = item.getString("category");
+                if (videoChannel) {
+                    if (category == null || !category.startsWith("VIDEO")) continue;
+                } else {
+                    if (!"IMAGE".equals(category) && !"LLM".equals(category)) continue;
+                }
+                String displayName = item.getString("displayName");
+                if (code == null || code.trim().isEmpty()) continue;
+                if (displayName != null && !displayName.trim().isEmpty()) {
+                    result.add(code + "|" + displayName.trim());
+                } else {
+                    result.add(code);
+                }
+            }
+            log.info("灵境模型列表(含中文名)获取成功，type={} 共 {} 个", type, result.size());
+        } catch (Exception e) {
+            log.warn("获取灵境模型中文名失败，回退到默认模型列表: {}", e.getMessage());
+        }
+        return result;
     }
 
     private List<String> fetchOllamaModels(String baseUrl, String apiKey) {

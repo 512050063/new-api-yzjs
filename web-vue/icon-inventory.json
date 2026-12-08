@@ -1,0 +1,506 @@
+[
+  {
+    "name": "ArrowDown",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/channels/Channels.vue",
+      "src/components/layout/AppHeader.vue"
+    ]
+  },
+  {
+    "name": "ArrowLeft",
+    "files": [
+      "src/features/profile/components/CheckinCalendarCard.vue"
+    ]
+  },
+  {
+    "name": "ArrowRight",
+    "files": [
+      "src/features/profile/components/ProfileSecurityCard.vue",
+      "src/features/profile/components/CheckinCalendarCard.vue"
+    ]
+  },
+  {
+    "name": "ArrowUp",
+    "files": [
+      "src/features/users/Users.vue"
+    ]
+  },
+  {
+    "name": "Box",
+    "files": [
+      "src/features/playground/components/PlaygroundInput.vue",
+      "src/features/dashboard/components/overview/SummaryCards.vue",
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "Calendar",
+    "files": [
+      "src/features/profile/components/CheckinCalendarCard.vue"
+    ]
+  },
+  
+  {
+    "name": "ChatLineSquare",
+    "files": [
+      "src/features/playground/components/PlaygroundChat.vue"
+    ]
+  },
+  {
+    "name": "Check",
+    "files": [
+      "src/features/wallet/components/SubscriptionPlansCard.vue",
+      "src/features/wallet/components/dialogs/BillingHistoryDialog.vue",
+      "src/features/playground/components/MessageActions.vue",
+      "src/features/keys/Keys.vue",
+      "src/features/auth/ResetPasswordConfirm.vue"
+    ]
+  },
+  {
+    "name": "CircleCheck",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/channels/Channels.vue"
+    ]
+  },
+  {
+    "name": "CircleClose",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/usage-logs/Task.vue",
+      "src/features/profile/components/TwoFACard.vue",
+      "src/features/profile/components/PasskeyCard.vue",
+      "src/features/channels/Channels.vue"
+    ]
+  },
+  {
+    "name": "Close",
+    "files": [
+      "src/features/errors/GeneralError.vue"
+    ]
+  },
+  {
+    "name": "Connection",
+    "files": [
+      "src/features/dashboard/components/overview/SummaryCards.vue"
+    ]
+  },
+  {
+    "name": "CreditCard",
+    "files": [
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "DataAnalysis",
+    "files": [
+      "src/features/wallet/components/WalletStatsCard.vue",
+      "src/features/playground/components/PlaygroundInput.vue",
+      "src/features/home/components/StatsSection.vue"
+    ]
+  },
+  {
+    "name": "Delete",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/profile/components/ProfileSecurityCard.vue",
+      "src/features/profile/components/PasskeyCard.vue",
+      "src/features/playground/components/MessageActions.vue",
+      "src/features/keys/Keys.vue",
+      "src/features/channels/Channels.vue",
+      "src/features/redemption-codes/RedemptionCodes.vue"
+    ]
+  },
+  {
+    "name": "Document",
+    "files": [
+      "src/features/wallet/components/RechargeFormCard.vue",
+      "src/features/usage-logs/Task.vue",
+      "src/features/usage-logs/Common.vue",
+      "src/features/profile/components/ProfileHeader.vue",
+      "src/features/profile/components/LanguagePreferencesCard.vue",
+      "src/features/pricing/components/EmptyState.vue",
+      "src/features/playground/components/PlaygroundInput.vue",
+      "src/features/home/components/StatsSection.vue",
+      "src/features/dashboard/components/overview/AnnouncementsPanel.vue",
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "DocumentCopy",
+    "files": [
+      "src/features/wallet/components/dialogs/BillingHistoryDialog.vue",
+      "src/features/wallet/components/AffiliateRewardsCard.vue",
+      "src/features/profile/components/ProfileSecurityCard.vue",
+      "src/features/playground/components/MessageActions.vue",
+      "src/features/keys/Keys.vue",
+      "src/features/auth/ResetPasswordConfirm.vue",
+      "src/features/redemption-codes/RedemptionCodes.vue"
+    ]
+  },
+  {
+    "name": "DownloadFilled",
+    "files": [
+      "src/features/usage-logs/Common.vue"
+    ]
+  },
+  {
+    "name": "Edit",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/playground/components/MessageActions.vue"
+    ]
+  },
+  {
+    "name": "EditPen",
+    "files": [
+      "src/features/playground/components/PlaygroundInput.vue"
+    ]
+  },
+  {
+    "name": "Files",
+    "files": [
+      "src/features/redemption-codes/RedemptionCodes.vue"
+    ]
+  },
+  {
+    "name": "Filter",
+    "files": [
+      "src/features/pricing/components/PricingToolbar.vue",
+      "src/features/dashboard/components/models/ModelsFilterDialog.vue"
+    ]
+  },
+  {
+    "name": "FullScreen",
+    "files": [
+      "src/features/subscriptions/Subscriptions.vue",
+      "src/features/keys/Keys.vue"
+    ]
+  },
+  {
+    "name": "Goods",
+    "files": [
+      "src/components/layout/AppSidebar.vue",
+      "src/features/home/components/FeaturesSection.vue"
+    ]
+  },
+  {
+    "name": "Grid",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/pricing/components/PricingToolbar.vue",
+      "src/components/layout/AppSidebar.vue",
+      "src/features/redemption-codes/RedemptionCodes.vue",
+      "src/components/layout/AppHeader.vue"
+    ]
+  },
+  {
+    "name": "Guide",
+    "files": [
+      "src/features/playground/components/PlaygroundInput.vue"
+    ]
+  },
+  {
+    "name": "Hide",
+    "files": [
+      "src/features/usage-logs/Common.vue",
+      "src/features/keys/Keys.vue",
+      "src/features/auth/components/PasswordInput.vue"
+    ]
+  },
+  {
+    "name": "House",
+    "files": [
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "Info",
+    "files": [
+      "src/features/dashboard/components/overview/AnnouncementsPanel.vue"
+    ]
+  },
+  {
+    "name": "Key",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/usage-logs/Common.vue",
+      "src/features/profile/components/TwoFACard.vue",
+      "src/features/profile/components/ProfileSecurityCard.vue",
+      "src/features/profile/components/PasskeyCard.vue",
+      "src/features/dashboard/components/overview/SummaryCards.vue",
+      "src/features/auth/SignIn.vue",
+      "src/components/layout/AppSidebar.vue",
+      "src/features/home/components/FeaturesSection.vue"
+    ]
+  },
+  {
+    "name": "Link",
+    "files": [
+      "src/features/keys/Keys.vue",
+      "src/features/home/components/StatsSection.vue",
+      "src/features/dashboard/components/overview/ApiInfoPanel.vue",
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "List",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/pricing/components/PricingToolbar.vue",
+      "src/features/models/Models.vue",
+      "src/components/layout/AppSidebar.vue",
+      "src/features/redemption-codes/RedemptionCodes.vue"
+    ]
+  },
+  {
+    "name": "Loading",
+    "files": [
+      "src/features/profile/components/LanguagePreferencesCard.vue",
+      "src/features/playground/components/PlaygroundChat.vue",
+      "src/features/models/Models.vue",
+      "src/features/home/Home.vue",
+      "src/features/channels/Channels.vue"
+    ]
+  },
+  {
+    "name": "Lock",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/profile/components/TwoFACard.vue",
+      "src/features/profile/components/ProfileSecurityCard.vue",
+      "src/features/profile/components/PasskeyCard.vue",
+      "src/components/layout/AppSidebar.vue",
+      "src/features/errors/ForbiddenError.vue"
+    ]
+  },
+  {
+    "name": "Menu",
+    "files": [
+      "src/components/layout/AppHeader.vue"
+    ]
+  },
+  {
+    "name": "Microphone",
+    "files": [
+      "src/features/usage-logs/Task.vue"
+    ]
+  },
+  {
+    "name": "Monitor",
+    "files": [
+      "src/features/home/components/FeaturesSection.vue"
+    ]
+  },
+  {
+    "name": "Moon",
+    "files": [
+      "src/components/layout/AppHeader.vue"
+    ]
+  },
+  {
+    "name": "Odometer",
+    "files": [
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "Picture",
+    "files": [
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "Platform",
+    "files": [
+      "src/features/home/components/HeroSection.vue",
+      "src/features/dashboard/components/overview/UptimePanel.vue"
+    ]
+  },
+  {
+    "name": "Plus",
+    "files": [
+      "src/features/users/Users.vue",
+      "src/features/subscriptions/Subscriptions.vue",
+      "src/features/models/Models.vue",
+      "src/features/keys/Keys.vue",
+      "src/features/home/components/HowItWorksSection.vue",
+      "src/features/channels/Channels.vue",
+      "src/features/redemption-codes/RedemptionCodes.vue"
+    ]
+  },
+  {
+    "name": "Position",
+    "files": [
+      "src/features/subscriptions/Subscriptions.vue",
+      "src/features/keys/Keys.vue"
+    ]
+  },
+  {
+    "name": "Present",
+    "files": [
+      "src/features/wallet/components/RechargeFormCard.vue",
+      "src/features/wallet/components/dialogs/PaymentConfirmDialog.vue"
+    ]
+  },
+  {
+    "name": "PriceTag",
+    "files": [
+      "src/features/wallet/components/SubscriptionPlansCard.vue",
+      "src/features/channels/Channels.vue"
+    ]
+  },
+  {
+    "name": "Promotion",
+    "files": [
+      "src/features/playground/components/PlaygroundInput.vue"
+    ]
+  },
+  {
+    "name": "Question",
+    "files": [
+      "src/features/errors/NotFoundError.vue",
+      "src/features/dashboard/components/overview/FAQPanel.vue"
+    ]
+  },
+  {
+    "name": "Refresh",
+    "files": [
+      "src/features/usage-logs/Task.vue",
+      "src/features/usage-logs/Common.vue",
+      "src/features/profile/components/TwoFACard.vue",
+      "src/features/pricing/components/PricingSidebar.vue",
+      "src/features/models/Models.vue"
+    ]
+  },
+  {
+    "name": "RefreshLeft",
+    "files": [
+      "src/features/playground/components/MessageActions.vue"
+    ]
+  },
+  {
+    "name": "Search",
+    "files": [
+      "src/features/wallet/components/dialogs/BillingHistoryDialog.vue",
+      "src/features/usage-logs/Task.vue",
+      "src/features/usage-logs/Common.vue",
+      "src/features/pricing/components/SearchBar.vue"
+    ]
+  },
+  {
+    "name": "Setting",
+    "files": [
+      "src/components/layout/AppSidebar.vue",
+      "src/features/home/components/FeaturesSection.vue",
+      "src/components/layout/AppHeader.vue"
+    ]
+  },
+  {
+    "name": "Share",
+    "files": [
+      "src/features/wallet/components/AffiliateRewardsCard.vue"
+    ]
+  },
+  {
+    "name": "Star",
+    "files": [
+      "src/features/wallet/components/SubscriptionPlansCard.vue",
+      "src/features/profile/components/CheckinCalendarCard.vue",
+      "src/features/home/components/StatsSection.vue"
+    ]
+  },
+  {
+    "name": "Sunny",
+    "files": [
+      "src/components/layout/AppHeader.vue"
+    ]
+  },
+  {
+    "name": "SwitchButton",
+    "files": [
+      "src/components/layout/AppSidebar.vue",
+      "src/components/layout/AppHeader.vue"
+    ]
+  },
+  {
+    "name": "Ticket",
+    "files": [
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "Tools",
+    "files": [
+      "src/features/profile/components/ProfileSecurityCard.vue",
+      "src/features/playground/components/MessageError.vue",
+      "src/features/home/components/HowItWorksSection.vue",
+      "src/components/layout/AppSidebar.vue"
+    ]
+  },
+  {
+    "name": "Top",
+    "files": [
+      "src/features/wallet/components/RechargeFormCard.vue"
+    ]
+  },
+  {
+    "name": "TrendCharts",
+    "files": [
+      "src/features/wallet/components/WalletStatsCard.vue",
+      "src/features/profile/components/ProfileHeader.vue",
+      "src/features/home/components/HowItWorksSection.vue",
+      "src/features/dashboard/components/overview/SummaryCards.vue",
+      "src/features/dashboard/components/models/LogStatCards.vue",
+      "src/components/layout/AppSidebar.vue",
+      "src/features/home/components/FeaturesSection.vue"
+    ]
+  },
+  {
+    "name": "User",
+    "files": [
+      "src/features/playground/components/PlaygroundChat.vue",
+      "src/features/dashboard/components/overview/SummaryCards.vue",
+      "src/components/layout/AppSidebar.vue",
+      "src/components/layout/AppHeader.vue"
+    ]
+  },
+  {
+    "name": "UserFilled",
+    "files": [
+      "src/components/layout/AppSidebar.vue",
+      "src/features/home/components/FeaturesSection.vue"
+    ]
+  },
+  {
+    "name": "VideoCamera",
+    "files": [
+      "src/features/usage-logs/Task.vue"
+    ]
+  },
+  {
+    "name": "VideoPause",
+    "files": [
+      "src/features/playground/components/PlaygroundInput.vue"
+    ]
+  },
+  {
+    "name": "View",
+    "files": [
+      "src/features/usage-logs/Common.vue",
+      "src/features/keys/Keys.vue",
+      "src/features/auth/components/PasswordInput.vue"
+    ]
+  },
+  {
+    "name": "Wallet",
+    "files": [
+      "src/features/wallet/components/WalletStatsCard.vue",
+      "src/features/wallet/components/RechargeFormCard.vue",
+      "src/features/profile/components/ProfileHeader.vue",
+      "src/features/dashboard/components/overview/SummaryCards.vue",
+      "src/components/layout/AppSidebar.vue"
+    ]
+  }
+]

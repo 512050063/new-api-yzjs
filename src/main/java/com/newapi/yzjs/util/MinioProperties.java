@@ -29,6 +29,9 @@ public class MinioProperties {
     @Schema(description = "桶名称")
     private String bucket;
 
+    @Schema(description = "对外可访问的直链前缀，用于生成素材公网URL；留空则使用 url")
+    private String publicUrl;
+
     @Bean
     public MinioClient minioClient() {
         return MinioClient.builder()

@@ -1,0 +1,28 @@
+-- F7 任务插件实例表：记录任务创建、预扣费、状态轮询与结算
+CREATE TABLE IF NOT EXISTS `task_instance` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `task_id` varchar(255) NOT NULL COMMENT '上游任务ID',
+  `plugin_key` varchar(128) NOT NULL COMMENT '插件key，如 yuanqi-media / kanhai-video',
+  `adapter_type` varchar(64) DEFAULT NULL COMMENT '适配器类型',
+  `user_id` bigint(20) NOT NULL COMMENT '发起用户',
+  `token_id` bigint(20) DEFAULT NULL COMMENT '发起令牌',
+  `model_name` varchar(255) DEFAULT NULL COMMENT '对外模型名',
+  `upstream_model` varchar(255) DEFAULT NULL COMMENT '上游模型名',
+  `channel_id` bigint(20) DEFAULT NULL COMMENT '渠道ID',
+  `status` varchar(32) NOT NULL DEFAULT 'pending' COMMENT 'pending/success/failed',
+  `is_final` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否终态',
+  `result_urls` text DEFAULT NULL COMMENT '结果地址JSON数组',
+  `fail_reason` varchar(1000) DEFAULT NULL COMMENT '失败原因',
+  `pre_quota` decimal(20,6) NOT NULL DEFAULT 0 COMMENT '预扣费',
+  `actual_quota` decimal(20,6) NOT NULL DEFAULT 0 COMMENT '实际结算费用',
+  `settled` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否已结算/退款',
+  `pricing_context` text DEFAULT NULL COMMENT '计费上下文JSON',
+  `request_body` text DEFAULT NULL COMMENT '创建请求JSON',
+  `raw_status` text DEFAULT NULL COMMENT '最近一次状态响应JSON',
+  `created_at` bigint(20) DEFAULT NULL,
+  `updated_at` bigint(20) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_plugin_task` (`plugin_key`, `task_id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_status` (`status`, `settled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务插件实例';
